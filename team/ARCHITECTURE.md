@@ -80,3 +80,6 @@ The baseline is v016 plus `docs/REQUIREMENTS_AND_ARCHITECTURE.md`, with the owne
 - Load: k6 via `docker run grafana/k6` against `:3100`. Cue 5k req/s; joins ramping to 1,700/s for 60 s. Abort at >1 % errors or p95 >500 ms. Through CF only a ≤200 req/s, 60 s smoke to read the HIT ratio.
 - Perf: Playwright via `npx` (not a dependency), CDP 6× throttle (doc §4C).
 - **Version:** v017 (app footer + SW cache name).
+
+## Sign-off
+- fable: AGREE
