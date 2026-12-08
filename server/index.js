@@ -398,15 +398,19 @@ function sendSessionJoined(ws, extra = {}) {
 
 /** Admitted members land in the single kolędowanie automatically (no codes, D11). */
 function attachToSession(ws) {
+  let joined = false;
   if (ws._roomCode !== SESSION_CODE && liveRoom.leaderWs !== ws) {
     detachClientFromRoom(ws);
     liveRoom.followers.add(ws);
     ws._roomCode = SESSION_CODE;
     ws._role = 'follower';
     liveRoom.lastActivity = Date.now();
+    joined = true;
   }
   sendSessionJoined(ws);
-  broadcastPresence(liveRoom);
+  // Presence goes to everyone only when the count changed: a resync (join_session on every
+  // visibility return) must not fan out O(N) messages per phone.
+  if (joined) broadcastPresence(liveRoom);
 }
 
 const ICON_SIZES = [48, 72, 96, 128, 144, 180, 192, 256, 384, 512];
