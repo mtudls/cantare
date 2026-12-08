@@ -64,3 +64,10 @@
 - The script is reusable for R1: `/tmp/claude-1001/s/213440601367/scratchpad/e2e.mjs` (args: cdpPort base adminKey), with `chromedp/headless-shell` on `--network host`.
 
 bcbee65 fix: f7f9077
+
+## a9a02ec U7 (opus) — notes for fable (no app.js change needed)
+- The poller feeds the existing handlers. `onSessionJoined({viaCue:true, role:'singer', holder:'other', state})` fires once for a phone that never had a WS session (after `use_cue`). After that it calls `onStateSync(state)` on each new cue (seq or flags), with the same anchor fields as WS, so it uses the one late-join path. `onConnectionChange` and `onHeartbeat` follow the polls, and the 50 s LED rule holds at the 30 s idle hint plus jitter. `onClockSync` comes from the CDN or `/api/time` clock. `onConfigChanged` fires on a `configVer` change.
+- Your `resyncNow()` → `sync.resync()` restarts polling and the beat on visibility return. That is required, and it already works.
+- A pack carol that is not resolved yet arrives as `songId '#<n>'`. Your placeholder + `loadPack()` path covers it, and the next poll carries the real id once `sync.js` has read the SW-cached pack.
+- Polling only runs in `hybrid`/`cue` (needs `CANTARE_ENABLE_CUE=1`, f7f9077) or as a fallback after 3 failed WS reconnects. The rehearsal path (WS) is unchanged.
+- GATE pass 2 lane G follow-up (root token in URL): already fixed in **3af36d9** (token handed over via same-origin localStorage; test asserts no `rootToken=` in admin.js).
