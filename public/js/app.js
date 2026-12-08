@@ -69,6 +69,7 @@ const stageDynamicLabel = $('stage-dynamic-label');
 const btnAudioToggle = $('btn-audio-toggle');
 const audioIcon = $('audio-icon');
 const progressFill = $('progress-fill');
+const auraGlow = $('aura-glow');
 
 const breathBar = $('breath-bar');
 const countdownOverlay = $('countdown-overlay');
@@ -373,6 +374,7 @@ function refreshView() {
   } else {
     if (waitView.hidden) {
       showOnly(waitView);
+      stopAudioPump();
       audio.resetSchedule();
       requestWakeLock();
     }
@@ -908,7 +910,15 @@ function renderSongbookList() {
 }
 
 // ==================== EXPRESSIVE LYRIC RENDERER ====================
-// ==================== EXPRESSIVE LYRIC RENDERER ====================
+// Sync first. Nothing here runs per frame: tick() reads the synced clock, puts the screen in the state
+// that clock demands (skipping anything a late timer missed), and sleeps until the next event
+// (a word starting or ending, a breath cue, a countdown number, a colour step).
+// All motion between events is CSS on opacity/transform, so the compositor does it.
+
+let wordEls = []; // .word spans of the active line
+let wordState = []; // 0 = resting, 1 = active, 2 = sung
+let lineWordsLit = null; // conductor-line flag currently applied
+
 function renderThreeTierLines(lineIndex, mode) {
   if (renderedLineIndex === lineIndex && renderedMode === mode) return;
   renderedLineIndex = lineIndex;
@@ -916,53 +926,81 @@ function renderThreeTierLines(lineIndex, mode) {
 
   const lines = timeline.flatLines;
   const prevLine = lines[lineIndex - 1] || null;
-  const currLine = lines[lineIndex] || lines[0];
+  const currLine = lines[lineIndex] || null;
   const nextLine = lines[lineIndex + 1] || null;
 
   linePrevEl.textContent = prevLine ? prevLine.words.map((w) => w.text).join(' ') : '';
   lineNextEl.textContent = nextLine ? nextLine.words.map((w) => w.text).join(' ') : '';
 
-  lineActiveEl.innerHTML = '';
-  lineActiveEl.classList.toggle('conductor-line', mode === 'conductor' && roomState.manualWordIndex < 0);
+  lineActiveEl.textContent = '';
+  wordEls = [];
+  wordState = [];
+  lineWordsLit = null;
+  if (!currLine) return;
 
-  if (currLine) {
-    currLine.words.forEach((word, wIdx) => {
-      const span = document.createElement('span');
-      span.className = `word dyn-${word.dyn}${word.swell ? ' swell' : ''}${isController() ? ' clickable' : ''}`;
-      span.textContent = word.text;
-      const pitchPx = Math.round(-(word.pitch || 0) * 2.6);
-      span.style.setProperty('--pitch-y', `${pitchPx}px`);
-      span.dataset.wordIdx = String(wIdx);
+  const controller = isController();
+  const frag = document.createDocumentFragment();
+  currLine.words.forEach((word, wIdx) => {
+    const span = document.createElement('span');
+    span.className = `word dyn-${word.dyn}${word.swell ? ' swell' : ''}${controller ? ' clickable' : ''}`;
+    span.style.setProperty('--pitch-y', `${Math.round(-(word.pitch || 0) * 2.6)}px`);
+    span.dataset.wordIdx = String(wIdx);
+    const base = document.createElement('span');
+    base.className = 'wb';
+    base.textContent = word.text;
+    const lit = document.createElement('span');
+    lit.className = 'wl';
+    lit.setAttribute('aria-hidden', 'true');
+    lit.textContent = word.text;
+    span.append(base, lit);
 
-      if (isController()) {
-        span.addEventListener('click', () => {
-          audio.ensureContext();
-          if (roomState.mode === 'conductor') {
-            dispatchLeaderAction('conductor_step', { lineIndex, wordIndex: wIdx });
-          } else {
-            dispatchLeaderAction('seek', { beat: word.absStart, manualLineIndex: lineIndex });
-          }
-        });
-      }
+    if (controller) {
+      span.addEventListener('click', () => {
+        audio.ensureContext();
+        if (roomState.mode === 'conductor') {
+          dispatchLeaderAction('conductor_step', { lineIndex, wordIndex: wIdx });
+        } else {
+          dispatchLeaderAction('seek', { beat: word.absStart, manualLineIndex: lineIndex });
+        }
+      });
+    }
+    wordEls.push(span);
+    wordState.push(0);
+    frag.appendChild(span);
+  });
+  lineActiveEl.appendChild(frag);
 
-      lineActiveEl.appendChild(span);
-    });
+  stageVerseLabel.textContent = `${currLine.verseLabel} / ${currentCarol.verses.length}`;
+  stageDynamicLabel.textContent = currLine.dynamicLabel || currentCarol.mood || '';
 
-    stageVerseLabel.textContent = `${currLine.verseLabel} / ${currentCarol.verses.length}`;
-    stageDynamicLabel.textContent = currLine.dynamicLabel || currentCarol.mood;
-
-    const pills = versePillsEl.querySelectorAll('.verse-pill');
-    pills.forEach((p, idx) => {
+  if (controller) {
+    versePillsEl.querySelectorAll('.verse-pill').forEach((p, idx) => {
       p.classList.toggle('active', idx === currLine.verseIndex);
     });
   }
 }
 
-function updateExpressionAtmosphere(dyn) {
-  const levelIdx = Math.max(0, DYN_LEVELS.indexOf(dyn || 'mp'));
-  const intensity = DYN_AURA[dyn] ?? 0.35;
-  document.documentElement.style.setProperty('--aura-intensity', String(intensity));
+function setWordState(idx, state) {
+  if (wordState[idx] === state) return false;
+  wordState[idx] = state;
+  const cl = wordEls[idx].classList;
+  cl.toggle('active', state === 1);
+  cl.toggle('sung', state === 2);
+  return true;
+}
 
+function setLineLit(on) {
+  if (lineWordsLit === on) return;
+  lineWordsLit = on;
+  lineActiveEl.classList.toggle('conductor-line', on);
+}
+
+let shownDyn = null;
+function updateExpressionAtmosphere(dyn) {
+  if (dyn === shownDyn) return;
+  shownDyn = dyn;
+  const levelIdx = Math.max(0, DYN_LEVELS.indexOf(dyn || 'mp'));
+  auraGlow.style.opacity = String(DYN_AURA[dyn] ?? 0.35);
   expressionDots.forEach((dot, idx) => {
     dot.classList.toggle('lit', idx <= levelIdx);
   });
@@ -977,6 +1015,27 @@ function findLineIndexForBeat(beat) {
   return lines.length - 1;
 }
 
+function setChord(line) {
+  const chord = shouldShowChords() && line?.chord ? line.chord : '';
+  if (activeChordEl.hidden !== !chord) activeChordEl.hidden = !chord;
+  if (chord && activeChordEl.textContent !== chord) activeChordEl.textContent = chord;
+}
+
+function setHidden(el, hidden) {
+  if (el.hidden !== hidden) el.hidden = hidden;
+}
+
+let lastPct = -1;
+/** Progress hair-line: a compositor transform that glides to where the song will be at the next event. */
+function setProgress(pct, glideMs = 0) {
+  const v = Math.max(0, Math.min(1, pct));
+  if (Math.abs(v - lastPct) < 0.0005) return;
+  lastPct = v;
+  progressFill.style.transitionDuration = `${Math.max(0, Math.round(glideMs))}ms`;
+  progressFill.style.transform = `scaleX(${v.toFixed(4)})`;
+}
+
+/** Admin colour check. Returns the server time of its next change, or Infinity. */
 function renderOrszakColorCheck(nowMs) {
   const startMs = roomState.colorCheckStartMs || 0;
   const untilMs = roomState.colorCheckUntilMs || 0;
@@ -990,178 +1049,202 @@ function renderOrszakColorCheck(nowMs) {
       orszakOverlay.className = cls;
       orszakLabel.textContent = t(phase.key);
     }
-    orszakOverlay.hidden = false;
-    return true;
+    setHidden(orszakOverlay, false);
+    return Math.min(untilMs, startMs + (idx + 1) * stepMs);
   }
-  if (!orszakOverlay.hidden) orszakOverlay.hidden = true;
-  return untilMs > 0 && nowMs < startMs; // armed: keep ticking until it starts
+  setHidden(orszakOverlay, true);
+  return untilMs > 0 && nowMs < startMs ? startMs : Infinity;
 }
 
-// ---- Sync beats smoothness: slow phones drop glow, aura and transitions; timing never changes. ----
-let slowFrames = 0;
-let lastFrameAt = 0;
-let liteMode = false;
-function noteFrame(nowPerf) {
-  if (liteMode) return;
-  const gap = lastFrameAt ? nowPerf - lastFrameAt : 0;
-  lastFrameAt = nowPerf;
-  if (gap > 50 && gap < 1500) slowFrames += 3;
-  else if (slowFrames > 0) slowFrames -= 1;
-  if (slowFrames >= 45) {
-    liteMode = true;
-    document.documentElement.classList.add('lite');
+// A timer that fires a few ms early still lights the word: the frame it lands on is the right one.
+const EARLY_MS = 6;
+let stateEpoch = 0; // bumped whenever playback state, carol or clock is replaced
+let seenEpoch = -1;
+let seenBeat = 0;
+
+/** Z rytmem. Returns the server time of the next event, or Infinity when nothing is moving. */
+function renderAuto(nowMs) {
+  const lines = timeline.flatLines;
+  const playing = roomState.isPlaying;
+  const beatsPerMs = (roomState.bpm * roomState.tempoScale) / 60000;
+  const rawBeat = playing
+    ? roomState.startBeat + (nowMs - roomState.startedAtServerMs) * beatsPerMs
+    : roomState.startBeat;
+  const beat = rawBeat + (playing ? EARLY_MS * beatsPerMs : 0);
+  const totalBeats = timeline.totalBeats;
+  let nextBeat = Infinity;
+  const wake = (b) => {
+    if (b > beat && b < nextBeat) nextBeat = b;
+  };
+
+  if (playing && isController() && !currentCarol.pending) {
+    if (rawBeat >= totalBeats + 0.5) dispatchLeaderAction('pause');
+    else wake(totalBeats + 0.5);
   }
+
+  if (playing && beat < 0) {
+    const count = Math.max(1, Math.ceil(-beat));
+    const label = count > 9 ? '·' : String(count);
+    if (countdownNumber.textContent !== label) countdownNumber.textContent = label;
+    setHidden(countdownOverlay, false);
+    wake(Math.floor(beat) + 1);
+  } else {
+    setHidden(countdownOverlay, true);
+  }
+
+  const clampedBeat = Math.max(0, Math.min(totalBeats, beat));
+  const lineIdx = findLineIndexForBeat(clampedBeat);
+  renderThreeTierLines(lineIdx, 'auto');
+  setLineLit(false);
+
+  const currLine = lines[lineIdx];
+  const nextLine = lines[lineIdx + 1];
+  setChord(currLine);
+
+  let inhaling = playing && beat < 0;
+  if (playing && currLine?.breathBefore) {
+    const a = currLine.startBeat - 1.6;
+    const b = currLine.startBeat + 0.1;
+    if (beat >= a && beat < b) inhaling = true;
+    wake(a);
+    wake(b);
+  }
+  if (playing && nextLine?.breathBefore) {
+    const a = nextLine.startBeat - 1.4;
+    const b = nextLine.startBeat;
+    if (beat >= a && beat < b) inhaling = true;
+    wake(a);
+    wake(b);
+  }
+  if (breathBar.classList.contains('inhaling') !== inhaling) breathBar.classList.toggle('inhaling', inhaling);
+
+  let activeDyn = currLine?.words?.[0]?.dyn || 'mp';
+  if (currLine) {
+    wake(currLine.endBeat);
+    const wasSeeking = roomState.startBeat > 0;
+    for (let idx = 0; idx < currLine.words.length; idx += 1) {
+      const word = currLine.words[idx];
+      const isActive = playing && beat >= word.absStart && beat < word.absEnd;
+      const isSung = !isActive && beat >= word.absEnd && (playing || wasSeeking);
+      if (isActive) {
+        activeDyn = word.dyn;
+        if (wordState[idx] !== 1) {
+          // A real onset: the previous tick of this same playback saw the song before this word.
+          // (Joining or seeking into the middle of a word is not lateness.)
+          const scheduled = seenEpoch === stateEpoch && seenBeat < word.absStart;
+          noteWordOnset(lineIdx, idx, scheduled ? (rawBeat - word.absStart) / beatsPerMs : null);
+        }
+      }
+      setWordState(idx, isActive ? 1 : isSung ? 2 : 0);
+      wake(word.absStart);
+      wake(word.absEnd);
+    }
+  }
+  updateExpressionAtmosphere(playing ? activeDyn : 'p');
+  seenEpoch = stateEpoch;
+  seenBeat = rawBeat;
+
+  const pctNow = totalBeats > 0 ? clampedBeat / totalBeats : 0;
+  if (!playing || nextBeat === Infinity || totalBeats <= 0) {
+    setProgress(pctNow, 140);
+    return Infinity;
+  }
+  const nextMs = nowMs + (nextBeat - rawBeat) / beatsPerMs;
+  setProgress(Math.min(totalBeats, Math.max(0, nextBeat)) / totalBeats, nextMs - nowMs);
+  return nextMs;
 }
 
-let lastProbeKey = '';
-function probeWord(lineIdx, wordIdx, lateMs) {
-  // Benchmark hook (bench/client.mjs): reports how late each word lit up against the synced clock.
-  const key = `${lineIdx}:${wordIdx}`;
-  if (key === lastProbeKey) return;
-  lastProbeKey = key;
-  if (typeof window.__cantareProbe === 'function') window.__cantareProbe(lineIdx, wordIdx, lateMs);
+/** Dyrygent: the conductor's taps place the line and word. Nothing moves between taps. */
+function renderConductor() {
+  const lines = timeline.flatLines;
+  setHidden(countdownOverlay, true);
+  if (breathBar.classList.contains('inhaling')) breathBar.classList.remove('inhaling');
+
+  const lineIdx = Math.max(0, Math.min(lines.length - 1, roomState.manualLineIndex));
+  renderThreeTierLines(lineIdx, 'conductor');
+  const currLine = lines[lineIdx];
+  setChord(currLine);
+
+  const mWord = roomState.manualWordIndex;
+  setLineLit(mWord < 0);
+  let activeDyn = currLine?.words?.[0]?.dyn || 'mp';
+  for (let idx = 0; idx < wordEls.length; idx += 1) {
+    setWordState(idx, mWord < 0 ? 0 : idx === mWord ? 1 : idx < mWord ? 2 : 0);
+    if (idx === mWord && currLine?.words?.[idx]) activeDyn = currLine.words[idx].dyn;
+  }
+  updateExpressionAtmosphere(activeDyn);
+  setProgress(lines.length > 1 ? lineIdx / (lines.length - 1) : 0, 140);
 }
 
-let lastPct = -1;
-function setProgress(pct) {
-  const rounded = Math.round(pct * 10) / 10;
-  if (rounded === lastPct) return;
-  lastPct = rounded;
-  progressFill.style.width = `${rounded}%`;
-}
+// ---- Scheduler ----
+let tickTimer = 0;
+let tickDueAt = 0; // performance.now() the timer was meant to fire at
+const MAX_SLEEP_MS = 2000; // safety re-check; also bounds the error after a clock-offset update
 
-let loopRunning = false;
 function startLoop() {
-  if (loopRunning || stageView.hidden || document.hidden) return;
-  loopRunning = true;
-  lastFrameAt = 0;
-  requestAnimationFrame(animationLoop);
+  stateEpoch += 1;
+  if (stageView.hidden || document.hidden) return;
+  clearTimeout(tickTimer);
+  tickDueAt = 0;
+  tick();
 }
 
-function animationLoop(nowPerf) {
+function tick() {
+  tickTimer = 0;
   if (stageView.hidden || document.hidden) {
-    loopRunning = false;
+    stopAudioPump();
     return;
   }
+  if (tickDueAt) noteTimerLateness(performance.now() - tickDueAt);
 
   const nowMs = getEffectiveNowMs();
-  const colorBusy = renderOrszakColorCheck(nowMs);
-  const lines = timeline.flatLines;
-  const isConductor = roomState.mode === 'conductor';
+  let nextMs = renderOrszakColorCheck(nowMs);
+  if (roomState.mode === 'conductor') renderConductor();
+  else nextMs = Math.min(nextMs, renderAuto(nowMs));
+  syncAudioPump();
 
-  if (isConductor) {
-      countdownOverlay.hidden = true;
-      breathBar.classList.remove('inhaling');
-
-      const lineIdx = Math.max(0, Math.min(lines.length - 1, roomState.manualLineIndex));
-      renderThreeTierLines(lineIdx, 'conductor');
-
-      const currLine = lines[lineIdx];
-      const showChords = shouldShowChords() && currLine?.chord;
-      activeChordEl.hidden = !showChords;
-      if (showChords) activeChordEl.textContent = currLine.chord;
-
-      const wordEls = lineActiveEl.querySelectorAll('.word');
-      const mWord = roomState.manualWordIndex;
-      lineActiveEl.classList.toggle('conductor-line', mWord < 0);
-
-      let activeDyn = currLine?.words?.[0]?.dyn || 'mp';
-      wordEls.forEach((el, idx) => {
-        if (mWord >= 0) {
-          el.classList.toggle('active', idx === mWord);
-          el.classList.toggle('sung', idx < mWord);
-          if (idx === mWord && currLine?.words?.[idx]) {
-            activeDyn = currLine.words[idx].dyn;
-          }
-        } else {
-          el.classList.remove('active', 'sung');
-        }
-      });
-
-      updateExpressionAtmosphere(activeDyn);
-      const pct = lines.length > 1 ? (lineIdx / (lines.length - 1)) * 100 : 0;
-      setProgress(pct);
-  } else {
-      const currentBeat = computeCurrentBeat();
-      const totalBeats = timeline.totalBeats;
-
-      if (roomState.isPlaying && currentBeat >= totalBeats + 0.5 && isController() && !currentCarol.pending) {
-        dispatchLeaderAction('pause');
-      }
-
-      if (roomState.isPlaying && currentBeat < 0) {
-        countdownOverlay.hidden = false;
-        const countNum = Math.max(1, Math.ceil(-currentBeat));
-        countdownNumber.textContent = String(countNum);
-        breathBar.classList.add('inhaling');
-      } else {
-        countdownOverlay.hidden = true;
-      }
-
-      const clampedBeat = Math.max(0, Math.min(totalBeats, currentBeat));
-      const lineIdx = findLineIndexForBeat(clampedBeat);
-      renderThreeTierLines(lineIdx, 'auto');
-
-      const currLine = lines[lineIdx];
-      const showChords = shouldShowChords() && currLine?.chord;
-      activeChordEl.hidden = !showChords;
-      if (showChords) activeChordEl.textContent = currLine.chord;
-
-      const nextLine = lines[lineIdx + 1];
-      const nearCurrBreath =
-        currLine?.breathBefore &&
-        roomState.isPlaying &&
-        currentBeat >= currLine.startBeat - 1.6 &&
-        currentBeat < currLine.startBeat + 0.1;
-      const nearNextBreath =
-        nextLine?.breathBefore &&
-        roomState.isPlaying &&
-        currentBeat >= nextLine.startBeat - 1.4 &&
-        currentBeat < nextLine.startBeat;
-      breathBar.classList.toggle('inhaling', Boolean(nearCurrBreath || nearNextBreath));
-
-      const wordEls = lineActiveEl.querySelectorAll('.word');
-      let activeDyn = currLine?.words?.[0]?.dyn || 'mp';
-
-      if (currLine) {
-        currLine.words.forEach((word, idx) => {
-          const el = wordEls[idx];
-          if (!el) return;
-          const isActive =
-            roomState.isPlaying && currentBeat >= word.absStart && currentBeat < word.absEnd;
-          const isSung =
-            currentBeat >= word.absEnd && (roomState.isPlaying || roomState.startBeat > 0);
-          el.classList.toggle('active', isActive);
-          el.classList.toggle('sung', !isActive && isSung);
-          if (isActive) {
-            activeDyn = word.dyn;
-          }
-        });
-      }
-
-      updateExpressionAtmosphere(roomState.isPlaying ? activeDyn : 'p');
-
-      audio.syncPlayhead(
-        currentCarol,
-        currentBeat,
-        roomState.bpm,
-        roomState.tempoScale,
-        roomState.isPlaying,
-        isAudioAllowedForMe()
-      );
-
-      const pct = totalBeats > 0 ? Math.min(100, (clampedBeat / totalBeats) * 100) : 0;
-      setProgress(pct);
+  if (nextMs === Infinity) {
+    tickDueAt = 0;
+    return; // idle: paused, or waiting for the next Dyrygent tap. Any state change calls startLoop().
   }
+  const delay = Math.max(0, Math.min(MAX_SLEEP_MS, nextMs - getEffectiveNowMs() - EARLY_MS));
+  tickDueAt = performance.now() + delay;
+  tickTimer = setTimeout(tick, delay);
+}
 
-  // Idle (paused, or waiting for the next Dyrygent tap): stop ticking. Any state change restarts the loop.
-  if (roomState.isPlaying || colorBusy) {
-    noteFrame(nowPerf);
-    requestAnimationFrame(animationLoop);
-  } else {
-    loopRunning = false;
+// Backing track: notes are scheduled 240 ms ahead on the audio clock, so the pump runs only while it sounds.
+let audioPump = 0;
+function pumpAudio() {
+  audio.syncPlayhead(
+    currentCarol,
+    computeCurrentBeat(),
+    roomState.bpm,
+    roomState.tempoScale,
+    roomState.isPlaying,
+    isAudioAllowedForMe()
+  );
+}
+function syncAudioPump() {
+  const want = audio.enabled && roomState.isPlaying && roomState.mode !== 'conductor' && isAudioAllowedForMe();
+  if (want && !audioPump) {
+    pumpAudio();
+    audioPump = setInterval(pumpAudio, 100);
+  } else if (!want) {
+    stopAudioPump();
   }
 }
+function stopAudioPump() {
+  if (audioPump) {
+    clearInterval(audioPump);
+    audioPump = 0;
+  }
+}
+
+// Benchmark hook (bench/client.mjs): how late a word lit up against the synced clock.
+function noteWordOnset(lineIdx, wordIdx, lateMs) {
+  if (lateMs !== null && typeof window.__cantareProbe === 'function') window.__cantareProbe(lineIdx, wordIdx, lateMs);
+}
+function noteTimerLateness() {}
 
 // ==================== EVENT LISTENERS ====================
 btnGateHome.addEventListener('click', () => {

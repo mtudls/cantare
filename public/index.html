@@ -40,7 +40,7 @@
   </head>
   <body>
     <!-- Ambient candlelit aura that breathes with musical dynamics -->
-    <div id="ambient-aura" class="ambient-aura" aria-hidden="true"></div>
+    <div id="ambient-aura" class="ambient-aura" aria-hidden="true"><div id="aura-glow" class="aura-glow"></div></div>
 
     <!-- ==================== INVITE GATE VIEW ==================== -->
     <main id="gate-view" class="view lobby-view" hidden>
@@ -407,6 +407,9 @@
 
     <!-- Full-screen Orszak Trzech Króli visual sync check (started by the admin only; cannot be dismissed) -->
     <div id="orszak-overlay" class="orszak-overlay" hidden>
+      <div class="orszak-layer c-red"></div>
+      <div class="orszak-layer c-green"></div>
+      <div class="orszak-layer c-blue"></div>
       <div class="orszak-label" id="orszak-label"></div>
       <div class="orszak-sub" data-l="orszak.sub">Test synchronizacji · pokaż ekran do sceny</div>
     </div>

@@ -83,3 +83,22 @@ test('U13: the singer shell loads nothing from a third party', () => {
   assert(!/@import|url\(\s*['"]?https?:/.test(css), 'styles.css pulls a remote resource');
   assert(!/fonts\.g(oogleapis|static)/.test(html + css));
 });
+
+test('U10: word lighting is compositor-only and nothing renders per frame', () => {
+  const css = read('styles.css');
+  // lit-layer rules may only touch paint-once properties plus opacity/transform
+  const activeRules = [...css.matchAll(/\.word\.active[^{]*\{([^}]*)\}/g)].map((m) => m[1]);
+  assert(activeRules.length >= 7);
+  for (const body of activeRules) {
+    const props = [...body.matchAll(/^\s*([a-z-]+)\s*:/gm)].map((m) => m[1]);
+    for (const p of props) assert(['opacity', 'transform', 'animation'].includes(p), `.word.active sets ${p}`);
+  }
+  assert(!/transition:[^;]*(width|background|text-shadow|box-shadow|letter-spacing|color)/.test(
+    css.slice(css.indexOf('ANTI-CRINGE'), css.indexOf('Expression Meter'))
+  ));
+  assert(/\.progress-fill \{[^}]*transform: scaleX\(0\)/.test(css));
+  assert(!/progressFill\.style\.width/.test(app));
+  // the only requestAnimationFrame users are bounded samplers, never a render loop
+  assert(!/requestAnimationFrame\(animationLoop\)|function animationLoop/.test(app));
+  assert(/tickTimer = setTimeout\(tick, delay\)/.test(app));
+});

@@ -18,8 +18,6 @@
   --font-serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', 'Noto Serif', 'Droid Serif', Georgia, serif;
   --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 
-  --aura-intensity: 0.25;
-  --aura-hue: 38;
 }
 
 * {
@@ -45,24 +43,23 @@ body {
 }
 
 /* ==================== AMBIENT CANDLELIGHT AURA ==================== */
+/* Painted once. The candle glow is its own layer and only its opacity changes with the dynamics. */
 .ambient-aura {
   position: fixed;
   inset: 0;
   pointer-events: none;
   z-index: 0;
   background:
-    radial-gradient(
-      ellipse 78% 52% at 50% 42%,
-      hsla(var(--aura-hue), 85%, 64%, calc(var(--aura-intensity) * 0.24)),
-      transparent 72%
-    ),
-    radial-gradient(
-      circle at 50% 0%,
-      rgba(244, 199, 107, 0.11),
-      transparent 55%
-    ),
+    radial-gradient(circle at 50% 0%, rgba(244, 199, 107, 0.11), transparent 55%),
     linear-gradient(180deg, #0b0e14 0%, #101521 52%, #090c12 100%);
-  transition: background 420ms ease;
+}
+
+.aura-glow {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 78% 52% at 50% 42%, hsla(38, 85%, 64%, 0.24), transparent 72%);
+  opacity: 0.25;
+  transition: opacity 420ms ease;
 }
 
 .view {
@@ -444,10 +441,11 @@ body {
 
 .progress-fill {
   height: 100%;
-  width: 0%;
+  width: 100%;
   background: linear-gradient(90deg, var(--gold-warm), var(--gold-bright));
-  box-shadow: 0 0 10px rgba(244, 199, 107, 0.65);
-  transition: width 140ms linear;
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform 140ms linear;
 }
 
 /* ==================== EXPRESSIVE LYRIC STAGE ==================== */
@@ -497,7 +495,6 @@ body {
 .breath-bar.inhaling .breath-filament {
   transform: scaleX(1);
   opacity: 1;
-  box-shadow: 0 0 16px rgba(244, 199, 107, 0.65);
 }
 
 .breath-cue {
@@ -520,8 +517,7 @@ body {
   position: absolute;
   inset: 0;
   z-index: 6;
-  background: rgba(11, 14, 20, 0.72);
-  backdrop-filter: blur(8px);
+  background: rgba(11, 14, 20, 0.86);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -619,115 +615,161 @@ body {
 }
 
 /* ==================== ANTI-CRINGE EXPRESSIVE WORD ILLUMINATION ==================== */
+/* Each word is two stacked layers: .wb (resting text, in the flow) and .wl (the lit word, already
+   painted in its final weight, colour and glow, out of the flow). Lighting a word only changes
+   opacity and transform, so it never causes layout or repaints the glow: compositor work only. */
 .word {
   display: inline-block;
   position: relative;
-  color: rgba(246, 241, 231, 0.56);
-  transform-origin: center bottom;
-  transition:
-    color 160ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 210ms cubic-bezier(0.22, 1, 0.36, 1),
-    text-shadow 210ms ease,
-    opacity 200ms ease,
-    letter-spacing 210ms ease;
+  color: var(--text-ivory);
 }
 
 .word.clickable {
   cursor: pointer;
 }
 
-/* Already sung words settle softly into warm parchment */
-.word.sung {
-  color: rgba(246, 241, 231, 0.42);
+.wb {
+  display: inline-block;
+  opacity: 0.56;
+  transition: opacity var(--t-word) ease;
 }
 
-/* Whole-word active illumination — shaped by musical dynamics */
-.word.active {
+/* Already sung words settle softly into warm parchment */
+.word.sung .wb {
+  opacity: 0.42;
+}
+
+.word.active .wb {
+  opacity: 0;
+}
+
+.wl {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  white-space: nowrap;
+  pointer-events: none;
   color: var(--gold-bright);
+  opacity: 0;
+  transform: translate3d(-50%, 0, 0);
+  transform-origin: center bottom;
+  transition:
+    opacity var(--t-word) cubic-bezier(0.22, 1, 0.36, 1),
+    transform var(--t-lift) cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.word.active .wl {
+  opacity: 1;
 }
 
 /* pp — whisper, intimate, delicate candlelight */
-.word.active.dyn-pp {
+.dyn-pp .wl {
   color: #f6ead4;
   font-style: italic;
   font-weight: 400;
-  transform: translateY(calc(var(--pitch-y, 0px))) scale(1.01);
   text-shadow:
     0 0 14px rgba(246, 234, 212, 0.45),
     0 0 28px rgba(244, 199, 107, 0.18);
 }
 
+.word.active.dyn-pp .wl {
+  transform: translate3d(-50%, calc(var(--pitch-y, 0px) - 0px), 0) scale(1.01);
+}
+
 /* p — soft, warm, tender */
-.word.active.dyn-p {
+.dyn-p .wl {
   color: #faeed8;
   font-weight: 500;
-  transform: translateY(calc(var(--pitch-y, 0px) - 1px)) scale(1.03);
   text-shadow:
     0 0 18px rgba(245, 216, 154, 0.52),
     0 0 34px rgba(244, 199, 107, 0.24);
 }
 
+.word.active.dyn-p .wl {
+  transform: translate3d(-50%, calc(var(--pitch-y, 0px) - 1px), 0) scale(1.03);
+}
+
 /* mp — warm narrative presence */
-.word.active.dyn-mp {
+.dyn-mp .wl {
   color: #fff3d6;
   font-weight: 600;
-  transform: translateY(calc(var(--pitch-y, 0px) - 2px)) scale(1.05);
   text-shadow:
     0 0 20px rgba(244, 199, 107, 0.62),
     0 0 42px rgba(232, 148, 68, 0.28);
 }
 
+.word.active.dyn-mp .wl {
+  transform: translate3d(-50%, calc(var(--pitch-y, 0px) - 2px), 0) scale(1.05);
+}
+
 /* mf — full, resonant singing */
-.word.active.dyn-mf {
+.dyn-mf .wl {
   color: #fff6df;
   font-weight: 600;
-  transform: translateY(calc(var(--pitch-y, 0px) - 4px)) scale(1.08);
   text-shadow:
     0 0 22px rgba(244, 199, 107, 0.78),
     0 0 48px rgba(232, 148, 68, 0.38);
 }
 
+.word.active.dyn-mf .wl {
+  transform: translate3d(-50%, calc(var(--pitch-y, 0px) - 4px), 0) scale(1.08);
+}
+
 /* f — strong, bright, lifted */
-.word.active.dyn-f {
+.dyn-f .wl {
   color: #fff9ea;
   font-weight: 700;
   letter-spacing: 0.015em;
-  transform: translateY(calc(var(--pitch-y, 0px) - 6px)) scale(1.12);
   text-shadow:
     0 0 18px rgba(255, 244, 214, 0.85),
     0 0 42px rgba(244, 199, 107, 0.75),
     0 0 72px rgba(232, 148, 68, 0.45);
 }
 
+.word.active.dyn-f .wl {
+  transform: translate3d(-50%, calc(var(--pitch-y, 0px) - 6px), 0) scale(1.12);
+}
+
 /* ff — majestic climax bloom */
-.word.active.dyn-ff {
+.dyn-ff .wl {
   color: #ffffff;
   font-weight: 700;
   letter-spacing: 0.025em;
-  transform: translateY(calc(var(--pitch-y, 0px) - 8px)) scale(1.16);
   text-shadow:
     0 0 16px rgba(255, 250, 235, 0.95),
     0 0 44px rgba(244, 199, 107, 0.9),
     0 0 88px rgba(232, 148, 68, 0.62);
 }
 
-.word.active.swell {
+.word.active.dyn-ff .wl {
+  transform: translate3d(-50%, calc(var(--pitch-y, 0px) - 8px), 0) scale(1.16);
+}
+
+.word.active.swell .wl {
   animation: wordSwell 1.2s ease-in-out infinite alternate;
 }
 
 @keyframes wordSwell {
-  from { filter: brightness(1); }
-  to { filter: brightness(1.16); }
+  from { opacity: 0.84; }
+  to { opacity: 1; }
 }
 
 /* Conductor whole-line illumination when no specific word is picked */
-.lyric-active.conductor-line .word {
+.lyric-active.conductor-line .wb {
+  opacity: 0;
+}
+
+.lyric-active.conductor-line .wl {
+  opacity: 1;
   color: var(--gold-bright);
+  font-style: normal;
+  font-weight: inherit;
+  letter-spacing: normal;
   text-shadow: 0 0 24px rgba(244, 199, 107, 0.42);
 }
 
-.lyric-active.conductor-line .word.dyn-f,
-.lyric-active.conductor-line .word.dyn-ff {
+.lyric-active.conductor-line .dyn-f .wl,
+.lyric-active.conductor-line .dyn-ff .wl {
   font-weight: 700;
   color: #ffffff;
   text-shadow:
@@ -748,14 +790,14 @@ body {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: rgba(246, 241, 231, 0.16);
-  transition: transform 200ms ease, background 200ms ease, box-shadow 200ms ease;
+  background: var(--gold-main);
+  opacity: 0.16;
+  transition: transform 200ms ease, opacity 200ms ease;
 }
 
 .em-dot.lit {
-  background: var(--gold-main);
+  opacity: 1;
   transform: scale(1.3);
-  box-shadow: 0 0 10px rgba(244, 199, 107, 0.7);
 }
 
 /* ==================== FOLLOWER DOCK ==================== */
@@ -1590,19 +1632,34 @@ body {
   justify-content: center;
   text-align: center;
   padding: 24px;
-  transition: background-color 1s ease;
+  background: #0b0e14;
+  isolation: isolate;
 }
 
-.orszak-overlay.orszak-red {
-  background-color: #c81d25;
+.orszak-layer {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: 0;
+  transition: opacity 1s ease;
 }
 
-.orszak-overlay.orszak-green {
-  background-color: #167943;
+.orszak-layer.c-red {
+  background: #c81d25;
 }
 
-.orszak-overlay.orszak-blue {
-  background-color: #1652a0;
+.orszak-layer.c-green {
+  background: #167943;
+}
+
+.orszak-layer.c-blue {
+  background: #1652a0;
+}
+
+.orszak-overlay.orszak-red .c-red,
+.orszak-overlay.orszak-green .c-green,
+.orszak-overlay.orszak-blue .c-blue {
+  opacity: 1;
 }
 
 .orszak-label {
@@ -1826,24 +1883,58 @@ body {
   transform: scale(0.98);
 }
 
-/* Sync beats smoothness: a slow phone keeps exact word timing and drops every costly effect. */
-.lite *,
-.lite *::before,
-.lite *::after {
+/* ==================== QUALITY TIERS (html[data-tier]) ====================
+   Word timing is identical in every tier; only the visuals change. Chosen in app.js. */
+:root {
+  --t-word: 160ms;
+  --t-lift: 210ms;
+}
+
+/* Calm: no aura, no glow, shorter crossfades */
+[data-tier='calm'] {
+  --t-word: 90ms;
+  --t-lift: 110ms;
+}
+
+[data-tier='calm'] .aura-glow,
+[data-tier='lite'] .aura-glow {
+  opacity: 0 !important;
+}
+
+[data-tier='calm'] .wl,
+[data-tier='lite'] .wl {
+  text-shadow: none !important;
+}
+
+[data-tier='calm'] .stage-header,
+[data-tier='calm'] .follower-dock,
+[data-tier='calm'] .leader-dock {
+  backdrop-filter: none;
+}
+
+/* Lite: instant class toggles, nothing animated */
+[data-tier='lite'] *,
+[data-tier='lite'] *::before,
+[data-tier='lite'] *::after {
   transition: none !important;
   animation: none !important;
-  text-shadow: none !important;
   box-shadow: none !important;
   filter: none !important;
   backdrop-filter: none !important;
 }
 
-.lite .ambient-aura {
-  display: none;
+[data-tier='lite'] .word.active .wl {
+  transform: translate3d(-50%, 0, 0);
 }
 
-.lite .word.active {
-  color: var(--gold-bright);
+@media (prefers-reduced-motion: reduce) {
+  .wl,
+  .wb,
+  .aura-glow,
+  .orszak-layer {
+    transition: none !important;
+    animation: none !important;
+  }
 }
 
 /* Tall content (QR + key) must scroll from the top, not be clipped by vertical centring */
