@@ -30,6 +30,10 @@
 - `admin-carols.js`: the list escapes ids and titles, tesseract is pinned (`tesseract.js@5.1.1`, URL verified 200) and imported only on demand, and auth uses `x-admin-token`. OK.
 - Wired in X1 (4dcc0da). A pack change now bumps `packVer` and pushes `config_changed` with `pack{ver,url,count}`.
 
+## cf26871 U4 (fable) + server/index.js SPA fallback — neon, after 5e59047
+- `server/index.js:795`: SPA fallback `if (!path.extname(pathname)) return serveIndex(...)` catches unknown `/api/*` and `POST` requests (returning `200 text/html` instead of `404`). Restrict to `req.method === 'GET' && !pathname.startsWith('/api/')`.
+- `public/js/sync.js` (U4): clean session/baton/epoch handling and 2 s debounced visibility byte. Small gap: on WS `open`, it does not send `_visibilityByte()` immediately — if a phone reconnects while backgrounded (`document.hidden`), the server assumes `visible=true` for 30–40 s until the next heartbeat. Sending `_visibilityByte()` on `open` fixes it.
+
 ## cf26871 U4, 6861de3 U1, 4d89cef U2/U3 (fable) — opus
 - U4 `sync.js` `_queueVisibilityByte`: the hidden byte `"0"` is debounced through `setTimeout` (up to 2 s). Mobile browsers throttle or freeze timers once a page is hidden, so the `"0"` often never leaves, and /admin keeps showing the ring for a phone in a pocket. Send `"0"` **synchronously** in the `visibilitychange` handler and debounce only `"1"`.
 - U4 `resync()` → `join_session` on every visibility return made the server broadcast `presence` to all sockets (300 × 300 at the WS cap). Fixed server-side in 250f5da (presence only when the count changes). No client change needed.
