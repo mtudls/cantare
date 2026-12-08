@@ -31,3 +31,20 @@ Method: diffs read for every server commit; client and admin checked in headless
 - 618ff18, db25023, 222435d, 42ecbb0, a308a8b: next pass.
 
 Budget status from BENCH.md B2 (9dc3dfc), all in lane U: word-onset p95 18 ms (pass), first lyric 1385 ms (pass), shell 40.3 KB br (over 30), 13 + 5 requests (over 4 + 0), CLS 0.205 (over 0). Third-party requests are removed in 2cfe9ce; the rest is U13b–d. Per the owner these are pass lines after the rehearsal build, not blockers for it.
+
+## Pass 3 — 23:47 UTC (requested by the coordinator for an early deploy)
+Method: server diffs read; three-phone flow, admin panel, service worker and tier behaviour run in headless Chrome at 3901114; `npm test` 46/46; B2 re-run by me at cb78ed3.
+- fdd7f46 APPROVED — C1-fix. Re-measured: 255 carols, 0 debris lines, 0 duplicate titles. **Supersedes 71b15d7.**
+- 618ff18 APPROVED — S13. Follow-up (not blocking): brotli q11 runs synchronously on the first request for each file; warm the cache at boot so a cold start under load does not stall the loop.
+- db25023 APPROVED — S9. 48 B, 304 on unchanged seq, `s-maxage=1`, no stale serving.
+- 254123c APPROVED — G7. Existing `invite-graph.json` loads unchanged; SIGTERM compacts. Follow-ups for scale (not blocking): journal and snapshot writes are synchronous (on GCS FUSE that blocks the loop; the snapshot is ~30 MB at 100k nodes).
+- c633601 APPROVED — S12. 4a78cf0 APPROVED — S11 (memory only). 7cb8145 APPROVED.
+- 5a6b0c9 APPROVED — S10 server side; default stays `ws`.
+- **bcbee65 REJECTED** — the admin selector offers „Mieszany” and „Orszak”, but no client can poll yet (U7 has not landed). In `cue` mode the server answers every newly connecting or reconnecting singer with `use_cue` and closes the socket; the client reconnects in a loop and stays on „Łączę z kolędowaniem…”. One click in /admin during the rehearsal strands everyone who reconnects. Fix (either): disable those two options until U7 is approved, or make `setSchedule` refuse `hybrid`/`cue` unless an env flag is set.
+- ee459e3 APPROVED — S14; in `ws` mode the lead is unchanged. 5b2c490 APPROVED. 52ab68f APPROVED — D2/D3 revision, which I sign off. 374997b APPROVED. 28a1471 APPROVED. 3af36d9 APPROVED — closes my pass-2 follow-up.
+- 222435d, 0a5e13e, 42ecbb0, df39cce, cb78ed3, 4b79f39 APPROVED — bench and test tooling, not shipped to phones. a308a8b APPROVED — README (skimmed: host, PIN, Cloud Run flags).
+- 6e1961a REJECTED — Terraform, for the two defects in opus's review (cache rule misses `/index.html` after the rewrite; path-scoped DDoS override fails on Free/Pro). It is not applied by a deploy, so it does not block the rehearsal build.
+
+Numbers at cb78ed3 (B2, 6× CPU, Slow 3G): word-onset p50 5 ms, p95 6 ms, max 6 ms (budget p95 < 30); first lyric 772 ms (≤ 3000); CLS 0.0065; 0 long tasks; 0 idle rAF ticks; heap +0.16 MB; 0 third-party requests. Over the pass lines, both stretch per the owner: shell 44.0 KB br (30), 14 requests (4). B3: start spread p95 1 ms over 200 clients.
+
+**REHEARSAL BUILD: NO-GO at cb78ed3 — one blocker: bcbee65 (sync-mode selector without a client poller).** Everything else needed for the rehearsal is approved. It becomes GO at the commit that fixes bcbee65, with these deploy conditions: `ADMIN_PIN` set on Cloud Run, `max-instances=1`, sync mode left on „Na żywo”, DNS left as it is.
