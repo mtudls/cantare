@@ -1,10 +1,12 @@
 // Admin "Kolędowanie" tab (G4): schedule, schedule-ahead lead, colour check (admin only), conductor owner QR, reclaim.
 import { renderQrSvg } from './qr.js';
 
+// BRIEF revision 23:37: in scale mode phones poll every 10-15 s, so a start is >= 30 s ahead.
 const LEAD_PRESETS = [
   { ms: 2500, label: '2,5 s', hint: 'próba, mała grupa' },
-  { ms: 15000, label: '15 s', hint: 'Orszak, zwykłe LTE' },
-  { ms: 45000, label: '45 s', hint: 'przeciążone nadajniki' },
+  { ms: 30000, label: '30 s', hint: 'Orszak, zwykłe LTE' },
+  { ms: 45000, label: '45 s', hint: 'tłok w sieci' },
+  { ms: 60000, label: '60 s', hint: 'przeciążone nadajniki' },
 ];
 
 const esc = (s) =>
@@ -74,10 +76,11 @@ export function mountSessionAdmin(root, { getAuthHeaders, onUnauthorized } = {})
         <label>Synchronizacja telefonów
           <select id="ss-sync" style="min-height:44px;border-radius:10px;border:1px solid var(--border);background:rgba(0,0,0,0.25);color:var(--text);font:inherit;padding:0 8px">
             <option value="ws">Na żywo (WebSocket) — mała grupa</option>
-            <option value="hybrid">Mieszany — do 300 telefonów na żywo, reszta sygnał co 1 s</option>
-            <option value="cue">Orszak — wszyscy sygnał co 1 s (CDN)</option>
+            <option value="hybrid">Mieszany — do 300 telefonów na żywo, reszta sygnał co 10–15 s</option>
+            <option value="cue">Orszak — wszyscy sygnał co 10–15 s (CDN)</option>
           </select>
         </label>
+        <div class="ss-status">W trybie „Mieszany” i „Orszak” telefony pytają o sygnał co 10–15 s, więc start jest zawsze co najmniej 30 s naprzód. Tryb Dyrygent (stukanie wers po wersie) działa tylko na żywo w małej grupie — przy Orszaku prowadź „Z rytmem”.</div>
         <div class="ss-row"><button type="button" class="ss-btn primary" id="ss-save">Zapisz</button></div>
         <div class="ss-msg" id="ss-save-msg" role="status"></div>
       </div>
@@ -156,7 +159,9 @@ export function mountSessionAdmin(root, { getAuthHeaders, onUnauthorized } = {})
       Prowadzenie: <b>${esc(holder)}</b><br />
       Połączonych telefonów: <b>${Number(v.participantCount) || 0}</b><br />
       Kolęda: <b>${esc(st.songId || '—')}</b>, ${st.isPlaying ? '<b>gra</b>' : 'pauza'}<br />
-      Wyprzedzenie: <b>${(sch.leadMs / 1000).toLocaleString('pl-PL')} s</b>`;
+      Wyprzedzenie: <b>${((sch.effectiveLeadMs || sch.leadMs) / 1000).toLocaleString('pl-PL')} s</b>${
+        sch.effectiveLeadMs && sch.effectiveLeadMs !== sch.leadMs ? ' (minimum przy dużej skali)' : ''
+      }`;
     if (document.activeElement !== $('ss-start')) $('ss-start').value = toLocalInput(sch.startAt);
     if (document.activeElement !== $('ss-end')) $('ss-end').value = toLocalInput(sch.endAt);
     if (document.activeElement !== $('ss-lead-custom')) markLead(sch.leadMs);

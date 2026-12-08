@@ -100,7 +100,7 @@ test('G4 session panel: schedule, lead presets, admin colour check, owner QR, re
   for (const ep of ['/api/admin/session', '/api/admin/color-check', '/api/admin/owner-ticket', '/api/admin/reclaim']) assert.ok(m.includes(ep), ep);
   assert.match(m, /id="ss-sync"/);
   assert.ok(m.includes("syncMode: $('ss-sync').value"));
-  for (const ms of [2500, 15000, 45000]) assert.ok(m.includes(`ms: ${ms}`), String(ms));
+  for (const ms of [2500, 30000, 45000, 60000]) assert.ok(m.includes(`ms: ${ms}`), String(ms));
   assert.match(m, /Odbierz prowadzenie/);
   assert.match(m, /location\.origin/);
   assert.doesNotMatch(m, /pok[oó]j/i);
