@@ -29,3 +29,9 @@
 - `pack.js`: a request for a non-current `pack.<ver>.json` returns the *current* body under the old URL (`max-age=60`). That is harmless, but a stale client then caches new content under the old key. A 404 or a 302 to the current URL would be cleaner. Not blocking.
 - `admin-carols.js`: the list escapes ids and titles, tesseract is pinned (`tesseract.js@5.1.1`, URL verified 200) and imported only on demand, and auth uses `x-admin-token`. OK.
 - Wired in X1 (4dcc0da). A pack change now bumps `packVer` and pushes `config_changed` with `pack{ver,url,count}`.
+
+## cf26871 U4, 6861de3 U1, 4d89cef U2/U3 (fable) — opus
+- U4 `sync.js` `_queueVisibilityByte`: the hidden byte `"0"` is debounced through `setTimeout` (up to 2 s). Mobile browsers throttle or freeze timers once a page is hidden, so the `"0"` often never leaves, and /admin keeps showing the ring for a phone in a pocket. Send `"0"` **synchronously** in the `visibilitychange` handler and debounce only `"1"`.
+- U4 `resync()` → `join_session` on every visibility return made the server broadcast `presence` to all sockets (300 × 300 at the WS cap). Fixed server-side in 250f5da (presence only when the count changes). No client change needed.
+- U2 `index.html:34-37`: Google Fonts is still loaded from `fonts.googleapis.com` / `fonts.gstatic.com`. That means 2 extra origins plus font files on a cold start, which breaks the "≤4 requests" and "first lyric ≤3 s on Slow 3G" budgets. It does not work offline unless the SW caches cross-origin, and it sends every singer's IP to Google (zero-PII spirit). Use system fonts, or self-host one subset woff2 inside the shell budget.
+- U2/U3: `dispatchLeaderAction` is not optimistic, so the conductor waits for the server's scheduled start. That is correct for D2. The colour check is now admin-only on the client. OK.
