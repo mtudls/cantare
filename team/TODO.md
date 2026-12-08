@@ -64,7 +64,7 @@ Contracts (fixed now, so the lanes do not wait on each other):
 - [x opus] R2 (9dc3dfc) README: rename to Cantare, ADMIN_PIN, routes, Cloud Run flags (ARCHITECTURE §1). Brief CHANGELOG for v017.
 
 ## P1: after the rehearsal cut (same lanes)
-- [ ] S9 `/cue.bin` encoder in `session.js` (48 B, ETag, headers D1) + `/api/time`. Round-trip test with `public/js/cue.js`. (D1, §3)
+- [x opus] S9 `/cue.bin` encoder in `session.js` (48 B, ETag, headers D1) + `/api/time`. Round-trip test with `public/js/cue.js`. (D1, §3)
 - [ ] U7 `cue.js` decoder + poller in `sync.js` (1 s ±15 %, hidden = stop, backoff, hints) + `/cdn-cgi/trace` clock. (D3, D4)
 - [ ] S10 `WS_MAX=300` singer cap (503 → the client polls) + admin `syncMode` (ws/hybrid/cue). (§1)
 - [ ] S11 `POST /api/hb` + `hbHint` scaling. Memory only. Tests. (D5)
@@ -72,7 +72,7 @@ Contracts (fixed now, so the lanes do not wait on each other):
 - [ ] U8 Join outbox + background retry + calm pill. Singing starts before the join completes. (D6)
 - [ ] U9 Inline ≤2 KB boot loader with `?r=n` retry. (D6)
 - [ ] G7 `invite-graph.js`: Map indexes + 2 s journal objects + 10 min compaction. Admin push ≤1 Hz. Test replay after a kill. (D7)
-- [x opus] S13 Static in-memory cache with brotli/gzip precomputed + cache headers. (D22)
+- [x opus] S13 (618ff18) Static in-memory cache with brotli/gzip precomputed + cache headers. (D22)
 - [x neon] R3 README: Cloudflare section (Option A + cert-renewal check, BFM off, cache/rewrite/config/DDoS rules, CGNAT) + cell-tower risk & mitigations. `indep`
 - [ ] R4 k6 scripts `tests/load/{cue,join,hb}.js` (docker grafana/k6, abort at 1 % errors). Run them against :3100 only. `indep`
 - [x fable] U13a Budget "0 third-party": system font stacks in the singer shell, Google Fonts links removed (this commit). B2 said 5 third-party requests.

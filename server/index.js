@@ -12,6 +12,7 @@ import { createTickets, newSecret } from './handoff.js';
 import { createLabels } from './labels.js';
 import { createPackStore } from './pack.js';
 import { serveStatic } from './static.js';
+import { encodeCue } from './cue.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -234,9 +235,30 @@ const packStore = createPackStore({
   isAdmin: (req, urlObj) => isAdminAuthorized(req, urlObj),
   onChanged: (meta) => {
     session.data.packVer = meta.verNum;
+    rebuildCarolNumbers();
     configChanged();
   },
 });
+
+/** songId -> stable carol number for the cue (timed 1-5, koledy 100+, custom 1000+). */
+let carolNoById = new Map();
+function rebuildCarolNumbers() {
+  carolNoById = new Map(packStore.listForAdmin().map((c) => [c.id, c.n]));
+}
+rebuildCarolNumbers();
+
+/** The 48-byte cue (S9, D1) for the current session state. */
+function currentCue(now = Date.now()) {
+  const d = session.data;
+  return encodeCue({
+    state: liveRoom.state,
+    seq: d.seq,
+    carolNo: carolNoById.get(liveRoom.state.songId) || 0,
+    live: session.isLive(now),
+    now,
+    vers: { appVer: d.appVer, packVer: d.packVer, configVer: d.configVer },
+  });
+}
 
 /** Everything a client needs that is not in the cue (D12): labels, announcement, schedule. */
 function buildConfig() {
@@ -538,6 +560,34 @@ const server = http.createServer((req, res) => {
 
   if (adminAuth.handle(req, res, urlObj)) return;
   if (packStore.handle(req, res, urlObj)) return;
+
+  // Cue plane (D1): tiny, edge-cacheable for 1 s, ETag covers seq + the time-dependent flag bits.
+  if (pathname === '/cue.bin' && (req.method === 'GET' || req.method === 'HEAD')) {
+    const buf = currentCue();
+    const etag = `W/"${buf.readUInt32LE(4)}.${buf[1]}"`;
+    const headers = {
+      'Content-Type': 'application/octet-stream',
+      'Cache-Control': 'public, max-age=0, s-maxage=1',
+      ETag: etag,
+    };
+    if (req.headers['if-none-match'] === etag) {
+      res.writeHead(304, headers);
+      res.end();
+      return;
+    }
+    headers['Content-Length'] = String(buf.length);
+    res.writeHead(200, headers);
+    res.end(req.method === 'HEAD' ? undefined : buf);
+    return;
+  }
+
+  // Origin clock fallback when /cdn-cgi/trace is absent (D4): ms epoch as plain text, never cached.
+  if (pathname === '/api/time') {
+    const body = String(Date.now());
+    res.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store', 'Content-Length': String(body.length) });
+    res.end(body);
+    return;
+  }
 
   if (pathname === '/api/health') {
     res.writeHead(200, {

@@ -379,3 +379,54 @@ test('S13 static cache: brotli/gzip, ETag 304, revalidating unversioned, immutab
     await srv.stop();
   }
 });
+
+test('S9 /cue.bin: 48 B, round-trip decode, ETag/304, follows state; /api/time', async () => {
+  const { decodeCue, CUE_BYTES } = await import('../public/js/cue.js');
+  const { encodeCue } = await import('../server/cue.js');
+  // unit round-trip
+  const st = { isPlaying: true, mode: 'auto', showChords: true, audioPolicy: 'all', startedAtServerMs: 1765256400123.5, startBeat: -3.25, bpm: 112, tempoScale: 0.95, manualLineIndex: 7, manualWordIndex: -1, kamertonNonce: 300, kamertonAtServerMs: 1765256401000, colorCheckStartMs: 1765256402000, colorCheckUntilMs: 1765256411000 };
+  const c = decodeCue(encodeCue({ state: st, seq: 4294967295, carolNo: 1234, live: true, now: 1765256400000, vers: { appVer: 17, packVer: 300, configVer: 9 } }));
+  assert.equal(c.playing, true);
+  assert.equal(c.showChords, true);
+  assert.equal(c.audioPolicy, 'all');
+  assert.equal(c.colourCheck, true);
+  assert.equal(c.live, true);
+  assert.equal(c.carolNo, 1234);
+  assert.equal(c.seq, 4294967295);
+  assert.equal(c.anchorMs, 1765256400123.5);
+  assert.equal(c.anchorBeat, -3.25);
+  assert.equal(c.tempoScale, 0.95);
+  assert.equal(c.line, 7);
+  assert.equal(c.word, -1);
+  assert.equal(c.kamertonNonce, 300 & 0xff);
+  assert.equal(c.packVer, 300 & 0xff);
+  assert.equal(c.colourStartMs, 1765256402000);
+  assert.equal(c.kamertonAtMs, 1765256401000);
+  assert.equal(c.pollMs, 1000);
+
+  const srv = await startServer({ ADMIN_KEY: KEY, ENV_FILE: '/nonexistent' });
+  try {
+    const r = await fetch(`${srv.base}/cue.bin`);
+    assert.equal(r.headers.get('cache-control'), 'public, max-age=0, s-maxage=1');
+    assert.equal(r.headers.get('content-type'), 'application/octet-stream');
+    const b = new Uint8Array(await r.arrayBuffer());
+    assert.equal(b.byteLength, CUE_BYTES);
+    const cue = decodeCue(b);
+    assert.equal(cue.carolNo, 1, 'cicha-noc is carol 1');
+    assert.equal(cue.playing, false);
+    assert.equal(cue.appVer, 17);
+    const etag = r.headers.get('etag');
+    assert.equal((await fetch(`${srv.base}/cue.bin`, { headers: { 'if-none-match': etag } })).status, 304);
+    await post(srv.base, '/api/admin/color-check', {}, { 'x-admin-key': KEY });
+    const r2 = await fetch(`${srv.base}/cue.bin`, { headers: { 'if-none-match': etag } });
+    assert.equal(r2.status, 200);
+    const cue2 = decodeCue(new Uint8Array(await r2.arrayBuffer()));
+    assert(cue2.seq > cue.seq);
+    assert.equal(cue2.colourCheck, true);
+    assert(cue2.colourStartMs > Date.now());
+    const t = Number(await (await fetch(`${srv.base}/api/time`)).text());
+    assert(Math.abs(t - Date.now()) < 1000);
+  } finally {
+    await srv.stop();
+  }
+});

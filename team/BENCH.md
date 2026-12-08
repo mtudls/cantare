@@ -49,3 +49,11 @@ Cold load of the 9 shell files (`/`, styles.css, app/carols/audio/sync/qr/labels
 - The shell is still over the 30 KB br budget. The rest is lane U's byte work (fonts, CSS, carols.js).
 - **Correctness fix:** unversioned assets now revalidate (`max-age=0, must-revalidate`, ETag). Before, `max-age=3600` let an SW install `cache.addAll` pick up an hour-old `app.js` next to a new `index.html`.
 - `?v=` URLs are `immutable`.
+
+## S9 /cue.bin origin (opus) — 2026-12-08, Node v26, 1 process, keep-alive, concurrency 50, 3 s
+| Request | req/s | p50 ms | p99 ms |
+|---|---:|---:|---:|
+| `GET /cue.bin` (200, 48 B body) | 21,751 | 2.12 | 4.44 |
+| `GET /cue.bin` + `If-None-Match` (304) | 26,588 | 1.80 | 3.60 |
+
+With the edge at `s-maxage=1`, the origin sees about one revalidation per PoP per second. Even uncached (grey DNS tonight), one instance serves about 22k polls/s, which is about 22k phones at 1 s polling.
