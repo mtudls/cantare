@@ -148,3 +148,4 @@ Mateusz loves the UX and wants it smoother, "smoothness only when the device has
   - Honour `prefers-reduced-motion` by capping the tier at Lite.
 - **The B2 bench reports per tier:** word-onset error (primary), dropped frames and long tasks. A budget phone at 6× must hold the timing budget in whatever tier it settles on.
 - **Ownership:** lane U (fable) builds this. It is part of the UX that fable owns, so smoothness work never trades away sync.
+- Tier details: drive effects with CSS transitions or Web Animations, never JS per-frame work, and use will-change sparingly. Run the probe during the countdown or lobby. Never change tier mid-word, and make the change with no visible jump. Bench every tier on both the 6x and the normal profile. fable gates on UX polish as well as the numbers.
