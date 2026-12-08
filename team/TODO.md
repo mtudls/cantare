@@ -53,11 +53,11 @@ Contracts (fixed now, so the lanes do not wait on each other):
 - [ ] G6 Laptop layout grid + an empty `#carols-panel` mount for lane C. Load `admin-carols.js` lazily.
 
 ### Lane C: carols (`scripts/crawl-koledy.mjs`, `server/seed/`, `server/pack.js`, `public/js/{carol-timing,admin-carols}.js`)
-- [ ] C1 Crawler (≤2 req/s, resumable, raw pages to `data/koledy-raw/`, drops chord lines). Run it, commit `server/seed/koledy.json`, and **report the pack size** (gz/br). (D14) `indep`
-- [ ] C2 `carol-timing.js` syllable timing → `w()` shape. Tests: fixture durations, the 5 timed carols unchanged, the vowel-less fallback. (D15) `indep`
-- [ ] C3 `pack.js`: merge seed + custom − tombstones, stable numbers, hashed `pack.<ver>.json` (immutable) + `pack-meta.json`, `POST/DELETE /api/admin/carols`. Tests. (D13)
-- [ ] C4 `admin-carols.js`: list/search/hide/delete/add/edit (laptop). (D13)
-- [ ] C5 OCR: lazy `import()` of tesseract.js@5 + `pol` → edit step. Test: no "tesseract" in singer files or `sw.js`. (D16)
+- [x neon] C1 Crawler (≤2 req/s, resumable, raw pages to `data/koledy-raw/`, drops chord lines). Crawled 263 pages (0 failed) → `server/seed/koledy.json` (258 carols, 5 timed excluded). **Pack size: 303.5 KB raw / 107.0 KB gz / 92.7 KB br.** (D14)
+- [x neon] C2 `carol-timing.js` syllable timing (`synthesizeTimedCarol`, `countPolishSyllables`, `timeLine`) → `w()` shape; 5 timed carols untouched; vowel-less fallback. Tests in `tests/carols.test.js`. (D15)
+- [x neon] C3 `pack.js` (`createPackStore({ dataDir, isAdmin, onChanged })` → `.handle(req,res,urlObj)`): seed + custom − tombstones, stable `n`, immutable `pack.<ver>.json` + `pack-meta.json` + admin CRUD. Ready for X1. (D13)
+- [x neon] C4 `admin-carols.js` (`mountCarolsAdmin(el, { getAuthHeaders, onChanged })`, auto-mounts `#carols-panel`): laptop list/search/hide/delete/restore/add/edit. Ready for G6. (D13)
+- [x neon] C5 OCR in `admin-carols.js`: lazy `import()` of `tesseract.js@5.1.1` (`pol`) → editable textarea + paste/drop support. Static grep test confirms 0 `tesseract` refs in singer files/`sw.js`. (D16)
 
 ### Release (03:00–03:30, coordinator + any free agent)
 - [ ] R1 `npm test` green. Local smoke on :3100 with two browsers: admin, conductor, singer, hand-off, colour check, labels, carol add.
