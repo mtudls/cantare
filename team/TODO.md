@@ -66,8 +66,9 @@ Contracts (fixed now, so the lanes do not wait on each other):
 ## P1: after the rehearsal cut (same lanes)
 - [x opus] S9 (db25023) `/cue.bin` encoder in `session.js` (48 B, ETag, headers D1) + `/api/time`. Round-trip test with `public/js/cue.js`. (D1, §3)
 - [ ] U7 `cue.js` decoder + poller in `sync.js` (1 s ±15 %, hidden = stop, backoff, hints) + `/cdn-cgi/trace` clock. (D3, D4)
-- [ ] S10 `WS_MAX=300` singer cap (503 → the client polls) + admin `syncMode` (ws/hybrid/cue). (§1)
-- [x opus] S11 `POST /api/hb` + `hbHint` scaling. Memory only. Tests. (D5)
+  - S9/S10/S11 contract (opus): `GET /cue.bin` (48 B, decode with `public/js/cue.js` `decodeCue`; `If-None-Match` → 304), `GET /api/time` (ms as text), `POST /api/hb` body `"<memberToken>:<0|1>"` (sendBeacon OK) → next interval in s as text. In `syncMode` `hybrid` (cap `WS_MAX`) or `cue`, a singer gets WS `{type:'use_cue', cue:'/cue.bin', hb:'/api/hb'}`, then close code 1013. The client must switch to polling and **not** reconnect the WS in a loop. Default mode is `ws` until U7 lands.
+- [x opus] S10 `WS_MAX=300` singer cap (503 → the client polls) + admin `syncMode` (ws/hybrid/cue). (§1)
+- [x opus] S11 (4a78cf0, 7cb8145) `POST /api/hb` + `hbHint` scaling. Memory only. Tests. (D5)
 - [x opus] S12 (c633601) `POST /api/join` idempotent by `memberToken` + shedding 503/Retry-After. Tests. (D6)
 - [ ] U8 Join outbox + background retry + calm pill. Singing starts before the join completes. (D6)
   - S12 contract (opus, c633601): `POST /api/join {invite, memberToken (client-made, base64url/hex, 32-96 chars), name|anonymous:true, method:'link'|'qr'}` → `201 {ok, memberToken, profile, activeRoomCode:'LIVE'}`; a retry with the same token → `200 {existing:true, …}`; `400 NAME_REQUIRED|BAD_TOKEN`, `404 INVITE_INVALID`, `503 {retryAfterSec}` + `Retry-After`. Then WS `auth_member {memberToken}` as usual.

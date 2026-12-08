@@ -555,3 +555,44 @@ test('S11 POST /api/hb: text or JSON body, online + visible in admin graph, memo
     await srv.stop();
   }
 });
+
+test('S10 syncMode: ws default, hybrid caps singer sockets at WS_MAX (use_cue), cue moves all singers; owner keeps WS', async () => {
+  const srv = await startServer({ ADMIN_KEY: KEY, ENV_FILE: '/nonexistent', WS_MAX: '2' });
+  const H = { 'x-admin-key': KEY };
+  try {
+    const admin = await srv.openWs();
+    admin.sendJson({ type: 'admin_subscribe', adminKey: KEY });
+    const { rootMemberToken } = await admin.nextMsg((m) => m.type === 'admin_graph_update');
+    const singer = async () => {
+      const w = await srv.openWs();
+      w.sendJson({ type: 'auth_member', memberToken: rootMemberToken });
+      return { w, m: await w.nextMsg((m) => m.type === 'session_joined' || m.type === 'use_cue') };
+    };
+    const s = [];
+    for (let i = 0; i < 3; i++) s.push(await singer());
+    assert(s.every((x) => x.m.type === 'session_joined'), "'ws' mode has no cap");
+    assert.equal((await json(await post(srv.base, '/api/admin/session', { syncMode: 'bogus' }, H))).ok, false);
+    const ok = await json(await post(srv.base, '/api/admin/session', { syncMode: 'hybrid' }, H));
+    assert.equal(ok.schedule.syncMode, 'hybrid');
+    const over = await singer();
+    assert.equal(over.m.type, 'use_cue');
+    assert.equal(over.m.cue, '/cue.bin');
+    await post(srv.base, '/api/admin/session', { syncMode: 'cue' }, H);
+    for (const x of s) x.w.close();
+    await new Promise((r) => setTimeout(r, 100));
+    assert.equal((await singer()).m.type, 'use_cue');
+    // the owner always keeps WS
+    const ot = await json(await post(srv.base, '/api/admin/owner-ticket', {}, H));
+    const o = await srv.openWs();
+    o.sendJson({ type: 'auth_member', memberToken: rootMemberToken });
+    await o.nextMsg((m) => m.type === 'member_authed');
+    o.sendJson({ type: 'handoff_claim', ticket: ot.ticket });
+    const oj = await o.nextMsg((m) => m.type === 'session_joined' && m.ownerToken);
+    const again = await srv.openWs();
+    again.sendJson({ type: 'auth_member', memberToken: rootMemberToken, ownerToken: oj.ownerToken });
+    assert.equal((await again.nextMsg((m) => m.type === 'session_joined' || m.type === 'use_cue')).type, 'session_joined');
+    for (const w of [admin, o, again, over.w]) w.close();
+  } finally {
+    await srv.stop();
+  }
+});

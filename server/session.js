@@ -33,6 +33,9 @@ export function createSession({ dataDir, initialState }) {
     startAt: null,
     endAt: null,
     leadMs: DEFAULT_LEAD_MS,
+    // 'ws': every singer on WebSocket (P0 default) · 'hybrid': at most WS_MAX singer sockets, the rest poll
+    // /cue.bin · 'cue': all singers poll. Admin and the baton holder always keep WS. (S10, §1)
+    syncMode: 'ws',
     ownerToken: null,
     ownerMemberId: null,
     batonToken: null, // proves the current borrower after a reconnect
@@ -110,16 +113,18 @@ export function createSession({ dataDir, initialState }) {
       return (data.startAt === null || now >= data.startAt) && (data.endAt === null || now < data.endAt);
     },
     schedule() {
-      return { startAt: data.startAt, endAt: data.endAt, leadMs: data.leadMs, live: api.isLive() };
+      return { startAt: data.startAt, endAt: data.endAt, leadMs: data.leadMs, live: api.isLive(), syncMode: data.syncMode };
     },
     /** @returns {string|null} error message */
-    setSchedule({ startAt, endAt, leadMs } = {}) {
+    setSchedule({ startAt, endAt, leadMs, syncMode } = {}) {
+      if (syncMode !== undefined && !['ws', 'hybrid', 'cue'].includes(syncMode)) return 'Nieznany tryb synchronizacji.';
       const s = startAt === undefined ? data.startAt : parseTime(startAt);
       const e = endAt === undefined ? data.endAt : parseTime(endAt);
       if (s !== null && e !== null && e <= s) return 'Koniec musi być po początku.';
       data.startAt = s;
       data.endAt = e;
       if (leadMs !== undefined) data.leadMs = clampLead(leadMs);
+      if (syncMode !== undefined) data.syncMode = syncMode;
       api.changed();
       return null;
     },

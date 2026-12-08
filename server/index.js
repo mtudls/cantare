@@ -470,8 +470,32 @@ function sendSessionJoined(ws, extra = {}) {
   });
 }
 
+const WS_MAX = Number(process.env.WS_MAX) || 300;
+
+function singerSocketCount() {
+  let n = 0;
+  for (const w of liveRoom.followers) if (w.readyState === WS_OPEN && !w._isOwner) n += 1;
+  return n;
+}
+
+/**
+ * S10: in 'hybrid' (cap WS_MAX) or 'cue' mode a plain singer is told to poll /cue.bin and the socket
+ * is closed. Owner, baton holder and sockets already in the session are never pushed off.
+ */
+function shouldMoveToCue(ws) {
+  if (ws._isOwner || liveRoom.leaderWs === ws || ws._roomCode === SESSION_CODE) return false;
+  const mode = session.data.syncMode;
+  if (mode === 'cue') return true;
+  return mode === 'hybrid' && singerSocketCount() >= WS_MAX;
+}
+
 /** Admitted members land in the single kolędowanie automatically (no codes, D11). */
 function attachToSession(ws) {
+  if (shouldMoveToCue(ws)) {
+    sendJson(ws, { type: 'use_cue', syncMode: session.data.syncMode, cue: '/cue.bin', hb: '/api/hb', serverTime: Date.now() });
+    setTimeout(() => ws.close(1013), 50); // 1013 = try again later (on the poll path)
+    return;
+  }
   let joined = false;
   if (ws._roomCode !== SESSION_CODE && liveRoom.leaderWs !== ws) {
     detachClientFromRoom(ws);
@@ -900,7 +924,7 @@ const server = http.createServer((req, res) => {
       .catch(() => null)
       .then((body) => {
         if (!body || typeof body !== 'object') return sendHttpJson(res, 400, { ok: false, error: 'INVALID_JSON' });
-        const err = session.setSchedule({ startAt: body.startAt, endAt: body.endAt, leadMs: body.leadMs });
+        const err = session.setSchedule({ startAt: body.startAt, endAt: body.endAt, leadMs: body.leadMs, syncMode: body.syncMode });
         if (err) return sendHttpJson(res, 400, { ok: false, error: 'BAD_SCHEDULE', message: err });
         const payload = { type: 'schedule', schedule: session.schedule(), serverTime: Date.now() };
         for (const w of sessionSockets()) sendJson(w, payload);
