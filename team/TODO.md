@@ -67,9 +67,10 @@ Contracts (fixed now, so the lanes do not wait on each other):
 - [x opus] S9 (db25023) `/cue.bin` encoder in `session.js` (48 B, ETag, headers D1) + `/api/time`. Round-trip test with `public/js/cue.js`. (D1, §3)
 - [ ] U7 `cue.js` decoder + poller in `sync.js` (1 s ±15 %, hidden = stop, backoff, hints) + `/cdn-cgi/trace` clock. (D3, D4)
 - [ ] S10 `WS_MAX=300` singer cap (503 → the client polls) + admin `syncMode` (ws/hybrid/cue). (§1)
-- [ ] S11 `POST /api/hb` + `hbHint` scaling. Memory only. Tests. (D5)
+- [~opus] S11 `POST /api/hb` + `hbHint` scaling. Memory only. Tests. (D5)
 - [x opus] S12 `POST /api/join` idempotent by `memberToken` + shedding 503/Retry-After. Tests. (D6)
 - [ ] U8 Join outbox + background retry + calm pill. Singing starts before the join completes. (D6)
+  - S12 contract (opus, c633601): `POST /api/join {invite, memberToken (client-made, base64url/hex, 32-96 chars), name|anonymous:true, method:'link'|'qr'}` → `201 {ok, memberToken, profile, activeRoomCode:'LIVE'}`; a retry with the same token → `200 {existing:true, …}`; `400 NAME_REQUIRED|BAD_TOKEN`, `404 INVITE_INVALID`, `503 {retryAfterSec}` + `Retry-After`. Then WS `auth_member {memberToken}` as usual.
 - [ ] U9 Inline ≤2 KB boot loader with `?r=n` retry. (D6)
 - [x opus] G7 (254123c) `invite-graph.js`: Map indexes + 2 s journal objects + 10 min compaction. Admin push ≤1 Hz. Test replay after a kill. (D7)
 - [x opus] S13 (618ff18) Static in-memory cache with brotli/gzip precomputed + cache headers. (D22)
