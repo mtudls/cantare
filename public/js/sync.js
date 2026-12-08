@@ -1,7 +1,9 @@
-// Carmen — WebSocket Sync Client (kalibracja zegara + graf zaproszeń bez śledzenia urządzeń)
+// Cantare — WebSocket Sync Client (kalibracja zegara + graf zaproszeń bez śledzenia urządzeń)
 
 const ROOM_STORAGE_KEY = 'carmen_session_v1';
 const MEMBER_STORAGE_KEY = 'carmen_member_token_v1';
+const OWNER_STORAGE_KEY = 'cantare_owner_token_v1';
+const BATON_STORAGE_KEY = 'cantare_baton_token_v1';
 
 export class SyncClient {
   constructor(handlers = {}) {
@@ -21,7 +23,18 @@ export class SyncClient {
     this.role = null; // 'leader' | 'follower' | 'solo'
     this.leaderToken = null;
     this.memberToken = this.loadMemberToken();
+    this.ownerToken = this.loadOwnerToken();
+    this.batonToken = this._load(BATON_STORAGE_KEY);
+    this.epoch = null;
     this.pendingQueue = [];
+    this.authed = false;
+    this._visTimer = null;
+    this._lastVisSentAt = 0;
+
+    if (typeof document !== 'undefined') {
+      // Page Visibility bit for the admin ring: one byte, sent at once (2 s debounce), no PII
+      document.addEventListener('visibilitychange', () => this._queueVisibilityByte());
+    }
   }
 
   getServerNow() {
@@ -44,6 +57,62 @@ export class SyncClient {
     } catch {
       // ignore
     }
+  }
+
+  _load(key) {
+    try {
+      return localStorage.getItem(key) || null;
+    } catch {
+      return null;
+    }
+  }
+
+  loadOwnerToken() {
+    return this._load(OWNER_STORAGE_KEY);
+  }
+
+  saveBatonToken(token) {
+    this.batonToken = token || null;
+    try {
+      if (token) localStorage.setItem(BATON_STORAGE_KEY, token);
+      else localStorage.removeItem(BATON_STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+  }
+
+  saveOwnerToken(token) {
+    this.ownerToken = token || null;
+    try {
+      if (token) localStorage.setItem(OWNER_STORAGE_KEY, token);
+      else localStorage.removeItem(OWNER_STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+  }
+
+  _authPayload() {
+    return {
+      type: 'auth_member',
+      memberToken: this.memberToken,
+      ownerToken: this.ownerToken || undefined,
+      batonToken: this.batonToken || undefined,
+    };
+  }
+
+  _visibilityByte() {
+    return typeof document !== 'undefined' && document.hidden ? '0' : '1';
+  }
+
+  _queueVisibilityByte() {
+    clearTimeout(this._visTimer);
+    const wait = Math.max(0, 2000 - (Date.now() - this._lastVisSentAt));
+    this._visTimer = setTimeout(() => {
+      if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+        this._lastVisSentAt = Date.now();
+        this.ws.send(this._visibilityByte());
+      }
+    }, wait);
   }
 
   loadSavedSession() {
@@ -105,10 +174,7 @@ export class SyncClient {
       this._scheduleNextHeartbeat();
 
       if (this.memberToken) {
-        this._send({
-          type: 'auth_member',
-          memberToken: this.memberToken,
-        });
+        this._send(this._authPayload());
       }
 
       let hasQueuedRoomCmd = false;
@@ -131,7 +197,7 @@ export class SyncClient {
 
     this.ws.addEventListener('message', (event) => {
       // 1-byte silent heartbeat reply
-      if (event.data === '1') {
+      if (event.data === '1' || event.data === '0') {
         this.lastHeartbeatAt = Date.now();
         this.handlers.onHeartbeat?.(this.lastHeartbeatAt);
         return;
@@ -158,6 +224,7 @@ export class SyncClient {
           break;
         }
         case 'member_authed':
+          this.authed = true;
           this.handlers.onMemberAuthed?.(msg.profile, msg.activeRoomCode || null);
           break;
         case 'member_unauthed':
@@ -175,10 +242,28 @@ export class SyncClient {
           break;
         case 'invite_admitted':
           if (msg.memberToken) this.saveMemberToken(msg.memberToken);
+          this.authed = true;
           this.handlers.onInviteAdmitted?.(msg);
           break;
         case 'invite_invalid':
           this.handlers.onInviteInvalid?.(msg);
+          break;
+        case 'session_joined':
+          if (msg.ownerToken) this.saveOwnerToken(msg.ownerToken);
+          if (msg.batonToken) this.saveBatonToken(msg.batonToken);
+          else if (msg.holder !== 'you' && this.batonToken) this.saveBatonToken(null);
+          if (typeof msg.epoch === 'number') this.epoch = msg.epoch;
+          this.handlers.onSessionJoined?.(msg);
+          break;
+        case 'baton':
+          if (typeof msg.epoch === 'number') this.epoch = msg.epoch;
+          this.handlers.onBaton?.(msg);
+          break;
+        case 'handoff_ticket':
+          this.handlers.onHandoffTicket?.(msg);
+          break;
+        case 'config_changed':
+          this.handlers.onConfigChanged?.(msg);
           break;
         case 'room_joined':
           this.roomCode = msg.code;
@@ -216,6 +301,7 @@ export class SyncClient {
 
     this.ws.addEventListener('close', () => {
       this.connected = false;
+      this.authed = false;
       clearTimeout(this._hbTimer);
       this.handlers.onConnectionChange?.(false);
       this._scheduleReconnect();
@@ -239,7 +325,8 @@ export class SyncClient {
     const jitterMs = Math.floor(Math.random() * 10000);
     this._hbTimer = setTimeout(() => {
       if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-        this.ws.send('1');
+        this._lastVisSentAt = Date.now();
+        this.ws.send(this._visibilityByte());
       }
       this._scheduleNextHeartbeat();
     }, this.heartbeatIntervalMs + jitterMs);
@@ -270,10 +357,7 @@ export class SyncClient {
     this.saveMemberToken(token);
     // Only send immediately if already OPEN; if CONNECTING, 'open' handler sends auth_member once
     if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-      this._send({
-        type: 'auth_member',
-        memberToken: token,
-      });
+      this._send(this._authPayload());
     } else if (!this.ws || this.ws.readyState === WebSocket.CLOSED) {
       this.connect();
     }
@@ -328,10 +412,39 @@ export class SyncClient {
     this.clearSession();
   }
 
+  /**
+   * Back on screen or after a timer freeze: take fresh clock samples (the old ones may predate a
+   * system-clock step) and ask for the current state, so the lyric jumps to the right word at once.
+   */
+  resync() {
+    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+      this._pingSamples = [];
+      for (let i = 0; i < 4; i += 1) setTimeout(() => this._sendPing(), i * 120);
+      if (this.authed) this._send({ type: 'join_session' });
+      this._queueVisibilityByte();
+    } else if (!this.ws || this.ws.readyState === WebSocket.CLOSED) {
+      clearTimeout(this._reconnectTimer);
+      this._reconnectAttempt = 0;
+      this.connect();
+    }
+  }
+
+  handoffCreate() {
+    return this._send({ type: 'handoff_create' });
+  }
+
+  handoffClaim(ticket) {
+    this._sendOrQueue({ type: 'handoff_claim', ticket });
+  }
+
+  reclaim() {
+    return this._send({ type: 'reclaim' });
+  }
+
   sendLeaderAction(action, extra = {}) {
-    if (this.role !== 'leader') return false;
     return this._send({
       type: 'leader_action',
+      epoch: typeof this.epoch === 'number' ? this.epoch : undefined,
       action,
       ...extra,
     });
