@@ -79,6 +79,7 @@ Contracts (fixed now, so the lanes do not wait on each other):
 - [~fable] U13b Budget "shell ≤30 KB br": qr.js, audio.js and carol-timing.js load on demand (dynamic import), not on the path to the first lyric.
 - [~fable] U13c Budget "≤4 requests": one-document shell (CSS and one bundled module inlined into the page). Needs an X item in lane S to serve it.
 - [~fable] U13d Budget "CLS 0": find and remove the 0.205 shift B2 measured.
+- [~fable] U14 Adaptive quality tiers Full / Calm / Lite (owner, 23:30). Startup probe plus runtime metrics pick the tier; drop at once, rise at most once per 60 s; every effect compositor-only (`transform`, `opacity`); word timing identical in all tiers. Exposes `data-tier` on `<html>` and `window.__cantareTier` for B2. Gate: B2 word-onset p95 < 30 ms in each tier at 6× CPU. Replaces the one-way lite switch from U2.
 - [ ] U10 Perf fixes D21 (scaleX, aura opacity, cached spans, setTimeout scheduler, glow layer).
 - [ ] R5 Playwright 6× throttle: long tasks, CLS, heap over a 20 min loop, colour-check transition. `indep`
 - [ ] U11 v2 skin (CSS). U12 v3 candlelight skin (opacity only), kept only if R5 passes.
