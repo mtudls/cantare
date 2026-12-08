@@ -97,3 +97,10 @@ Scripts go in `bench/`, use zero dependencies (node built-ins; docker images are
 - **B1 `bench/server.mjs`:** node `http` client with keep-alive agents. Measures joins/s, `/cue.bin` (or the current state endpoint) req/s, and p50/p95/p99 latency at fixed concurrency steps. Output is a table appended to `team/BENCH.md`. Optional cross-check: `docker run --rm --network host grafana/k6`.
 - **B2 `bench/client.mjs`:** Playwright via `docker run --rm --network host mcr.microsoft.com/playwright:<pinned>`. Low-end mobile profile (360×640, DPR 2), CDP `Emulation.setCPUThrottlingRate 6`. Measures cold start (FCP/TTI), long tasks and dropped frames during word illumination, JS heap after a 20-min simulated song loop (time is accelerated where possible), and the gzipped bundle size of the singer shell.
 - **B3 `bench/sync-spread.mjs`:** N (e.g. 200) headless node clients follow the session. Schedule a start, then record each client's computed start instant against the true anchor. Report spread p50/p95/max. Run it for the WS path now and for the cue path when P1 lands.
+
+## Priority rule (owner, 23:17 UTC): SYNC beats SMOOTHNESS
+Mateusz: "Sync is more important than smooth (especially on old phones)."
+- On a slow or old phone, **staying on the right word at the right moment** comes before animation quality. Under load, degrade visuals first: drop glow, aura and transitions, and switch words instantly. Never let timing drift.
+- Word changes are computed from the synced clock (`now + offset`) at each boundary, never by accumulating timer or rAF deltas. A late timer must **skip ahead** to the correct word, not play every missed word in sequence.
+- Detect a slow device (long tasks, timer lateness > ~50 ms) and switch automatically to a "lite" rendering path, keeping the same timing.
+- The benchmarks measure **timing error per word boundary at 6× CPU throttle** (target p95 < 50 ms, max < 150 ms) as the primary client metric. Frame smoothness is secondary. fable gates on this.
