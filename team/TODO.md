@@ -1,0 +1,70 @@
+# TODO (≤30 min each). Claim with `- [~you]`, finish with `- [x you] … (sha)`. Commit the claim first.
+
+**Lanes own files.** Items in different lanes are independent and can run in parallel. Within a lane, go top to bottom unless an item says `indep`.
+Only the S lane edits `server/index.js`. Other lanes export a `handle(req,res,url)` or a WS hook and ask S to wire it via an `X` item.
+Each lane adds its tests in `tests/<lane>.test.js`. Never `git add -A`. Refs: D# = ARCHITECTURE.md decisions.
+
+Contracts (fixed now, so the lanes do not wait on each other):
+- `POST /api/admin/login {pin}` → `{token}`. Admin calls send `x-admin-token` (or `x-admin-key` as fallback).
+- `GET /api/config` → `{labels, announcement, startAt, endAt, leadMs, configVer}`.
+- WS: `session_joined {role:'singer'|'conductor'|'owner', state, serverTime, epoch}`, `state_sync` (unchanged), `config_changed`, `baton {holder:'you'|'other', ownerCanReclaim}`.
+- WS: `handoff_create` → `{ticket}`, `handoff_claim {ticket}`, `reclaim`. Admin owner ticket: `POST /api/admin/owner-ticket` → `{ticket}`.
+- `GET /api/admin/graph` nodes gain `visible:boolean` (memory only).
+- Pack: `GET /data/pack-meta.json` → `{ver, url}`. `/data/pack.<ver>.json` → `[{n, id, title, verses:[[line…]…], refrain?}]`.
+
+## P0: rehearsal build, deploy-ready by 03:30 UTC (code freeze 03:00, then tests and a smoke run)
+
+### Lane S: server core (`server/index.js`, `server/{env,admin-auth,session,handoff,labels}.js`, `Dockerfile`, `package.json`)
+- [ ] S1 `npm test` → `node --test tests/*.test.js`, plus `tests/helpers.js` (spawn server on a random port with a temp `data/` dir). **Do first; it unblocks everyone.**
+- [ ] S2 `env.js` .env reader + `admin-auth.js` PIN login/HMAC/lockout/`ADMIN_KEY` fallback. Remove the boot log and the Dockerfile default. Tests: good/bad/lockout, no secret in stdout. (D18)
+- [ ] S3 `session.js` singleton + persist/load. Members auto-attach to the session on `auth_member`/claim, replacing join_room in the flow. Leader actions use the session, schedule-ahead uses `leadMs`, kamerton and colour carry a time. Tests: restart keeps state. (D2, §1)
+- [ ] S4 `handoff.js` owner ticket, borrow ticket (120 s, single-use), claim/reclaim, `conductorEpoch`, `leader_action` only from the epoch holder. Tests. (D8)
+- [ ] S5 Admin endpoints: `POST /api/admin/color-check`, `POST /api/admin/session {startAt,endAt,leadMs}`. Reject WS `color_check`. Tests. (D9)
+- [ ] S6 `labels.js`: `GET /api/config`, `POST /api/admin/labels` with the pokój guard, WS `config_changed`. Tests. (D12)
+- [ ] S7 Routes: `/v1 /v2 /v3` with `data-v` injected, `/` = `UX_DEFAULT`, and `/c/<t>` → index.html. Tests. (D19)
+- [ ] S8 Visibility byte `"0"`/`"1"` held in memory, `visible` in the graph API, not in the file. Test: the graph file has no visibility field. (D5)
+- [ ] X1 Wire `pack.js` handlers (after C3) and run the full suite.
+
+### Lane U: singer/conductor client (`public/index.html`, `public/js/{app,sync,labels}.js`, `public/styles.css`, `public/sw.js`)
+- [ ] U1 `labels.js` defaults + `data-l` on every UI string + apply `/api/config` and `config_changed`. Test: no "pokój" outside lyrics. (D12) `indep`
+- [ ] U2 v1 singer flow: gate → name/anon (unlocks audio + wake lock) → waiting screen with countdown → stage with **no buttons**. Hide code cells, lobby and singer songbook. (D10, D11)
+- [ ] U3 Conductor dock: remove 🎨 Orszak. Add „Przekaż prowadzenie” (QR modal via qr.js), the borrower dock, the owner's 76 px „Odbierz prowadzenie”, and `/c/<t>` handling. (D8)
+- [ ] U4 `sync.js`: new session messages, the visibility byte + immediate send on `visibilitychange` (2 s debounce), and the `baton` message. (D5)
+- [ ] U5 SW `cantare-pwa-017` + `cantare-data` cache. Never intercept `/cue.bin` `/cdn-cgi/` `/api/` `/ws` `/admin`. Defer the reload until not playing. Footer shows v017. (D20)
+- [ ] U6 Load the pack after the shell, merge it with CAROLS via `carol-timing.js`, and give the conductor songbook a search box (≈268 carols). (D13, D15)
+
+### Lane G: admin + graph (`public/admin.html`, `public/js/admin.js`, `public/js/tree-layout.js`, `server/invite-graph.js`)
+- [ ] G1 Admin PIN login screen + token storage + `x-admin-token` on all admin calls. (D18) `indep`
+- [ ] G2 `tree-layout.js` (pure function): star, BFS rows 1,3,5…, child below its parent, wrap, trunk. Node test with 1/30/500-wide graphs. (D17) `indep`
+- [ ] G3 Render: edges under the diodes, the „Tylko diody” toggle, the gold visibility ring, the legend below, and depth ≤3 + counts above 2,000 nodes. (D17)
+- [ ] G4 Session panel: start/end time, lead presets 2.5/15/45 s, the colour-check button, the „Ustaw prowadzącego” QR, and „Odbierz prowadzenie”. (D2, D8, D9)
+- [ ] G5 Labels editor table (key · default · override · reset). (D12)
+- [ ] G6 Laptop layout grid + an empty `#carols-panel` mount for lane C. Load `admin-carols.js` lazily.
+
+### Lane C: carols (`scripts/crawl-koledy.mjs`, `server/seed/`, `server/pack.js`, `public/js/{carol-timing,admin-carols}.js`)
+- [ ] C1 Crawler (≤2 req/s, resumable, raw pages to `data/koledy-raw/`, drops chord lines). Run it, commit `server/seed/koledy.json`, and **report the pack size** (gz/br). (D14) `indep`
+- [ ] C2 `carol-timing.js` syllable timing → `w()` shape. Tests: fixture durations, the 5 timed carols unchanged, the vowel-less fallback. (D15) `indep`
+- [ ] C3 `pack.js`: merge seed + custom − tombstones, stable numbers, hashed `pack.<ver>.json` (immutable) + `pack-meta.json`, `POST/DELETE /api/admin/carols`. Tests. (D13)
+- [ ] C4 `admin-carols.js`: list/search/hide/delete/add/edit (laptop). (D13)
+- [ ] C5 OCR: lazy `import()` of tesseract.js@5 + `pol` → edit step. Test: no "tesseract" in singer files or `sw.js`. (D16)
+
+### Release (03:00–03:30, coordinator + any free agent)
+- [ ] R1 `npm test` green. Local smoke on :3100 with two browsers: admin, conductor, singer, hand-off, colour check, labels, carol add.
+- [ ] R2 README: rename to Cantare, ADMIN_PIN, routes, Cloud Run flags (ARCHITECTURE §1). Brief CHANGELOG for v017.
+
+## P1: after the rehearsal cut (same lanes)
+- [ ] S9 `/cue.bin` encoder in `session.js` (48 B, ETag, headers D1) + `/api/time`. Round-trip test with `public/js/cue.js`. (D1, §3)
+- [ ] U7 `cue.js` decoder + poller in `sync.js` (1 s ±15 %, hidden = stop, backoff, hints) + `/cdn-cgi/trace` clock. (D3, D4)
+- [ ] S10 `WS_MAX=300` singer cap (503 → the client polls) + admin `syncMode` (ws/hybrid/cue). (§1)
+- [ ] S11 `POST /api/hb` + `hbHint` scaling. Memory only. Tests. (D5)
+- [ ] S12 `POST /api/join` idempotent by `memberToken` + shedding 503/Retry-After. Tests. (D6)
+- [ ] U8 Join outbox + background retry + calm pill. Singing starts before the join completes. (D6)
+- [ ] U9 Inline ≤2 KB boot loader with `?r=n` retry. (D6)
+- [ ] G7 `invite-graph.js`: Map indexes + 2 s journal objects + 10 min compaction. Admin push ≤1 Hz. Test replay after a kill. (D7)
+- [ ] S13 Static in-memory cache with brotli/gzip precomputed + cache headers. (D22)
+- [ ] R3 README: Cloudflare section + cell-tower notes (copy ARCHITECTURE §4–5). `indep`
+- [ ] R4 k6 scripts `tests/load/{cue,join,hb}.js` (docker grafana/k6, abort at 1 % errors). Run them against :3100 only. `indep`
+- [ ] U10 Perf fixes D21 (scaleX, aura opacity, cached spans, setTimeout scheduler, glow layer).
+- [ ] R5 Playwright 6× throttle: long tasks, CLS, heap over a 20 min loop, colour-check transition. `indep`
+- [ ] U11 v2 skin (CSS). U12 v3 candlelight skin (opacity only), kept only if R5 passes.
+- [ ] G8 Canvas graph renderer above 2,000 nodes.
