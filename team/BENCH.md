@@ -10,13 +10,13 @@ Measured locally on srv001 against isolated server instances. Budgets in `team/B
 | Time to first lyric (Slow 3G + 6× CPU, cold) | ≤ 3000 ms | **758 ms** | `db25023` | 2026-12-08 | PASS |
 | Requests on first load | ≤ 4, 0 3rd-party | 13 local / **0 3rd-party** | `2cfe9ce` | 2026-12-08 | OVER (local) |
 | Cue (`GET /cue.bin` 304, origin) | ≤ 48 B, p99 < 50 ms | **48 B, 26,588 req/s, p99 3.60 ms** | `db25023` | 2026-12-08 | PASS |
-| Word-onset error (6× CPU, primary metric) | p95 < 30 ms, max < 100 ms | **p50 9 ms · p95 16 ms · max 16 ms** | `db25023` | 2026-12-08 | PASS |
+| Word-onset error (6× CPU, primary metric) | p95 < 30 ms, max < 100 ms | **p50 3 ms · p95 5 ms · max 5 ms** | `41fa86b` | 2026-12-08 | PASS |
 | Clock-offset error (4 samples, N=200) | < 20 ms | **p50 0 ms · p95 0 ms · max 1 ms** | `6861de3` | 2026-12-08 | PASS |
 | Scheduled start fire spread (N=200 WS) | p95 < 30 ms, max < 100 ms | **p50 0 ms · p95 1 ms · max 1 ms** | `6861de3` | 2026-12-08 | PASS |
 | Idle rAF loop while paused | 0 ticks | **0 ticks** | `9dc3dfc` | 2026-12-08 | PASS |
-| Long tasks (>50 ms) | 0 tasks | **0 tasks (max 0 ms)** | `db25023` | 2026-12-08 | PASS |
-| CLS | 0 | 0.1327 | `db25023` | 2026-12-08 | OVER |
-| JS heap delta (playback loop) | flat ±1 MB | **+0.67 MB (2.13 → 2.80 MB)** | `db25023` | 2026-12-08 | PASS |
+| Long tasks (>50 ms) | 0 tasks | **0 tasks (max 0 ms)** | `41fa86b` | 2026-12-08 | PASS |
+| CLS | 0 | **0.0065** | `41fa86b` | 2026-12-08 | PASS |
+| JS heap delta (playback loop) | flat ±1 MB | **+0.17 MB (2.18 → 2.35 MB)** | `41fa86b` | 2026-12-08 | PASS |
 | Joins/s (origin, local) | ≥ 1,667/s, p99 < 50 ms | **18,262/s** (p99 11.58 ms, 0 err) | `bcbee65` | 2026-12-08 | PASS |
 | Heartbeats/s (`POST /api/hb`, local) | ≥ 1,000/s, p99 < 50 ms | **20,034/s** (p99 4.91 ms, 0 err) | `4a78cf0` | 2026-12-08 | PASS |
 
@@ -110,3 +110,35 @@ That is 8× the 1,667 joins/s target (100k/min) on one instance. Shedding (503 +
 ## S11 POST /api/hb (opus) — Node v26, 1 process, keep-alive, concurrency 50, 3 s
 - **20,034 beats/s**, p50 2.28 ms, p99 4.91 ms.
 - Design load: the interval scales 30 s (≤2k online) to 300 s (100k), so ≤ ~333 beats/s at 100k. That is about 1.7 % of the measured capacity. The interval goes out in the reply and in the cue's `hbHint` byte.
+
+## B2 Mobile Client Bench (post-U10 + U14, 6× CPU, 360×640 DPR 2) — 2026-12-08T23:42:20Z (`41fa86b`, Chromium 159)
+
+| Metric | Measured | Budget | Status |
+|---|---|---|---|
+| Critical shell payload (br / gz) | **43.9 KB br** (50.6 KB gz) | ≤ 30 KB br | OVER |
+| First-load requests (same-origin / 3rd-party) | 13 local / **0 3rd-party** | ≤ 4, 0 3rd-party | OVER |
+| Time to first lyric (Slow 3G + 6× CPU, cold) | **769 ms** | ≤ 3000 ms | PASS |
+| **Word-onset error (6× CPU, n=13)** | **p50 3 ms · p95 5 ms · max 5 ms** (was 9/16/16 ms) | **p95 < 30 ms, max < 100 ms** | PASS |
+| Idle rAF ticks while paused (2 s) | **0 ticks** | 0 ticks | PASS |
+| Long tasks (>50 ms) / max | **0 tasks (max 0 ms)** | < 50 ms | PASS |
+| CLS | **0.0065** (down from 0.2050) | 0 | PASS |
+| JS heap (before → after, Δ) | **2.18 → 2.35 MB (Δ +0.17 MB)** | flat ±1 MB | PASS |
+
+## Radio & Battery Estimates (2 h Orszak event, 100k phones across ~50 LTE sectors) — neon
+
+**LTE RRC model** (standard 3GPP / carrier LTE inactivity timer `T_inactivity ≈ 10 s`, 3.8 V battery):
+- `RRC_CONNECTED` active TX/RX (~0.3 s per poll): ~**300 mA**; `RRC_CONNECTED` tail (DRX until `T_inactivity` expires): ~**100 mA**; `RRC_IDLE`: ~**5 mA**.
+- Dark OLED screen (`#0b0e14`, ~40% brightness, wake lock, CPU idle between words): ~**135 mA** (**~270 mAh / 2 h**).
+- One sector serves ~2,000 phones (100k / 50 sectors) with an RRC-connected capacity of only **200–600 UEs**.
+
+| Mode / Poll Interval | Polls / phone / h | RRC_CONNECTED duty | Active UEs / sector (2k crowd) | Radio avg mA | Radio mAh (2 h) | Total mAh (2 h, +screen) | Verdict |
+|---|---:|---:|---:|---:|---:|---:|---|
+| 1 s poll (`pollHint=2`) | 3,600 | **100%** (never sleeps) | **2,000** (3–10× RRC cap) | ~130 mA | ~260 mAh | ~530 mAh | **Collapses LTE RRC** |
+| 5 s poll (`pollHint=10`) | 720 | **100%** (`5 s < 10 s` tail!) | **2,000** (still pinned!) | ~105 mA | ~210 mAh | ~480 mAh | **Still pins RRC** |
+| 12.5 s poll (`pollHint=25`, pre-start) | 288 | ~82% (`10.3 / 12.5 s`) | ~1,640 (bursty, needs COWs) | ~87 mA | ~174 mAh | ~444 mAh | Short window only |
+| 15 s poll (`pollHint=30`) | 240 | ~69% (`10.3 / 15 s`) | ~1,380 | ~74 mA | ~148 mAh | ~418 mAh | OK with COWs |
+| 30 s poll (`pollHint=60`, idle/playing) | 120 | **~34%** (66% `RRC_IDLE`) | **~680** (fits COW sector) | ~39 mA | ~78 mAh | ~348 mAh | **Radio-safe (−70% radio)** |
+| **S14 adaptive** (30 s base + 12.5 s pre-start 15% of time) | **~145** | **~41%** (59% `RRC_IDLE`) | **~820** avg / ~680 steady | **~46 mA** | **~92 mAh** | **~362 mAh** (~10% of 3.5 Ah) | **Recommended for Orszak** |
+| WS push (30–40 s 1 B HB, ≤300 UEs) | ~103 HB + pushes | ~30% (70% `RRC_IDLE`) | N/A (small crowd) | ~35 mA | ~70 mAh | ~340 mAh | **Best for ≤300 / rehearsal** |
+
+**Key takeaway:** Polling faster than `T_inactivity` (10 s) keeps 100% of phones pinned in `RRC_CONNECTED` — 5 s polling saves zero RRC slots compared to 1 s! Moving steady-state polling to **30 s** (with **12.5–15 s** only near scheduled starts, and `lead ≥ 15–30 s` + instant late-join position calculation) drops radio energy by **65–70%** and cuts concurrent RRC-connected UEs by **~3×**.

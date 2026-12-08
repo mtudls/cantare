@@ -397,7 +397,7 @@ async function main() {
           if (!seenActive.has(sp)) {
             seenActive.add(sp);
             window.__bench.onsets.push({
-              text: sp.textContent,
+              text: (sp.querySelector('.wb') || sp).textContent,
               wordIdx: Number(sp.dataset.wordIdx),
               atMs: now,
             });
@@ -462,6 +462,7 @@ async function main() {
     await sleep(300);
 
     const benchData = await cdp.eval(`window.__bench`);
+    const activeTier = (await cdp.eval(`document.documentElement.getAttribute('data-tier') || 'default'`));
     const heapAfter = (await cdp.send('Performance.getMetrics')).metrics.find((m) => m.name === 'JSHeapUsedSize')?.value || 0;
 
     // Match observed word onsets sequentially against Cicha noc timeline
@@ -495,7 +496,7 @@ async function main() {
       `| Critical shell payload (br / gz) | **${(shell.br / 1024).toFixed(1)} KB br** (${(shell.gz / 1024).toFixed(1)} KB gz) | ≤ 30 KB br | ${shell.br <= 30720 ? 'PASS' : 'OVER'} |`,
       `| First-load requests (same-origin / 3rd-party) | ${firstLoadReqCount} local / ${thirdPartyReqs.length} 3rd-party | ≤ 4, 0 3rd-party | ${firstLoadReqCount <= 4 && thirdPartyReqs.length === 0 ? 'PASS' : 'OVER'} |`,
       `| Time to first lyric (Slow 3G + 6× CPU, cold) | ${firstLyricMs >= 0 ? `${firstLyricMs} ms` : 'N/A'} | ≤ 3000 ms | ${firstLyricMs >= 0 && firstLyricMs <= 3000 ? 'PASS' : 'CHECK'} |`,
-      `| **Word-onset error (6× CPU, n=${onsetErrors.length})** | **p50 ${pct(onsetErrors, 50)} ms · p95 ${pct(onsetErrors, 95)} ms · max ${pct(onsetErrors, 100)} ms** | **p95 < 30 ms, max < 100 ms** | ${onsetErrors.length > 0 && pct(onsetErrors, 95) < 30 && pct(onsetErrors, 100) < 100 ? 'PASS' : 'OVER'} |`,
+      `| **Word-onset error (6× CPU, tier=\`${activeTier}\`, n=${onsetErrors.length})** | **p50 ${pct(onsetErrors, 50)} ms · p95 ${pct(onsetErrors, 95)} ms · max ${pct(onsetErrors, 100)} ms** | **p95 < 30 ms, max < 100 ms** | ${onsetErrors.length > 0 && pct(onsetErrors, 95) < 30 && pct(onsetErrors, 100) < 100 ? 'PASS' : 'OVER'} |`,
       `| Idle rAF ticks while paused (2 s) | ${idleRafTicks} ticks | 0 ticks | ${idleRafTicks === 0 ? 'PASS' : 'OVER'} |`,
       `| Long tasks (>50 ms) / max | ${benchData.longTasks.length} tasks (max ${maxLongTask} ms) | < 50 ms | ${benchData.longTasks.length === 0 ? 'PASS' : 'OVER'} |`,
       `| CLS | ${benchData.cls.toFixed(4)} | 0 | ${benchData.cls < 0.01 ? 'PASS' : 'OVER'} |`,
