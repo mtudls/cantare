@@ -61,3 +61,18 @@ test('U2: v1 shell has no codes, no lobby, and no singer controls', () => {
   assert(/id="btn-open-songbook"[^>]*disabled/.test(html), 'song title is not tappable by default');
   assert(!/color_check/.test(app), 'the client never sends color_check');
 });
+
+test('U5: service worker v017 — shell list exists on disk, live paths bypassed, version matches the app', () => {
+  const sw = read('sw.js');
+  const ver = /const VERSION = '(\d+)'/.exec(sw)[1];
+  assert.equal(ver, '017');
+  assert.equal(/const APP_VERSION = '(\d+)'/.exec(app)[1], ver);
+  assert(html.includes(`cantare-pwa-${ver}`), 'purge script names the current cache');
+  const shell = /const SHELL = \[([\s\S]*?)\];/.exec(sw)[1].match(/'[^']+'/g).map((s) => s.slice(1, -1));
+  for (const f of shell) assert(fs.existsSync(path.join(PUB, f)), `${f} missing`);
+  // every module the app imports is precached, so a warm start needs no network
+  for (const m of app.matchAll(/from '\.\/([\w-]+\.js)'/g)) assert(shell.includes(`/js/${m[1]}`), `${m[1]} not precached`);
+  for (const p of ['/cue.bin', '/cdn-cgi/', '/api/', '/ws', '/admin']) assert(sw.includes(`'${p}'`), `${p} not bypassed`);
+  assert(sw.includes("'cantare-data'"));
+  assert(!/tesseract/i.test(sw + app + html), 'OCR must never reach the singer shell');
+});

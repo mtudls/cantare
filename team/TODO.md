@@ -37,12 +37,12 @@ Contracts (fixed now, so the lanes do not wait on each other):
 - [x opus] X1 (4dcc0da) Wire `pack.js` handlers (after C3) and run the full suite.
 
 ### Lane U: singer/conductor client (`public/index.html`, `public/js/{app,sync,labels}.js`, `public/styles.css`, `public/sw.js`)
-- [x fable] U1 `labels.js` defaults + `data-l` on every UI string + apply `/api/config` and `config_changed`. Test: no "pokój" outside lyrics. (D12) `indep` (6861de3 + shell commit)
-- [x fable] U2 v1 singer flow: gate → name/anon (unlocks audio + wake lock) → waiting screen with countdown → stage with **no buttons**. Hide code cells, lobby and singer songbook. (D10, D11) (shell commit)
-- [x fable] U3 Conductor dock: remove 🎨 Orszak. Add „Przekaż prowadzenie” (QR modal via qr.js), the borrower dock, the owner's 76 px „Odbierz prowadzenie”, and `/c/<t>` handling. (D8) (shell commit)
+- [x fable] U1 `labels.js` defaults + `data-l` on every UI string + apply `/api/config` and `config_changed`. Test: no "pokój" outside lyrics. (D12) `indep` (6861de3, 4d89cef)
+- [x fable] U2 v1 singer flow: gate → name/anon (unlocks audio + wake lock) → waiting screen with countdown → stage with **no buttons**. Hide code cells, lobby and singer songbook. (D10, D11) (4d89cef)
+- [x fable] U3 Conductor dock: remove 🎨 Orszak. Add „Przekaż prowadzenie” (QR modal via qr.js), the borrower dock, the owner's 76 px „Odbierz prowadzenie”, and `/c/<t>` handling. (D8) (4d89cef)
 - [x fable] U4 `sync.js`: new session messages, the visibility byte + immediate send on `visibilitychange` (2 s debounce), and the `baton` message. (D5) (cf26871)
-- [~fable] U5 SW `cantare-pwa-017` + `cantare-data` cache. Never intercept `/cue.bin` `/cdn-cgi/` `/api/` `/ws` `/admin`. Defer the reload until not playing. Footer shows v017. (D20)
-- [ ] U6 Load the pack after the shell, merge it with CAROLS via `carol-timing.js`, and give the conductor songbook a search box (≈268 carols). (D13, D15)
+- [x fable] U5 SW `cantare-pwa-017` + `cantare-data` cache. Never intercept `/cue.bin` `/cdn-cgi/` `/api/` `/ws` `/admin`. Defer the reload until not playing. Footer shows v017. (D20) (this commit)
+- [~fable] U6 Load the pack after the shell, merge it with CAROLS via `carol-timing.js`, and give the conductor songbook a search box (≈268 carols). (D13, D15)
 
 ### Lane G: admin + graph (`public/admin.html`, `public/js/admin.js`, `public/js/tree-layout.js`, `server/invite-graph.js`)
 - [x opus] G1 (grok, reviewed) Admin PIN login screen + token storage + `x-admin-token` on all admin calls. (D18) `indep` (1d0253f)

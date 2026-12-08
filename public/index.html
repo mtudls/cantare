@@ -16,6 +16,17 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Cantare" />
     <link rel="manifest" href="/manifest.webmanifest" />
+    <script>
+      /* v016 -> v017: an old service-worker cache would pair this page with old scripts. Purge it once and reload. */
+      if (window.caches && !sessionStorage.getItem('cantare-purged')) {
+        caches.keys().then(function (keys) {
+          var old = keys.filter(function (k) { return /^cantare-pwa-/.test(k) && k !== 'cantare-pwa-017'; });
+          if (!old.length) return;
+          sessionStorage.setItem('cantare-purged', '1');
+          Promise.all(old.map(function (k) { return caches.delete(k); })).then(function () { location.reload(); });
+        });
+      }
+    </script>
     <link rel="icon" type="image/png" sizes="48x48" href="/api/logo/48.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="/api/logo/192.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/api/logo/180.png" />

@@ -4,7 +4,7 @@ import { SyncClient } from './sync.js';
 import { renderQrSvg } from './qr.js';
 import { t, applyLabels, setLabelOverrides } from './labels.js';
 
-const APP_VERSION = '016';
+const APP_VERSION = '017';
 const VERSION_TS_KEY = 'carmen_ver_installed_at_v1';
 const ORSZAK_COLORS = [
   { cls: 'orszak-red', key: 'orszak.red' },
