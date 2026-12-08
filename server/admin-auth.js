@@ -73,12 +73,15 @@ export function login(secret, now = Date.now()) {
 /** HTTP: x-admin-token (from login) or x-admin-key / ?key= matching ADMIN_KEY or ADMIN_PIN. */
 export function isAdminRequest(req, urlObj) {
   if (verifyToken(req.headers['x-admin-token'])) return true;
-  return matchesSecret(req.headers['x-admin-key']) || matchesSecret(urlObj?.searchParams?.get('key') || '');
+  if (matchesSecret(req.headers['x-admin-key'])) return true;
+  // Query string only accepts ADMIN_KEY (never the PIN: URLs end up in access logs).
+  const q = urlObj?.searchParams?.get('key') || '';
+  return Boolean(key() && q && safeEqual(q, key()));
 }
 
 /** WS admin_subscribe payload: {adminToken} or {adminKey}. */
 export function isAdminMessage(msg) {
-  return verifyToken(msg?.adminToken) || matchesSecret(msg?.adminKey);
+  return verifyToken(msg?.adminToken || msg?.token) || matchesSecret(msg?.adminKey);
 }
 
 function readBody(req, max = 4096) {
@@ -87,10 +90,10 @@ function readBody(req, max = 4096) {
     const chunks = [];
     req.on('data', (c) => {
       size += c.length;
-      if (size > max) req.destroy();
-      else chunks.push(c);
+      if (size <= max) chunks.push(c); // oversize: keep draining, answer 413 on end
     });
     req.on('end', () => {
+      if (size > max) return resolve(null);
       try {
         resolve(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'));
       } catch {
@@ -110,6 +113,11 @@ export function handle(req, res, urlObj) {
     return true;
   }
   readBody(req).then((body) => {
+    if (body === null) {
+      res.writeHead(413, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end('{"ok":false,"error":"TOO_LARGE"}');
+      return;
+    }
     const r = login(String(body.pin ?? ''));
     const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' };
     if (r.body.retryAfterSec) headers['Retry-After'] = String(r.body.retryAfterSec);

@@ -8,6 +8,7 @@ import { LiteWebSocketServer, WS_OPEN } from './ws-lite.js';
 import { InviteGraphStore, sanitizeLabel } from './invite-graph.js';
 import * as adminAuth from './admin-auth.js';
 import { createSession, SESSION_CODE } from './session.js';
+import { createTickets, newSecret } from './handoff.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -160,6 +161,11 @@ function serveFile(res, filePath) {
   });
 }
 
+function sendHttpJson(res, status, body) {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(JSON.stringify(body));
+}
+
 function isAdminAuthorized(req, urlObj) {
   return adminAuth.isAdminRequest(req, urlObj);
 }
@@ -183,14 +189,121 @@ const liveRoom = {
 };
 rooms.set(SESSION_CODE, liveRoom);
 
+const tickets = createTickets();
+
+function activeRoomCodeIsSession(node) {
+  return !(node.parentId && findActiveRoomForMemberOrAncestor(node.parentId));
+}
+
+function holderOpen() {
+  return Boolean(liveRoom.leaderWs && liveRoom.leaderWs.readyState === WS_OPEN);
+}
+
 function sessionRole(ws) {
+  if (ws._isOwner) return 'owner';
   return liveRoom.leaderWs === ws ? 'conductor' : 'singer';
 }
 
-function sendSessionJoined(ws) {
+function batonView(ws) {
+  return {
+    holder: liveRoom.leaderWs === ws ? 'you' : holderOpen() ? 'other' : 'none',
+    ownerCanReclaim: Boolean(ws._isOwner),
+    epoch: session.data.conductorEpoch,
+  };
+}
+
+/** A /c/<ticket> scanner who is not yet a member is admitted under the ticket's issuer. */
+function resolveInviteOrTicket(token) {
+  const r = graph.resolveInviteToken(token);
+  if (r) return r;
+  const t = tickets.peek(token);
+  if (!t) return null;
+  const inviter = graph.findById(t.issuerId) || graph.getRoot();
+  return { inviter, link: null };
+}
+
+function sessionSockets() {
+  return [liveRoom.leaderWs, ...liveRoom.followers].filter((w) => w && w.readyState === WS_OPEN);
+}
+
+/** Move the baton to ws (or null). Bumps the epoch; song, beat and seq stay (D8). */
+function setBaton(ws, holderKind) {
+  const prev = liveRoom.leaderWs;
+  if (prev && prev !== ws) {
+    liveRoom.followers.add(prev);
+    prev._role = 'follower';
+  }
+  if (ws) {
+    if (ws._roomCode !== SESSION_CODE) {
+      detachClientFromRoom(ws);
+      ws._roomCode = SESSION_CODE;
+    }
+    liveRoom.followers.delete(ws);
+    ws._role = 'leader';
+  }
+  liveRoom.leaderWs = ws || null;
+  session.data.conductorEpoch += 1;
+  session.data.holder = holderKind;
+  session.data.batonToken = holderKind === 'borrower' ? newSecret() : null;
+  session.changed();
+  for (const w of sessionSockets()) {
+    if (w === prev || w === ws || w._isOwner) {
+      sendSessionJoined(w);
+      sendJson(w, { type: 'baton', ...batonView(w) });
+    }
+  }
+  broadcastPresence(liveRoom);
+  broadcastAdminSession();
+}
+
+/** Owner/borrower re-proves itself after a reconnect (auth_member carries ownerToken / batonToken). */
+function applyBatonCredentials(ws, msg) {
+  const d = session.data;
+  if (d.ownerToken && typeof msg.ownerToken === 'string' && msg.ownerToken === d.ownerToken) {
+    ws._isOwner = true;
+  }
+  if (d.holder === 'borrower' && d.batonToken && msg.batonToken === d.batonToken) {
+    if (!holderOpen()) {
+      liveRoom.followers.delete(ws);
+      liveRoom.leaderWs = ws;
+      ws._role = 'leader';
+    }
+    return;
+  }
+  if (ws._isOwner && d.holder === 'owner' && !holderOpen()) {
+    liveRoom.followers.delete(ws);
+    liveRoom.leaderWs = ws;
+    ws._role = 'leader';
+  }
+}
+
+function broadcastAdminSession() {
+  const payload = { type: 'admin_session', ...adminSessionView() };
+  for (const w of adminSockets) sendJson(w, payload);
+}
+
+function adminSessionView() {
+  const d = session.data;
+  const holderWs = holderOpen() ? liveRoom.leaderWs : null;
+  return {
+    schedule: session.schedule(),
+    holder: d.holder,
+    holderConnected: Boolean(holderWs),
+    holderMemberId: holderWs?._memberId || null,
+    ownerMemberId: d.ownerMemberId,
+    epoch: d.conductorEpoch,
+    participantCount: getParticipantCount(liveRoom),
+    state: liveRoom.state,
+  };
+}
+
+function sendSessionJoined(ws, extra = {}) {
   sendJson(ws, {
     type: 'session_joined',
+    ...extra,
     role: sessionRole(ws),
+    ...batonView(ws),
+    batonToken: liveRoom.leaderWs === ws && !ws._isOwner ? session.data.batonToken : undefined,
     code: SESSION_CODE,
     state: liveRoom.state,
     seq: session.data.seq,
@@ -204,7 +317,7 @@ function sendSessionJoined(ws) {
 
 /** Admitted members land in the single kolędowanie automatically (no codes, D11). */
 function attachToSession(ws) {
-  if (ws._roomCode !== SESSION_CODE) {
+  if (ws._roomCode !== SESSION_CODE && liveRoom.leaderWs !== ws) {
     detachClientFromRoom(ws);
     liveRoom.followers.add(ws);
     ws._roomCode = SESSION_CODE;
@@ -469,6 +582,26 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  if (pathname === '/api/admin/owner-ticket' && req.method === 'POST') {
+    if (!isAdminAuthorized(req, urlObj)) return sendHttpJson(res, 401, { ok: false, error: 'UNAUTHORIZED' });
+    const root = graph.getRoot();
+    const t = tickets.mint('owner', root.id, session.data.conductorEpoch);
+    return sendHttpJson(res, 200, { ok: true, ...t, path: `/c/${t.ticket}` });
+  }
+
+  if (pathname === '/api/admin/reclaim' && req.method === 'POST') {
+    if (!isAdminAuthorized(req, urlObj)) return sendHttpJson(res, 401, { ok: false, error: 'UNAUTHORIZED' });
+    tickets.revokeBorrow();
+    const owner = sessionSockets().find((w) => w._isOwner) || null;
+    setBaton(owner, 'owner');
+    return sendHttpJson(res, 200, { ok: true, ...adminSessionView() });
+  }
+
+  if (pathname === '/api/admin/session' && req.method === 'GET') {
+    if (!isAdminAuthorized(req, urlObj)) return sendHttpJson(res, 401, { ok: false, error: 'UNAUTHORIZED' });
+    return sendHttpJson(res, 200, { ok: true, ...adminSessionView() });
+  }
+
   if (pathname === '/api/admin/graph') {
     if (!isAdminAuthorized(req, urlObj)) {
       res.writeHead(401, { 'Content-Type': 'application/json; charset=utf-8' });
@@ -540,7 +673,7 @@ function createInitialState() {
     manualLineIndex: 0,
     manualWordIndex: -1,
     showChords: false,
-    audioPolicy: 'all', // 'all' | 'leader-only'
+    audioPolicy: 'leader-only', // 'all' | 'leader-only' (singers have no mute button)
     kamertonNonce: 0,
     kamertonAtServerMs: 0,
     colorCheckStartMs: 0,
@@ -641,7 +774,7 @@ wss.on('connection', (ws) => {
     // ==================== ADMIN GRAPH LIVE SUBSCRIPTION ====================
     if (msg.type === 'admin_subscribe') {
       if (!adminAuth.isAdminMessage(msg)) {
-        sendJson(ws, { type: 'admin_error', message: 'Nieprawidłowe hasło administratora.' });
+        sendJson(ws, { type: 'admin_error', message: 'Nieprawidłowy PIN albo sesja wygasła. Zaloguj się ponownie.' });
         return;
       }
       adminSockets.add(ws);
@@ -663,6 +796,7 @@ wss.on('connection', (ws) => {
         return;
       }
       bindMemberSocket(ws, node.id);
+      if (activeRoomCodeIsSession(node)) applyBatonCredentials(ws, msg);
       const activeRoomCode = (node.parentId ? findActiveRoomForMemberOrAncestor(node.parentId) : null) || SESSION_CODE;
       sendJson(ws, {
         type: 'member_authed',
@@ -727,7 +861,7 @@ wss.on('connection', (ws) => {
     }
 
     if (msg.type === 'check_invite_token') {
-      const resolved = graph.resolveInviteToken(msg.token);
+      const resolved = resolveInviteOrTicket(msg.token);
       if (!resolved) {
         sendJson(ws, {
           type: 'invite_invalid',
@@ -745,7 +879,7 @@ wss.on('connection', (ws) => {
     }
 
     if (msg.type === 'claim_invite') {
-      const resolved = graph.resolveInviteToken(msg.token);
+      const resolved = resolveInviteOrTicket(msg.token);
       if (!resolved) {
         sendJson(ws, {
           type: 'invite_invalid',
@@ -793,6 +927,55 @@ wss.on('connection', (ws) => {
     }
 
     // ==================== CAROL ROOM SYNC ====================
+    if (msg.type === 'handoff_create') {
+      if (!ws._isOwner || !ws._memberId) {
+        sendJson(ws, { type: 'error', code: 'NOT_OWNER', message: 'Tylko prowadzący może przekazać prowadzenie.' });
+        return;
+      }
+      const t = tickets.mint('borrow', ws._memberId, session.data.conductorEpoch);
+      sendJson(ws, { type: 'handoff_ticket', ...t, path: `/c/${t.ticket}` });
+      return;
+    }
+
+    if (msg.type === 'handoff_claim') {
+      if (!ws._memberId) {
+        sendJson(ws, { type: 'error', code: 'NOT_ADMITTED', message: 'Najpierw wejdź do kolędowania.' });
+        return;
+      }
+      const t = tickets.consume(msg.ticket);
+      if (!t) {
+        sendJson(ws, { type: 'error', code: 'HANDOFF_INVALID', message: 'Ten kod przekazania wygasł. Poproś o nowy.' });
+        return;
+      }
+      if (t.kind === 'owner') {
+        // New owner device: previous owner sockets lose owner rights.
+        for (const w of sessionSockets()) if (w !== ws) w._isOwner = false;
+        session.data.ownerToken = newSecret();
+        session.data.ownerMemberId = ws._memberId;
+        ws._isOwner = true;
+        tickets.revokeBorrow();
+        setBaton(ws, 'owner');
+        sendSessionJoined(ws, { ownerToken: session.data.ownerToken });
+      } else {
+        if (ws._isOwner) {
+          setBaton(ws, 'owner');
+        } else {
+          setBaton(ws, 'borrower');
+        }
+      }
+      return;
+    }
+
+    if (msg.type === 'reclaim') {
+      if (!ws._isOwner) {
+        sendJson(ws, { type: 'error', code: 'NOT_OWNER', message: 'Tylko prowadzący może odebrać prowadzenie.' });
+        return;
+      }
+      tickets.revokeBorrow();
+      setBaton(ws, 'owner');
+      return;
+    }
+
     if (msg.type === 'join_session') {
       if (!ws._memberId) {
         sendJson(ws, { type: 'error', code: 'NOT_ADMITTED', message: 'Wejście tylko z zaproszenia.' });
@@ -898,7 +1081,8 @@ wss.on('connection', (ws) => {
       const code = ws._roomCode;
       if (!code) return;
       const room = rooms.get(code);
-      if (!room || room.leaderWs !== ws) {
+      const staleEpoch = room?.isSession && typeof msg.epoch === 'number' && msg.epoch !== session.data.conductorEpoch;
+      if (!room || room.leaderWs !== ws || staleEpoch) {
         sendJson(ws, {
           type: 'error',
           code: 'NOT_LEADER',
@@ -1030,7 +1214,12 @@ wss.on('connection', (ws) => {
   });
 
   ws.on('close', () => {
+    const wasHolder = liveRoom.leaderWs === ws;
     detachClientFromRoom(ws);
+    if (wasHolder) {
+      for (const w of sessionSockets()) if (w._isOwner) sendJson(w, { type: 'baton', ...batonView(w) });
+      broadcastAdminSession();
+    }
     adminSockets.delete(ws);
 
     const hadMember = Boolean(ws._memberId);
@@ -1064,6 +1253,13 @@ const heartbeatInterval = setInterval(() => {
 wss.on('close', () => {
   clearInterval(heartbeatInterval);
 });
+
+for (const sig of ['SIGTERM', 'SIGINT']) {
+  process.on(sig, () => {
+    session.saveSync();
+    process.exit(0);
+  });
+}
 
 server.listen(PORT, HOST, () => {
   const root = graph.getRoot();

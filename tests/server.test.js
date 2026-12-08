@@ -118,3 +118,83 @@ test('admitted members auto-join the single kolędowanie (no codes)', async () =
     await srv.stop();
   }
 });
+
+test('conductor hand-off: owner ticket, borrow, claim, reclaim, single-use, stale epoch', async () => {
+  const srv = await startServer({ ADMIN_KEY: KEY, ENV_FILE: '/nonexistent' });
+  const H = { 'x-admin-key': KEY };
+  try {
+    const admin = await srv.openWs();
+    admin.sendJson({ type: 'admin_subscribe', adminKey: KEY });
+    const { rootMemberToken } = await admin.nextMsg((m) => m.type === 'admin_graph_update');
+
+    // owner phone = root member, claims an owner ticket from /admin
+    const ownerWs = await srv.openWs();
+    ownerWs.sendJson({ type: 'auth_member', memberToken: rootMemberToken });
+    const authed = await ownerWs.nextMsg((m) => m.type === 'member_authed');
+    await ownerWs.nextMsg((m) => m.type === 'session_joined');
+    const ot = await json(await post(srv.base, '/api/admin/owner-ticket', {}, H));
+    assert.match(ot.path, /^\/c\//);
+    ownerWs.sendJson({ type: 'handoff_claim', ticket: ot.ticket });
+    const owned = await ownerWs.nextMsg((m) => m.type === 'session_joined' && m.ownerToken);
+    assert.equal(owned.role, 'owner');
+    assert.equal(owned.holder, 'you');
+    const ownerToken = owned.ownerToken;
+
+    ownerWs.sendJson({ type: 'leader_action', action: 'play', beat: 0 });
+    const playing = await ownerWs.nextMsg((m) => m.type === 'state_sync' && m.state.isPlaying);
+    assert(playing.state.startedAtServerMs - playing.serverTime >= 2500, 'schedule-ahead lead applied');
+
+    // a new phone scans /c/<ticket>: admitted under the issuer, then claims the baton
+    ownerWs.sendJson({ type: 'handoff_create' });
+    const bt = await ownerWs.nextMsg((m) => m.type === 'handoff_ticket');
+    const borrower = await srv.openWs();
+    borrower.sendJson({ type: 'claim_invite', token: bt.ticket, method: 'qr', name: 'Ola' });
+    const adm = await borrower.nextMsg((m) => m.type === 'invite_admitted');
+    assert.equal(adm.profile.name, 'Ola');
+    borrower.sendJson({ type: 'handoff_claim', ticket: bt.ticket });
+    const bj = await borrower.nextMsg((m) => m.type === 'session_joined' && m.role === 'conductor');
+    assert.equal(bj.holder, 'you');
+    assert.equal(bj.state.isPlaying, true, 'song continues across the switch');
+    assert(bj.batonToken);
+    const ob = await ownerWs.nextMsg((m) => m.type === 'baton' && m.holder === 'other');
+    assert.equal(ob.ownerCanReclaim, true);
+
+    // single use
+    const third = await srv.openWs();
+    third.sendJson({ type: 'claim_invite', token: authed.profile.qrToken, method: 'qr', anonymous: true });
+    await third.nextMsg((m) => m.type === 'invite_admitted');
+    third.sendJson({ type: 'handoff_claim', ticket: bt.ticket });
+    assert.equal((await third.nextMsg((m) => m.type === 'error')).code, 'HANDOFF_INVALID');
+
+    // borrower cannot lend onward; owner's actions rejected while lent
+    borrower.sendJson({ type: 'handoff_create' });
+    assert.equal((await borrower.nextMsg((m) => m.type === 'error')).code, 'NOT_OWNER');
+    ownerWs.sendJson({ type: 'leader_action', action: 'pause' });
+    assert.equal((await ownerWs.nextMsg((m) => m.type === 'error')).code, 'NOT_LEADER');
+
+    // reclaim
+    ownerWs.sendJson({ type: 'reclaim' });
+    await ownerWs.nextMsg((m) => m.type === 'baton' && m.holder === 'you');
+    const demoted = await borrower.nextMsg((m) => m.type === 'session_joined' && m.role === 'singer');
+    assert.equal(demoted.holder, 'other');
+    borrower.sendJson({ type: 'leader_action', action: 'pause', epoch: bj.epoch });
+    assert.equal((await borrower.nextMsg((m) => m.type === 'error')).code, 'NOT_LEADER');
+
+    // owner reconnect with ownerToken regains the baton; persisted across restart
+    for (const w of [admin, ownerWs, borrower, third]) w.close();
+    await srv.restart();
+    const again = await srv.openWs();
+    again.sendJson({ type: 'auth_member', memberToken: rootMemberToken, ownerToken });
+    const rj = await again.nextMsg((m) => m.type === 'session_joined');
+    assert.equal(rj.role, 'owner');
+    assert.equal(rj.holder, 'you');
+    assert.equal(rj.state.isPlaying, true);
+
+    const st = await json(await fetch(`${srv.base}/api/admin/session`, { headers: H }));
+    assert.equal(st.holder, 'owner');
+    assert.equal(st.holderConnected, true);
+    again.close();
+  } finally {
+    await srv.stop();
+  }
+});

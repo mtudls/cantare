@@ -34,6 +34,9 @@ export function createSession({ dataDir, initialState }) {
     endAt: null,
     leadMs: DEFAULT_LEAD_MS,
     ownerToken: null,
+    ownerMemberId: null,
+    batonToken: null, // proves the current borrower after a reconnect
+    holder: 'owner', // 'owner' | 'borrower'
     conductorEpoch: 0,
     appVer: APP_VER,
     packVer: 0,
@@ -89,6 +92,15 @@ export function createSession({ dataDir, initialState }) {
       data.seq = (data.seq + 1) >>> 0;
       flush();
       return data.seq;
+    },
+    /** Synchronous save for SIGTERM (Cloud Run sends it on deploy/scale-down). */
+    saveSync() {
+      try {
+        fs.mkdirSync(dataDir, { recursive: true });
+        fs.writeFileSync(file, JSON.stringify(data), 'utf8');
+      } catch (err) {
+        console.error('session saveSync failed:', err.message);
+      }
     },
     /** Wait for pending writes (tests, shutdown). */
     async settle() {
