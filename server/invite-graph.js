@@ -350,7 +350,7 @@ export class InviteGraphStore {
    * Admit a new member under inviterId via 'link' or 'qr'.
    * Stores ONLY graph structure + name (or anonymous). Zero device/PII tracking.
    */
-  admitChild(inviterId, method, name, anonymous = false, link = null) {
+  admitChild(inviterId, method, name, anonymous = false, link = null, memberToken = null) {
     const inviter = this.findById(inviterId);
     if (!inviter) return null;
 
@@ -366,7 +366,8 @@ export class InviteGraphStore {
       depth: inviter.depth + 1,
       method: resolvedMethod,
       linkLabel: link ? link.label : null,
-      memberToken: crypto.randomBytes(24).toString('hex'),
+      // A client-made token (S12, idempotent HTTP join) or a server-made one (WS claim).
+      memberToken: memberToken || crypto.randomBytes(24).toString('hex'),
       transferCode: generateTransferCode(),
       qrToken: crypto.randomBytes(12).toString('base64url'),
       joinedAt: new Date().toISOString(),

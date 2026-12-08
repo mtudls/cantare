@@ -97,3 +97,11 @@ With the edge at `s-maxage=1`, the origin sees about one revalidation per PoP pe
 | Snapshot of 100k nodes (every 10 min + SIGTERM) | every join | 131 ms, 31 MB on disk |
 
 Crash test (in `npm test`): 2,000 joins, `SIGKILL` before any snapshot. The replay restores all nodes, link uses, deleted links and `nextSeq`.
+
+## S12 POST /api/join (opus) — Node v26, 1 process, keep-alive, concurrency 100, 5 s, root QR invite
+| Path | joins/s | p50 ms | p99 ms | 503 |
+|---|---:|---:|---:|---:|
+| before: WS `claim_invite` (B1 baseline, conc 25) | 2,009 | 11.1 | 14.5 | — |
+| **after: HTTP `/api/join` (G7 store)** | **13,604** (68k members in 5 s) | 6.1 | 46.2 | 0 |
+
+That is 8× the 1,667 joins/s target (100k/min) on one instance. Shedding (503 + `Retry-After` 2–10 s) triggers on loop lag >100 ms or ≥400 in flight. It is tested with `SHED_INFLIGHT=0`.

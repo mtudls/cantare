@@ -473,3 +473,49 @@ test('G7 graph store: O(1) indexes, journal flush, replay after kill -9, compact
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('S12 POST /api/join: idempotent by client memberToken, validation, then WS auth with it; 503 + Retry-After when shedding', async () => {
+  const crypto = await import('node:crypto');
+  const srv = await startServer({ ADMIN_KEY: KEY, ENV_FILE: '/nonexistent' });
+  try {
+    const admin = await srv.openWs();
+    admin.sendJson({ type: 'admin_subscribe', adminKey: KEY });
+    const { rootMemberToken } = await admin.nextMsg((m) => m.type === 'admin_graph_update');
+    const root = await srv.openWs();
+    root.sendJson({ type: 'auth_member', memberToken: rootMemberToken });
+    const { profile } = await root.nextMsg((m) => m.type === 'member_authed');
+
+    const tok = crypto.randomBytes(24).toString('base64url');
+    const body = { invite: profile.qrToken, memberToken: tok, name: 'Zosia', method: 'qr' };
+    const a = await post(srv.base, '/api/join', body);
+    assert.equal(a.status, 201);
+    assert.equal(a.headers.get('cache-control'), 'no-store');
+    const ja = await json(a);
+    const b = await json(await post(srv.base, '/api/join', body)); // retry
+    assert.equal(b.existing, true);
+    assert.equal(b.profile.id, ja.profile.id, 'retry returns the same node');
+    assert.equal(ja.activeRoomCode, 'LIVE');
+
+    assert.equal((await post(srv.base, '/api/join', { ...body, memberToken: 'short' })).status, 400);
+    assert.equal((await post(srv.base, '/api/join', { ...body, memberToken: crypto.randomBytes(24).toString('hex'), invite: 'nope' })).status, 404);
+    assert.equal((await post(srv.base, '/api/join', { invite: profile.qrToken, memberToken: crypto.randomBytes(24).toString('hex') })).status, 400);
+
+    const ws = await srv.openWs();
+    ws.sendJson({ type: 'auth_member', memberToken: tok });
+    const au = await ws.nextMsg((m) => m.type === 'member_authed');
+    assert.equal(au.profile.name, 'Zosia');
+    await ws.nextMsg((m) => m.type === 'session_joined');
+    for (const w of [admin, root, ws]) w.close();
+  } finally {
+    await srv.stop();
+  }
+  const busy = await startServer({ ENV_FILE: '/nonexistent', SHED_INFLIGHT: '0' });
+  try {
+    const r = await post(busy.base, '/api/join', { invite: 'x', memberToken: 'y'.repeat(40) });
+    assert.equal(r.status, 503);
+    const ra = Number(r.headers.get('retry-after'));
+    assert(ra >= 2 && ra <= 10);
+  } finally {
+    await busy.stop();
+  }
+});

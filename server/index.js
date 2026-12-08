@@ -13,6 +13,7 @@ import { createLabels } from './labels.js';
 import { createPackStore } from './pack.js';
 import { serveStatic } from './static.js';
 import { encodeCue } from './cue.js';
+import * as shed from './shed.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -197,6 +198,57 @@ function serveFile(req, res, filePath, urlObj) {
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
     res.end('Not found');
   }
+}
+
+const MEMBER_TOKEN_RE = /^[A-Za-z0-9_-]{32,96}$/;
+
+function handleJoin(res, body) {
+  if (!body || typeof body !== 'object') return sendHttpJson(res, 400, { ok: false, error: 'INVALID_JSON' });
+  const memberToken = typeof body.memberToken === 'string' ? body.memberToken : '';
+  if (!MEMBER_TOKEN_RE.test(memberToken)) return sendHttpJson(res, 400, { ok: false, error: 'BAD_TOKEN' });
+
+  // Retry of a join that already landed: same node, same answer.
+  const existing = graph.findByMemberToken(memberToken);
+  if (existing) {
+    return sendHttpJson(res, 200, {
+      ok: true,
+      existing: true,
+      memberToken,
+      profile: graph.getMemberProfile(existing),
+      activeRoomCode: SESSION_CODE,
+    });
+  }
+
+  const resolved = resolveInviteOrTicket(body.invite);
+  if (!resolved) {
+    return sendHttpJson(res, 404, { ok: false, error: 'INVITE_INVALID', message: 'Ten link logowania jest nieprawidłowy.' });
+  }
+  const isAnon = Boolean(body.anonymous);
+  const cleanName = sanitizeLabel(body.name, 40);
+  if (!isAnon && !cleanName) {
+    return sendHttpJson(res, 400, { ok: false, error: 'NAME_REQUIRED', message: 'Podaj swoje imię albo wejdź anonimowo.' });
+  }
+  const method = body.method === 'qr' ? 'qr' : 'link';
+  const child = graph.admitChild(resolved.inviter.id, method, cleanName, isAnon, resolved.link, memberToken);
+  if (!child) return sendHttpJson(res, 404, { ok: false, error: 'INVITE_INVALID' });
+
+  const inviter = graph.findById(resolved.inviter.id);
+  sendToMember(resolved.inviter.id, {
+    type: 'member_joined_notice',
+    childId: child.id,
+    childName: child.name,
+    linkLabel: resolved.link?.label || null,
+    method,
+    profile: graph.getMemberProfile(inviter),
+  });
+  scheduleAdminGraph();
+  return sendHttpJson(res, 201, {
+    ok: true,
+    memberToken,
+    profile: graph.getMemberProfile(child),
+    via: method,
+    activeRoomCode: SESSION_CODE,
+  });
 }
 
 function sendHttpJson(res, status, body) {
@@ -578,6 +630,27 @@ const server = http.createServer((req, res) => {
     headers['Content-Length'] = String(buf.length);
     res.writeHead(200, headers);
     res.end(req.method === 'HEAD' ? undefined : buf);
+    return;
+  }
+
+  // Idempotent HTTP join (S12, D6): the client makes its own memberToken and may retry forever.
+  if (pathname === '/api/join' && req.method === 'POST') {
+    if (shed.overloaded()) {
+      const ra = shed.retryAfterSec();
+      res.writeHead(503, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Retry-After': String(ra) });
+      res.end(JSON.stringify({ ok: false, error: 'BUSY', retryAfterSec: ra }));
+      return;
+    }
+    const release = shed.enter();
+    readJsonBody(req, 4096)
+      .catch(() => null)
+      .then((body) => {
+        try {
+          handleJoin(res, body);
+        } finally {
+          release();
+        }
+      });
     return;
   }
 
