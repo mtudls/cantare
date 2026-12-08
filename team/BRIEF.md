@@ -149,3 +149,11 @@ Mateusz loves the UX and wants it smoother, "smoothness only when the device has
 - **The B2 bench reports per tier:** word-onset error (primary), dropped frames and long tasks. A budget phone at 6× must hold the timing budget in whatever tier it settles on.
 - **Ownership:** lane U (fable) builds this. It is part of the UX that fable owns, so smoothness work never trades away sync.
 - Tier details: drive effects with CSS transitions or Web Animations, never JS per-frame work, and use will-change sparingly. Run the probe during the countdown or lobby. Never change tier mid-word, and make the change with no visible jump. Bench every tier on both the 6x and the normal profile. fable gates on UX polish as well as the numbers.
+
+## B4 (P1, only after the rehearsal build passes): transport shoot-out. The numbers decide.
+The owner asked whether HTTP is the best way to sync. Current answer: CDN-cached HTTP polling (HTTP/3 at the edge) for big events, plus WebSocket for small groups, the conductor and the admin. **Prove it on one harness (extend B3):**
+- **A:** cached cue polling, 1 s ± 15 % jitter, ETag/304.
+- **B:** WebSocket push from our Node server (current path).
+- **C:** Cloudflare Durable Objects hibernatable WebSocket or SSE push. Run it **locally only** (workerd/`wrangler dev` in Docker). Nothing is deployed to Cloudflare, and no account is needed.
+
+Measure cue delivery p50/p95, start-time spread, conductor live-tap latency, and behaviour under 0/5/20 % packet loss plus 100–300 ms jitter (`tc netem` inside a Docker network namespace, never on the host interface). Record the results in BENCH.md with a recommendation. fable decides.
