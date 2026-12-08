@@ -62,3 +62,5 @@
   - 0 JS errors on both phones.
 - **U2 (fable): the singer stage shows a visible button, `#btn-open-songbook`** (header chevron/title button), which breaks owner rule 1 ("singers have no buttons"). Hide it unless `holding`.
 - The script is reusable for R1: `/tmp/claude-1001/s/213440601367/scratchpad/e2e.mjs` (args: cdpPort base adminKey), with `chromedp/headless-shell` on `--network host`.
+
+bcbee65 fix: f7f9077
