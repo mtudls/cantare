@@ -87,3 +87,13 @@ With the edge at `s-maxage=1`, the origin sees about one revalidation per PoP pe
 | Long tasks (>50 ms) / max | 0 tasks (max 0 ms) | < 50 ms | PASS |
 | CLS | 0.1327 (down from 0.2050) | 0 | OVER |
 | JS heap (before → after, Δ) | 2.13 → 2.80 MB (Δ 0.67 MB) | flat ±1 MB | PASS |
+
+## G7 invite graph store (opus) — Node v26, in-process
+| Metric | before (v016 store) | after (G7) |
+|---|---:|---:|
+| `admitChild` at 10k nodes | 16.5 ms (O(n) find + full pretty rewrite) | **0.007 ms** |
+| `admitChild` at 100k nodes | ~165 ms (extrapolated, linear) → ~6 joins/s | **0.0074 ms** → ~140k joins/s CPU |
+| Journal flush per 2 s at 1,667 joins/s (≈3.3k records) | — | ≈6 ms (100k records: 175 ms) |
+| Snapshot of 100k nodes (every 10 min + SIGTERM) | every join | 131 ms, 31 MB on disk |
+
+Crash test (in `npm test`): 2,000 joins, `SIGKILL` before any snapshot. The replay restores all nodes, link uses, deleted links and `nextSeq`.

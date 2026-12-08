@@ -37,36 +37,59 @@ export function sanitizeLabel(raw, maxLen = 60) {
     .slice(0, maxLen);
 }
 
+// G7 / D7: Map indexes (O(1) lookups) + batched persistence. Changes are appended as small NDJSON
+// journal files every GRAPH_FLUSH_MS (GCS FUSE has no real append, so each flush is a new object) and
+// compacted into invite-graph.json every GRAPH_COMPACT_MS and on shutdown. A crash loses at most one
+// flush interval, which the client's idempotent join replays.
+const JOURNAL_DIR = path.join(DATA_DIR, 'graph-journal');
+const FLUSH_MS = Number(process.env.GRAPH_FLUSH_MS) || 2000;
+const COMPACT_MS = Number(process.env.GRAPH_COMPACT_MS) || 10 * 60 * 1000;
+
+function writeAtomic(file, text) {
+  const tmp = `${file}.tmp`;
+  try {
+    fs.writeFileSync(tmp, text, 'utf8');
+    fs.renameSync(tmp, file);
+  } catch {
+    fs.writeFileSync(file, text, 'utf8');
+  }
+}
+
 export class InviteGraphStore {
   constructor() {
     ensureDataDir();
+    this._dirtyNodes = new Set();
+    this._dirtyLinks = new Set();
+    this._deletedLinks = new Set();
+    this._journalSeq = 0;
     this.data = this._load();
+    this._replayJournal();
+    this._buildIndexes();
     this._ensureRoot();
+    this._flushTimer = setInterval(() => this.flush(), FLUSH_MS);
+    this._compactTimer = setInterval(() => this.compact(), COMPACT_MS);
+    this._flushTimer.unref?.();
+    this._compactTimer.unref?.();
   }
 
   _load() {
     try {
       if (fs.existsSync(DB_FILE)) {
-        const raw = fs.readFileSync(DB_FILE, 'utf8');
-        const parsed = JSON.parse(raw);
+        const parsed = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
         if (parsed && Array.isArray(parsed.nodes)) {
           parsed.links ||= [];
           parsed.nextSeq ||= parsed.nodes.length + 1;
           // Strip any legacy device metadata so only the graph & names remain
-          let migrated = false;
           for (const n of parsed.nodes) {
             if ('device' in n || 'lastSeenAt' in n) {
               delete n.device;
               delete n.lastSeenAt;
-              migrated = true;
+              this._dirtyNodes.add(n.id);
             }
             if (!n.transferCode) {
               n.transferCode = generateTransferCode();
-              migrated = true;
+              this._dirtyNodes.add(n.id);
             }
-          }
-          if (migrated) {
-            setTimeout(() => this._save(), 0);
           }
           return parsed;
         }
@@ -74,24 +97,135 @@ export class InviteGraphStore {
     } catch {
       // fall through to fresh DB
     }
-    return {
-      nextSeq: 1,
-      nodes: [],
-      // Unlimited custom links: [{ token, inviterId, label, createdAt, usesCount }]
-      links: [],
-    };
+    // Unlimited custom links: [{ token, inviterId, label, createdAt, usesCount }]
+    return { nextSeq: 1, nodes: [], links: [] };
   }
 
-  _save() {
-    ensureDataDir();
-    const json = JSON.stringify(this.data, null, 2);
-    const tmp = `${DB_FILE}.tmp`;
+  _journalFiles() {
     try {
-      fs.writeFileSync(tmp, json, 'utf8');
-      fs.renameSync(tmp, DB_FILE);
+      return fs
+        .readdirSync(JOURNAL_DIR)
+        .filter((f) => f.endsWith('.ndjson'))
+        .sort();
     } catch {
-      fs.writeFileSync(DB_FILE, json, 'utf8');
+      return [];
     }
+  }
+
+  _replayJournal() {
+    const files = this._journalFiles();
+    if (!files.length) return;
+    const nodeIdx = new Map(this.data.nodes.map((n, i) => [n.id, i]));
+    const linkIdx = new Map(this.data.links.map((l) => [l.token, l]));
+    for (const f of files) {
+      let text = '';
+      try {
+        text = fs.readFileSync(path.join(JOURNAL_DIR, f), 'utf8');
+      } catch {
+        continue;
+      }
+      for (const line of text.split('\n')) {
+        if (!line) continue;
+        let r;
+        try {
+          r = JSON.parse(line);
+        } catch {
+          continue; // torn last line after a crash
+        }
+        if (r.o === 'n' && r.v?.id) {
+          const i = nodeIdx.get(r.v.id);
+          if (i === undefined) {
+            nodeIdx.set(r.v.id, this.data.nodes.length);
+            this.data.nodes.push(r.v);
+          } else this.data.nodes[i] = r.v;
+        } else if (r.o === 'l' && r.v?.token) {
+          const prev = linkIdx.get(r.v.token);
+          if (prev) Object.assign(prev, r.v);
+          else {
+            linkIdx.set(r.v.token, r.v);
+            this.data.links.unshift(r.v);
+          }
+        } else if (r.o === 'd' && r.t) {
+          linkIdx.delete(r.t);
+          this.data.links = this.data.links.filter((l) => l.token !== r.t);
+        } else if (r.o === 's' && Number(r.v) > this.data.nextSeq) {
+          this.data.nextSeq = Number(r.v);
+        }
+      }
+    }
+  }
+
+  _buildIndexes() {
+    this._byId = new Map();
+    this._byMemberToken = new Map();
+    this._byQr = new Map();
+    this._byTransfer = new Map();
+    this._childCount = new Map();
+    for (const n of this.data.nodes) this._indexNode(n);
+    this._linkByToken = new Map();
+    this._linksByInviter = new Map();
+    // data.links is newest-first; rebuild per-inviter lists in the same order
+    for (const l of this.data.links) {
+      this._linkByToken.set(l.token, l);
+      if (!this._linksByInviter.has(l.inviterId)) this._linksByInviter.set(l.inviterId, []);
+      this._linksByInviter.get(l.inviterId).push(l);
+    }
+  }
+
+  _indexNode(n) {
+    this._byId.set(n.id, n);
+    if (n.memberToken) this._byMemberToken.set(n.memberToken, n);
+    if (n.qrToken) this._byQr.set(n.qrToken, n);
+    if (n.transferCode) this._byTransfer.set(n.transferCode, n);
+    if (n.parentId) this._childCount.set(n.parentId, (this._childCount.get(n.parentId) || 0) + 1);
+  }
+
+  /** Write pending changes as one new journal object. Cheap when nothing changed. */
+  flush() {
+    if (!this._dirtyNodes.size && !this._dirtyLinks.size && !this._deletedLinks.size) return 0;
+    const lines = [];
+    for (const id of this._dirtyNodes) {
+      const n = this._byId.get(id);
+      if (n) lines.push(JSON.stringify({ o: 'n', v: n }));
+    }
+    for (const t of this._dirtyLinks) {
+      const l = this._linkByToken.get(t);
+      if (l) lines.push(JSON.stringify({ o: 'l', v: l }));
+    }
+    for (const t of this._deletedLinks) lines.push(JSON.stringify({ o: 'd', t }));
+    lines.push(JSON.stringify({ o: 's', v: this.data.nextSeq }));
+    this._dirtyNodes.clear();
+    this._dirtyLinks.clear();
+    this._deletedLinks.clear();
+    try {
+      fs.mkdirSync(JOURNAL_DIR, { recursive: true });
+      this._journalSeq += 1;
+      const name = `${String(Date.now()).padStart(15, '0')}-${String(process.pid).padStart(7, '0')}-${String(this._journalSeq).padStart(7, '0')}.ndjson`;
+      fs.writeFileSync(path.join(JOURNAL_DIR, name), `${lines.join('\n')}\n`, 'utf8');
+    } catch (err) {
+      console.error('graph journal write failed:', err.message);
+    }
+    return lines.length;
+  }
+
+  /** Full snapshot, then drop the journal objects it covers. */
+  compact() {
+    this.flush();
+    const covered = this._journalFiles();
+    try {
+      ensureDataDir();
+      writeAtomic(DB_FILE, JSON.stringify(this.data));
+      for (const f of covered) fs.rmSync(path.join(JOURNAL_DIR, f), { force: true });
+    } catch (err) {
+      console.error('graph snapshot failed:', err.message);
+    }
+  }
+
+  /** SIGTERM: everything to disk, synchronously. */
+  shutdown() {
+    clearInterval(this._flushTimer);
+    clearInterval(this._compactTimer);
+    this.compact();
   }
 
   _nextNodeId() {
@@ -101,12 +235,14 @@ export class InviteGraphStore {
   }
 
   _ensureRoot() {
+    if (this._root && this._byId.get(this._root.id) === this._root) return this._root;
     const existing = this.data.nodes.find((n) => n.parentId === null);
     if (existing) {
       if (!existing.name) {
         existing.name = 'Założyciel';
-        this._save();
+        this._dirtyNodes.add(existing.id);
       }
+      this._root = existing;
       return existing;
     }
 
@@ -128,7 +264,9 @@ export class InviteGraphStore {
       },
     };
     this.data.nodes.push(root);
-    this._save();
+    this._indexNode(root);
+    this._root = root;
+    this.compact(); // first boot: the snapshot exists from the start
     return root;
   }
 
@@ -137,23 +275,23 @@ export class InviteGraphStore {
   }
 
   findById(id) {
-    return this.data.nodes.find((n) => n.id === id) || null;
+    return this._byId.get(id) || null;
   }
 
   findByMemberToken(token) {
     if (!token || typeof token !== 'string') return null;
-    return this.data.nodes.find((n) => n.memberToken === token) || null;
+    return this._byMemberToken.get(token) || null;
   }
 
   findByTransferCode(rawCode) {
     const code = normalizeTransferCode(rawCode);
     if (!code) return null;
-    return this.data.nodes.find((n) => n.transferCode === code) || null;
+    return this._byTransfer.get(code) || null;
   }
 
   findByQrToken(qrToken) {
     if (!qrToken || typeof qrToken !== 'string') return null;
-    return this.data.nodes.find((n) => n.qrToken === qrToken) || null;
+    return this._byQr.get(qrToken) || null;
   }
 
   createCustomLink(inviterId, label = '') {
@@ -168,30 +306,33 @@ export class InviteGraphStore {
       usesCount: 0,
     };
     this.data.links.unshift(link);
-    this._save();
+    this._linkByToken.set(link.token, link);
+    if (!this._linksByInviter.has(inviterId)) this._linksByInviter.set(inviterId, []);
+    this._linksByInviter.get(inviterId).unshift(link);
+    this._dirtyLinks.add(link.token);
     return link;
   }
 
   deleteCustomLink(inviterId, token) {
-    const before = this.data.links.length;
-    this.data.links = this.data.links.filter(
-      (l) => !(l.inviterId === inviterId && l.token === token)
-    );
-    if (this.data.links.length !== before) {
-      this._save();
-      return true;
-    }
-    return false;
+    const link = this._linkByToken.get(token);
+    if (!link || link.inviterId !== inviterId) return false;
+    this._linkByToken.delete(token);
+    this.data.links = this.data.links.filter((l) => l.token !== token);
+    const mine = this._linksByInviter.get(inviterId);
+    if (mine) this._linksByInviter.set(inviterId, mine.filter((l) => l.token !== token));
+    this._dirtyLinks.delete(token);
+    this._deletedLinks.add(token);
+    return true;
   }
 
   getLinksForMember(inviterId) {
-    return this.data.links.filter((l) => l.inviterId === inviterId);
+    return this._linksByInviter.get(inviterId) || [];
   }
 
   resolveInviteToken(token) {
     if (!token || typeof token !== 'string') return null;
 
-    const custom = this.data.links.find((l) => l.token === token);
+    const custom = this._linkByToken.get(token);
     if (custom) {
       const inviter = this.findById(custom.inviterId);
       if (inviter) return { inviter, link: custom };
@@ -240,19 +381,22 @@ export class InviteGraphStore {
     } else {
       inviter.stats.invitedViaQr += 1;
     }
+    this._dirtyNodes.add(inviter.id);
 
     if (link) {
       link.usesCount = (link.usesCount || 0) + 1;
+      this._dirtyLinks.add(link.token);
     }
 
     this.data.nodes.push(child);
-    this._save();
+    this._indexNode(child);
+    this._dirtyNodes.add(child.id);
     return child;
   }
 
   getMemberProfile(node) {
     if (!node) return null;
-    const childrenCount = this.data.nodes.filter((n) => n.parentId === node.id).length;
+    const childrenCount = this._childCount.get(node.id) || 0;
     const links = this.getLinksForMember(node.id).map((l) => ({
       token: l.token,
       label: l.label,

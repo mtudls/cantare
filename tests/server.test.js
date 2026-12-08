@@ -1,7 +1,7 @@
 // Lane S tests: admin auth, session, hand-off, admin endpoints, labels, routes, visibility.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { startServer, json } from './helpers.js';
+import { startServer, json, graphFiles } from './helpers.js';
 import { parseDotEnv } from '../server/env.js';
 
 const PIN = '4821-test-pin';
@@ -317,8 +317,9 @@ test('visibility byte: ring bit in admin graph, memory only (never in the graph 
     phone.send('1');
     await phone.nextMsg((m) => m._raw === '1');
     assert.equal((await node()).visible, true);
-    const file = fs.readFileSync(`${srv.dataDir}/invite-graph.json`, 'utf8');
-    assert(!/visible/.test(file), 'visibility must not be persisted');
+    const { text } = await graphFiles(srv.dataDir);
+    assert(text.length > 0);
+    assert(!/visible/.test(text), 'visibility must not be persisted');
     admin.close();
     phone.close();
   } finally {
@@ -428,5 +429,47 @@ test('S9 /cue.bin: 48 B, round-trip decode, ETag/304, follows state; /api/time',
     assert(Math.abs(t - Date.now()) < 1000);
   } finally {
     await srv.stop();
+  }
+});
+
+test('G7 graph store: O(1) indexes, journal flush, replay after kill -9, compaction', async () => {
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const { spawnSync } = await import('node:child_process');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cantare-g7-'));
+  const script = `
+    const { InviteGraphStore } = await import(${JSON.stringify(new URL('../server/invite-graph.js', import.meta.url).href)});
+    const g = new InviteGraphStore();
+    const mode = process.argv[1];
+    if (mode === 'write') {
+      const root = g.getRoot();
+      const link = g.createCustomLink(root.id, 'Rodzina');
+      let parent = root;
+      for (let i = 0; i < 2000; i++) parent = g.admitChild(i % 3 ? root.id : parent.id, i % 2 ? 'qr' : 'link', 'P' + i, false, i % 5 ? null : link);
+      g.deleteCustomLink(root.id, g.createCustomLink(root.id, 'tmp').token);
+      g.flush();
+      process.kill(process.pid, 'SIGKILL'); // crash: no snapshot, only journal objects
+    } else {
+      const root = g.getRoot();
+      const p = g.getMemberProfile(root);
+      console.log(JSON.stringify({ n: g.data.nodes.length, links: p.links.length, uses: p.links[0]?.usesCount, kids: p.childrenCount, seq: g.data.nextSeq, viaQr: root.stats.invitedViaQr }));
+      if (mode === 'compact') g.compact();
+    }`;
+  const run = (mode) => spawnSync(process.execPath, ['--input-type=module', '-e', script, mode], { env: { ...process.env, DATA_DIR: dir, GRAPH_FLUSH_MS: '100000' }, encoding: 'utf8' });
+  try {
+    run('write');
+    const a = JSON.parse(run('read').stdout);
+    assert.equal(a.n, 2001);
+    assert.equal(a.links, 1, 'deleted link stays deleted after replay');
+    assert.equal(a.uses, 400);
+    assert.equal(a.seq, 2002);
+    assert.equal(a.viaQr + 0 > 0, true);
+    JSON.parse(run('compact').stdout);
+    assert.equal(fs.readdirSync(path.join(dir, 'graph-journal')).length, 0, 'compaction removes covered journal objects');
+    const b = JSON.parse(run('read').stdout);
+    assert.deepEqual(b, a);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
   }
 });

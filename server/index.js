@@ -1449,6 +1449,7 @@ wss.on('close', () => {
 for (const sig of ['SIGTERM', 'SIGINT']) {
   process.on(sig, () => {
     session.saveSync();
+    graph.shutdown();
     process.exit(0);
   });
 }

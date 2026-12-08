@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { CAROLS, buildSongTimeline } from '../public/js/carols.js';
 import { renderQrSvg } from '../public/js/qr.js';
 
-import { startServer } from './helpers.js';
+import { startServer, graphFiles } from './helpers.js';
 
 const ADMIN_KEY = 'regression-admin-key';
 let srv;
@@ -95,7 +95,8 @@ test('1-byte heartbeat, unlimited links, name/anon login, 12-letter transfer, an
   assert.equal(recA.profile.id, admA.profile.id);
 
   // Zero device/PII fields in DB
-  const savedDb = JSON.parse(fs.readFileSync(`${srv.dataDir}/invite-graph.json`, 'utf8'));
+  const savedDb = await graphFiles(srv.dataDir);
+  assert(savedDb.nodes.some((n) => n.name === 'Kasia'), 'joins persisted (snapshot + journal)');
   for (const n of savedDb.nodes) {
     assert.equal('device' in n, false);
     assert.equal('lastSeenAt' in n, false);

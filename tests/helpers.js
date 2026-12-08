@@ -35,7 +35,7 @@ export async function startServer(env = {}) {
     new Promise((resolve, reject) => {
       proc = spawn(process.execPath, [path.join(ROOT, 'server/index.js')], {
         cwd: ROOT,
-        env: { PATH: process.env.PATH, PORT: String(port), HOST: '127.0.0.1', DATA_DIR: dataDir, ...env },
+        env: { PATH: process.env.PATH, PORT: String(port), HOST: '127.0.0.1', DATA_DIR: dataDir, GRAPH_FLUSH_MS: '50', ...env },
         stdio: ['ignore', 'pipe', 'pipe'],
       });
       const t = setTimeout(() => reject(new Error(`Server boot timeout\n${out}`)), 5000);
@@ -112,6 +112,35 @@ export function openWs(url) {
     ws.addEventListener('open', () => resolve(ws));
     ws.addEventListener('error', reject);
   });
+}
+
+/**
+ * Every persisted graph record (snapshot + journal objects), after the 50 ms test flush interval.
+ * @returns {Promise<{nodes:object[], text:string}>}
+ */
+export async function graphFiles(dataDir) {
+  await new Promise((r) => setTimeout(r, 150));
+  let text = '';
+  const nodes = [];
+  const snap = path.join(dataDir, 'invite-graph.json');
+  if (fs.existsSync(snap)) {
+    const t = fs.readFileSync(snap, 'utf8');
+    text += t;
+    nodes.push(...JSON.parse(t).nodes);
+  }
+  const jd = path.join(dataDir, 'graph-journal');
+  if (fs.existsSync(jd)) {
+    for (const f of fs.readdirSync(jd).sort()) {
+      const t = fs.readFileSync(path.join(jd, f), 'utf8');
+      text += t;
+      for (const line of t.split('\n')) {
+        if (!line) continue;
+        const r = JSON.parse(line);
+        if (r.o === 'n') nodes.push(r.v);
+      }
+    }
+  }
+  return { nodes, text };
 }
 
 export async function json(res) {
