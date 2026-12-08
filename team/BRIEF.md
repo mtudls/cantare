@@ -116,3 +116,18 @@ Mateusz: treat single-phone performance and the networking (install and sync) "a
 - Bytes on the wire are minimal: brotli, immutable hashed assets, 304s, the smallest viable install payload, no redundant requests, HTTP/2 reuse.
 - Every claim is **measured** in `team/BENCH.md` against a stated target, and before/after numbers are given for every optimization. No unmeasured "should be fast".
 - fable gates on these numbers. "Good enough" is rejected when a clearly better, measurable solution fits before the freeze. **Correctness and the 03:30 rehearsal build still come first. Sync accuracy beats smoothness.**
+
+## Competition budgets (hard numbers; fable gates on them via bench/)
+These replace any looser target written earlier in this brief. Tighten them when the bench shows headroom, and record every result in team/BENCH.md.
+| Metric | Budget |
+|---|---|
+| Critical install payload (shell needed to show lyrics) | ≤ 30 KB brotli. The carol library loads lazily, content-hashed and immutable. |
+| Time to first lyric, Slow 3G + 6× CPU | ≤ 3 s cold, ≤ 300 ms warm (SW) |
+| Requests on first load | ≤ 4, with zero render-blocking third-party code |
+| Cue | ≤ 48 B, 304 when unchanged, binary decode (no JSON on the hot path) |
+| Word-onset error vs shared clock, 6× CPU | p95 < 30 ms, max < 100 ms (**primary client metric**) |
+| Clock-offset error after 4 samples | < 20 ms |
+| Idle | no rAF loop when paused, main thread idle between words |
+| JS heap over 20 min | flat, ±1 MB |
+| Server, one Cloud Run-sized instance, local | target join and cue rates sustained, p99 < 50 ms |
+Order of priority: correctness and the rehearsal build, then sync accuracy, then smoothness.
