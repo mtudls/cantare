@@ -31,6 +31,16 @@
         font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
       }
       [hidden] { display: none !important; }
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        border: 0;
+      }
 
       .auth-wrap {
         min-height: 100dvh;
@@ -282,11 +292,12 @@
         <h1>Cantare Admin</h1>
         <p>Graf połączeń i łańcuszek zaproszeń (bez danych osobowych)</p>
         <form id="admin-login-form">
+          <label for="admin-pin-input" class="sr-only">PIN administratora</label>
           <input
             type="password"
-            id="admin-key-input"
+            id="admin-pin-input"
             class="input"
-            placeholder="Hasło administratora (ADMIN_KEY)"
+            placeholder="PIN administratora"
             autocomplete="current-password"
             required
           />

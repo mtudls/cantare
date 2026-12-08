@@ -1,10 +1,10 @@
-const ADMIN_KEY_STORAGE = 'carmen_admin_key_v1';
+const ADMIN_TOKEN_STORAGE = 'cantare_admin_token_v1';
 
 const $ = (id) => document.getElementById(id);
 const authView = $('auth-view');
 const dashView = $('dash-view');
 const loginForm = $('admin-login-form');
-const keyInput = $('admin-key-input');
+const pinInput = $('admin-pin-input');
 const authErr = $('auth-err');
 const liveStatus = $('live-status');
 const btnEnterRoot = $('btn-enter-root');
@@ -200,7 +200,21 @@ function renderGraph(graph) {
   }
 }
 
-function connectAdminWs(adminKey) {
+function adminToken() {
+  try {
+    return localStorage.getItem(ADMIN_TOKEN_STORAGE) || '';
+  } catch {
+    return '';
+  }
+}
+
+function authHeaders(extra = {}) {
+  return { ...extra, 'x-admin-token': adminToken() };
+}
+
+function connectAdminWs() {
+  const token = adminToken();
+  if (!token) return;
   if (ws) ws.close();
   const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
   ws = new WebSocket(`${proto}//${window.location.host}/ws`);
@@ -209,7 +223,7 @@ function connectAdminWs(adminKey) {
     clearTimeout(offlineGraceTimer);
     liveStatus.classList.remove('pulsing', 'offline');
     liveStatus.textContent = '● Na żywo';
-    ws.send(JSON.stringify({ type: 'admin_subscribe', adminKey }));
+    ws.send(JSON.stringify({ type: 'admin_subscribe', adminToken: token }));
   });
 
   ws.addEventListener('message', (ev) => {
@@ -221,7 +235,7 @@ function connectAdminWs(adminKey) {
     }
 
     if (msg.type === 'admin_error') {
-      localStorage.removeItem(ADMIN_KEY_STORAGE);
+      localStorage.removeItem(ADMIN_TOKEN_STORAGE);
       authView.hidden = false;
       dashView.hidden = true;
       authErr.textContent = msg.message || 'Brak autoryzacji.';
@@ -258,32 +272,53 @@ function connectAdminWs(adminKey) {
       liveStatus.textContent = '○ Rozłączono';
     }, 6000);
 
-    const saved = localStorage.getItem(ADMIN_KEY_STORAGE);
-    if (saved) {
-      setTimeout(() => connectAdminWs(saved), 2200);
+    if (adminToken()) {
+      setTimeout(() => connectAdminWs(), 2200);
     }
   });
 }
 
-loginForm.addEventListener('submit', (e) => {
+loginForm.addEventListener('submit', async (e) => {
   e.preventDefault();
-  const key = keyInput.value.trim();
-  if (!key) return;
-  localStorage.setItem(ADMIN_KEY_STORAGE, key);
-  connectAdminWs(key);
+  const pin = pinInput.value;
+  if (!pin) return;
+  authErr.hidden = true;
+  try {
+    const res = await fetch('/api/admin/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pin }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.token) {
+      const wait = data.retryAfterSec ? ` Odczekaj ${data.retryAfterSec} s.` : '';
+      const message =
+        data.error === 'LOCKED'
+          ? `Za dużo prób.${wait}`
+          : data.error === 'ADMIN_DISABLED'
+            ? 'Panel jest wyłączony.'
+            : 'Nieprawidłowy PIN.';
+      throw new Error(message);
+    }
+    localStorage.setItem(ADMIN_TOKEN_STORAGE, data.token);
+    pinInput.value = '';
+    connectAdminWs();
+  } catch (err) {
+    authErr.textContent = err.message || 'Nieprawidłowy PIN.';
+    authErr.hidden = false;
+  }
 });
 
 btnLogout.addEventListener('click', () => {
-  localStorage.removeItem(ADMIN_KEY_STORAGE);
+  localStorage.removeItem(ADMIN_TOKEN_STORAGE);
   if (ws) ws.close();
   dashView.hidden = true;
   authView.hidden = false;
-  keyInput.value = '';
+  pinInput.value = '';
 });
 
-const savedKey = localStorage.getItem(ADMIN_KEY_STORAGE);
-if (savedKey) {
-  connectAdminWs(savedKey);
+if (adminToken()) {
+  connectAdminWs();
 }
 
 // ==================== ADMIN ANNOUNCEMENT COMPOSER ====================
@@ -293,16 +328,12 @@ const btnClearAnnouncement = $('btn-clear-announcement');
 const announcementStatus = $('admin-announcement-status');
 
 async function sendAdminAnnouncement(text) {
-  const adminKey = localStorage.getItem(ADMIN_KEY_STORAGE);
-  if (!adminKey) return;
+  if (!adminToken()) return;
   announcementStatus.textContent = 'Wysyłam…';
   try {
     const res = await fetch('/api/admin/announcement', {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-admin-key': adminKey,
-      },
+      headers: authHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ text }),
     });
     const data = await res.json();
@@ -360,18 +391,14 @@ if (logoFileInput) {
   logoFileInput.addEventListener('change', async () => {
     const file = logoFileInput.files?.[0];
     if (!file) return;
-    const adminKey = localStorage.getItem(ADMIN_KEY_STORAGE);
-    if (!adminKey) return;
+    if (!adminToken()) return;
     logoStatus.textContent = 'Zapisuję nowe logo…';
     try {
       const png512 = await resizeImageToPng(file, 512);
       const png192 = await resizeImageToPng(file, 192);
       const res = await fetch('/api/admin/logo', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-admin-key': adminKey,
-        },
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ png512, png192 }),
       });
       const data = await res.json();
@@ -388,13 +415,12 @@ if (logoFileInput) {
 
 if (btnResetLogo) {
   btnResetLogo.addEventListener('click', async () => {
-    const adminKey = localStorage.getItem(ADMIN_KEY_STORAGE);
-    if (!adminKey) return;
+    if (!adminToken()) return;
     logoStatus.textContent = 'Przywracam domyślne logo…';
     try {
       const res = await fetch('/api/admin/logo', {
         method: 'DELETE',
-        headers: { 'x-admin-key': adminKey },
+        headers: authHeaders(),
       });
       const data = await res.json();
       if (!data.ok) throw new Error(data.error || 'Błąd');
