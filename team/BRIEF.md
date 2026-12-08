@@ -105,3 +105,6 @@ Mateusz: "Sync is more important than smooth (especially on old phones)."
 - Detect a slow device (long tasks, timer lateness > ~50 ms) and switch automatically to a "lite" rendering path, keeping the same timing.
 - The benchmarks measure **timing error per word boundary at 6× CPU throttle** (target p95 < 50 ms, max < 150 ms) as the primary client metric. Frame smoothness is secondary. fable gates on this.
 - When the app becomes visible again, or after a timer-throttling gap, **resync at once** (fresh clock sample plus state) and jump to the correct word.
+
+## Commits (owner, 23:18 UTC): granular
+Make one commit per logical change (one endpoint, one UI piece, one fix, one test set). Do not bundle several TODO items or unrelated files into one commit. Use clear messages that start with the item id (e.g. `S4: reclaim ends borrow epoch`). Small commits also make fable's gate reviews faster.
