@@ -73,3 +73,6 @@ srv001 has Node v26 (mise) and Docker. It has no gcloud and no tesseract binary.
 
 ## Owner decision (23:08 UTC): Cloudflare
 Option **A**: proxy the existing cantare.mtudls.pl record (orange) with SSL **Full (strict)**, but only after verifying that the Google-managed certificate still renews behind the proxy. **Do not switch it tonight.** Design for it. Write exact step-by-step README instructions plus that verification check, including Bot Fight Mode OFF on the free plan, cache rules and Tiered Cache.
+
+## Owner request (23:08 UTC): Terraform for Cloudflare (P1)
+Add `infra/cloudflare/` Terraform using the official cloudflare provider. Cover: the cantare DNS record (proxied, behind a variable so it can stay grey until verified), SSL Full (strict), Bot Fight Mode off, Tiered Cache, the cache rules, the configuration rules (security level, BIC off on the app paths), and the DDoS override for /api/cue. Take the API token from `CLOUDFLARE_API_TOKEN` env, never committed. Add a README with the plan/apply steps and the cert-renewal check. **Nobody applies it tonight.** It must pass `terraform validate` if terraform is available (do not install it system-wide; a local binary in `~/.local/bin` is fine).
