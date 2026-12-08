@@ -1729,3 +1729,136 @@ body {
     height: 112px;
   }
 }
+
+/* ==================== v017: WAITING VIEW, HAND-OFF, LITE MODE ==================== */
+.wait-card {
+  text-align: center;
+}
+
+.wait-when {
+  margin: 6px 0 2px;
+  font-family: var(--font-serif);
+  font-size: 1.55rem;
+  font-weight: 600;
+  color: var(--gold-bright);
+  line-height: 1.25;
+}
+
+.wait-countdown {
+  margin: 0 0 10px;
+  font-size: 1.05rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.wait-member {
+  margin: 14px 0 0;
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.wait-invite {
+  text-align: center;
+}
+
+.wait-invite .qr-box {
+  margin: 10px auto;
+}
+
+.wait-key-label {
+  margin: 14px 0 4px;
+  font-size: 0.74rem;
+  color: var(--text-dim);
+}
+
+.wait-key {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  color: var(--text-ivory);
+  user-select: all;
+}
+
+/* Singers: the header is information only */
+.stage-view.is-follower .room-badge {
+  min-height: 0;
+  padding: 6px 10px;
+  background: none;
+  border-color: transparent;
+}
+
+.song-title-btn.readonly {
+  pointer-events: none;
+}
+
+.song-search {
+  width: 100%;
+  margin-bottom: 10px;
+}
+
+/* Owner while someone else conducts: one glove-size button */
+.reclaim-dock {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.reclaim-btn {
+  width: 100%;
+  min-height: 76px;
+  border-radius: 20px;
+  border: 1px solid var(--border-strong);
+  background: linear-gradient(180deg, var(--gold-bright), var(--gold-warm));
+  color: #1a1408;
+  font-family: inherit;
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.reclaim-btn:active {
+  transform: scale(0.98);
+}
+
+/* Sync beats smoothness: a slow phone keeps exact word timing and drops every costly effect. */
+.lite *,
+.lite *::before,
+.lite *::after {
+  transition: none !important;
+  animation: none !important;
+  text-shadow: none !important;
+  box-shadow: none !important;
+  filter: none !important;
+  backdrop-filter: none !important;
+}
+
+.lite .ambient-aura {
+  display: none;
+}
+
+.lite .word.active {
+  color: var(--gold-bright);
+}
+
+/* Tall content (QR + key) must scroll from the top, not be clipped by vertical centring */
+.lobby-view {
+  justify-content: flex-start;
+}
+
+.lobby-inner {
+  margin: auto 0;
+}
+
+.reclaim-dock {
+  flex-wrap: nowrap;
+  align-items: stretch;
+}
+
+.reclaim-dock .status-strip-stage {
+  flex-basis: auto;
+}

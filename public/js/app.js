@@ -1,31 +1,37 @@
-import { CAROLS, getCarolById, buildSongTimeline } from './carols.js';
+import { CAROLS, buildSongTimeline } from './carols.js';
 import { CarolAudioEngine } from './audio.js';
 import { SyncClient } from './sync.js';
 import { renderQrSvg } from './qr.js';
+import { t, applyLabels, setLabelOverrides } from './labels.js';
 
 const APP_VERSION = '016';
 const VERSION_TS_KEY = 'carmen_ver_installed_at_v1';
 const ORSZAK_COLORS = [
-  { cls: 'orszak-red', label: 'Orszak Czerwony' },
-  { cls: 'orszak-green', label: 'Orszak Zielony' },
-  { cls: 'orszak-blue', label: 'Orszak Niebieski' },
+  { cls: 'orszak-red', key: 'orszak.red' },
+  { cls: 'orszak-green', key: 'orszak.green' },
+  { cls: 'orszak-blue', key: 'orszak.blue' },
 ];
 const DYN_LEVELS = ['pp', 'p', 'mp', 'mf', 'f', 'ff'];
-const DYN_AURA = {
-  pp: 0.16,
-  p: 0.28,
-  mp: 0.42,
-  mf: 0.62,
-  f: 0.85,
-  ff: 1.0,
-};
+const DYN_AURA = { pp: 0.16, p: 0.28, mp: 0.42, mf: 0.62, f: 0.85, ff: 1.0 };
+const QR_COLORS = { fg: '#11141c', bg: '#f6f1e7' };
 
 // ==================== DOM ELEMENTS ====================
 const $ = (id) => document.getElementById(id);
 
+// One status footer (installed · version · synced) stamped into every view
+const STATUS_STRIP_HTML = `
+  <div class="status-col status-col-left"><span class="status-val" data-app-age></span><span class="status-lbl" data-l="footer.installed"></span></div>
+  <div class="status-col status-col-center"><span class="status-val" data-version-label></span><span class="status-lbl" data-l="footer.version"></span></div>
+  <div class="status-col status-col-right"><span class="status-val"><span class="hb-dot" data-hb-dot aria-hidden="true"></span><span data-sync-age>—</span></span><span class="status-lbl" data-l="footer.synced"></span></div>`;
+document.querySelectorAll('[data-status-strip]').forEach((el) => {
+  el.innerHTML = STATUS_STRIP_HTML;
+  el.setAttribute('data-l-aria', 'footer.aria');
+});
+
 const gateView = $('gate-view');
 const gateLocked = $('gate-locked');
 const gateName = $('gate-name');
+const gateNameTitle = $('gate-name-title');
 const gateInviteBadge = $('gate-invite-badge');
 const gateInviterHint = $('gate-inviter-hint');
 const gateNameForm = $('gate-name-form');
@@ -36,27 +42,24 @@ const gateWaitingText = $('gate-waiting-text');
 const gateError = $('gate-error');
 const gateErrorText = $('gate-error-text');
 const btnGateHome = $('btn-gate-home');
+const transferForm = $('transfer-form');
+const transferCodeInput = $('transfer-code-input');
+const btnToggleTransfer = $('btn-toggle-transfer');
 
-const lobbyView = $('lobby-view');
-const stageView = $('stage-view');
-const memberNodeBadge = $('member-node-badge');
-const btnOpenInviteLobby = $('btn-open-invite-lobby');
-const btnOpenInviteStage = $('btn-open-invite-stage');
-const inviteCountBadge = $('invite-count-badge');
-
-const joinForm = $('join-form');
-const codeCells = Array.from(document.querySelectorAll('.code-cell'));
-const btnJoin = $('btn-join');
-const btnCreateRoom = $('btn-create-room');
-const btnSoloDemo = $('btn-solo-demo');
-const lobbyError = $('lobby-error');
+const waitView = $('wait-view');
+const waitWhen = $('wait-when');
+const waitCountdown = $('wait-countdown');
+const waitMember = $('wait-member');
+const waitInvite = $('wait-invite');
+const waitQrBox = $('wait-qr-box');
+const waitKey = $('wait-key');
 const btnInstallPwa = $('btn-install-pwa');
 
-const btnRoomBadge = $('btn-room-badge');
+const stageView = $('stage-view');
 const liveDot = $('live-dot');
-const roomCodeText = $('room-code-text');
 const participantCountEl = $('participant-count');
-
+const conductorHeaderActions = $('conductor-header-actions');
+const btnOpenInviteStage = $('btn-open-invite-stage');
 const btnOpenSongbook = $('btn-open-songbook');
 const stageSongTitle = $('stage-song-title');
 const stageSongChevron = $('stage-song-chevron');
@@ -64,7 +67,6 @@ const stageVerseLabel = $('stage-verse-label');
 const stageDynamicLabel = $('stage-dynamic-label');
 const btnAudioToggle = $('btn-audio-toggle');
 const audioIcon = $('audio-icon');
-const btnLeaveRoom = $('btn-leave-room');
 const progressFill = $('progress-fill');
 
 const breathBar = $('breath-bar');
@@ -78,14 +80,14 @@ const expressionDots = Array.from(document.querySelectorAll('.em-dot'));
 
 const followerDock = $('follower-dock');
 const followerSyncText = $('follower-sync-text');
-const btnFollowerAudio = $('btn-follower-audio');
-const btnFollowerChords = $('btn-follower-chords');
+const reclaimDock = $('reclaim-dock');
+const btnReclaim = $('btn-reclaim');
 
 const leaderDock = $('leader-dock');
 const modeAutoBtn = $('mode-auto');
 const modeConductorBtn = $('mode-conductor');
 const versePillsEl = $('verse-pills');
-const btnColorCheck = $('btn-color-check');
+const btnHandoff = $('btn-handoff');
 const btnKamerton = $('btn-kamerton');
 const orszakOverlay = $('orszak-overlay');
 const orszakLabel = $('orszak-label');
@@ -102,17 +104,15 @@ const btnCondNext = $('btn-cond-next');
 
 const songbookModal = $('songbook-modal');
 const btnCloseSongbook = $('btn-close-songbook');
+const songSearch = $('song-search');
 const songListEl = $('song-list');
 const optChords = $('opt-chords');
 const optAudioAll = $('opt-audio-all');
-const optAudioPolicyRow = $('opt-audio-policy-row');
 
-const shareModal = $('share-modal');
-const btnCloseShare = $('btn-close-share');
-const shareCodeBig = $('share-code-big');
-const qrBox = $('qr-box');
-const btnCopyLink = $('btn-copy-link');
-const btnNativeShare = $('btn-native-share');
+const handoffModal = $('handoff-modal');
+const btnCloseHandoff = $('btn-close-handoff');
+const handoffQrBox = $('handoff-qr-box');
+const handoffExpires = $('handoff-expires');
 
 const inviteModal = $('invite-modal');
 const btnCloseInvite = $('btn-close-invite');
@@ -123,12 +123,10 @@ const inviteLinksList = $('invite-links-list');
 const personalQrBox = $('personal-qr-box');
 const transferCodeDisplay = $('transfer-code-display');
 const btnCopyTransferCode = $('btn-copy-transfer-code');
-const transferForm = $('transfer-form');
-const transferCodeInput = $('transfer-code-input');
-const btnToggleTransfer = $('btn-toggle-transfer');
 
 const announcementBanners = Array.from(document.querySelectorAll('[data-announcement-banner]'));
 const announcementTexts = Array.from(document.querySelectorAll('[data-announcement-text]'));
+const toastEl = $('toast');
 
 function renderAnnouncement(text) {
   const clean = String(text || '').trim();
@@ -140,28 +138,25 @@ function renderAnnouncement(text) {
   });
 }
 
-const toastEl = $('toast');
-
 // ==================== APP STATE ====================
 const audio = new CarolAudioEngine();
 
 let memberProfile = null;
 let pendingInviteToken = null;
 let pendingInviteMethod = 'link';
-let pendingRoomCodeAfterAuth = null;
-let fallbackActiveRoomCode = null;
-let joinInFlight = false;
-let userLeftManually = false;
-let dismissedColorCheckStartMs = 0;
-let leaderLeaveArmedAt = 0;
+let pendingHandoffTicket = null;
+
+let sessionJoined = false;
+let isOwner = false; // this phone may reclaim the baton
+let holding = false; // this phone conducts right now
+let schedule = { startAt: null, endAt: null, leadMs: 2500 };
 
 let lastStateSyncAt = null;
 let lastHeartbeatAt = 0;
-let role = null; // 'leader' | 'follower' | 'solo'
-let roomCode = null;
 let participantCount = 1;
 let leaderConnected = true;
-let localShowChordsOverride = null;
+let handoffExpiresAt = 0;
+let pendingReload = false;
 
 let roomState = {
   songId: CAROLS[0].id,
@@ -174,7 +169,7 @@ let roomState = {
   manualLineIndex: 0,
   manualWordIndex: -1,
   showChords: false,
-  audioPolicy: 'all',
+  audioPolicy: 'leader-only',
   kamertonNonce: 0,
   kamertonAtServerMs: 0,
   colorCheckStartMs: 0,
@@ -182,7 +177,13 @@ let roomState = {
   colorCheckUntilMs: 0,
 };
 
-let currentCarol = getCarolById(roomState.songId);
+// Carol catalogue: the 5 hand-timed carols ship in the shell; the pack (text-only carols) is merged in later.
+let allCarols = CAROLS.slice();
+function findCarol(id) {
+  return allCarols.find((c) => c.id === id) || null;
+}
+
+let currentCarol = findCarol(roomState.songId) || CAROLS[0];
 let timeline = buildSongTimeline(currentCarol);
 let renderedLineIndex = -999;
 let renderedMode = null;
@@ -210,92 +211,161 @@ function showToast(message) {
   }, 3200);
 }
 
-function showLobbyError(msg) {
-  if (!msg) {
-    lobbyError.hidden = true;
-    lobbyError.textContent = '';
-  } else {
-    lobbyError.textContent = msg;
-    lobbyError.hidden = false;
-  }
-}
-
-function formatDeviceSummary(dev) {
-  if (!dev) return '📱 Nieznane urządzenie';
-  const icon = dev.deviceType === 'mobile' ? '📱' : dev.deviceType === 'tablet' ? '📲' : '💻';
-  const parts = [dev.os, dev.browser, dev.isPwa ? 'PWA' : null, dev.lang].filter(Boolean);
-  return `${icon} ${parts.join(' · ')}`;
-}
-
-function getCodeFromCells() {
-  return codeCells
-    .map((c) => c.value.trim().toUpperCase())
-    .join('')
-    .replace(/[^A-Z0-9]/g, '');
-}
-
-function setCodeInCells(code) {
-  const clean = String(code || '')
-    .toUpperCase()
-    .replace(/[^A-Z0-9]/g, '')
-    .slice(0, 4);
-  codeCells.forEach((cell, i) => {
-    cell.value = clean[i] || '';
-  });
-  btnJoin.disabled = clean.length < 4;
-}
-
 function isController() {
-  return role === 'leader' || role === 'solo';
+  return holding;
 }
 
 function isAudioAllowedForMe() {
-  if (role === 'leader' || role === 'solo') return true;
-  return roomState.audioPolicy === 'all';
+  return holding || roomState.audioPolicy === 'all';
 }
 
 function shouldShowChords() {
-  if (role === 'follower' && localShowChordsOverride !== null) {
-    return localShowChordsOverride;
-  }
   return Boolean(roomState.showChords);
 }
 
+// Every timing decision reads the synced clock; nothing accumulates timer or frame deltas.
 function getEffectiveNowMs() {
-  return role === 'solo' ? Date.now() : sync.getServerNow();
+  return sync.getServerNow();
 }
 
 function computeCurrentBeat() {
   if (!roomState.isPlaying) return roomState.startBeat;
-  const nowMs = getEffectiveNowMs();
-  const elapsedSec = (nowMs - roomState.startedAtServerMs) / 1000;
+  const elapsedSec = (getEffectiveNowMs() - roomState.startedAtServerMs) / 1000;
   const beatsPerSec = (roomState.bpm * roomState.tempoScale) / 60;
   return roomState.startBeat + elapsedSec * beatsPerSec;
 }
 
-// ==================== GATE & INVITE UI ====================
-function showGate(mode, message = '') {
-  gateView.hidden = false;
-  lobbyView.hidden = true;
-  stageView.hidden = true;
+function isColorCheckActive(nowMs) {
+  const until = roomState.colorCheckUntilMs || 0;
+  return until > 0 && nowMs < until && nowMs >= (roomState.colorCheckStartMs || 0) - 60000;
+}
 
+/** Inside the admin's fixed time (or no time set), or the conductor is visibly doing something. */
+function isLiveNow() {
+  const now = getEffectiveNowMs();
+  if (roomState.isPlaying || isColorCheckActive(now)) return true;
+  if (schedule.startAt && now < schedule.startAt) return false;
+  if (schedule.endAt && now >= schedule.endAt) return false;
+  return true;
+}
+
+// Silent audio unlock: the name tap (or any later bare tap on the screen) is the only gesture a singer makes.
+function unlockAudio() {
+  audio.ensureContext();
+  if (!audio.enabled) audio.setEnabled(true);
+}
+document.addEventListener('pointerdown', unlockAudio, { once: true, passive: true });
+
+// ==================== VIEWS ====================
+function showOnly(view) {
+  gateView.hidden = view !== gateView;
+  waitView.hidden = view !== waitView;
+  stageView.hidden = view !== stageView;
+}
+
+function showGate(mode, message = '') {
+  showOnly(gateView);
   gateLocked.hidden = mode !== 'locked';
   gateName.hidden = mode !== 'name';
   gateWaiting.hidden = mode !== 'waiting';
   gateError.hidden = mode !== 'error';
+  if (mode === 'waiting') gateWaitingText.textContent = message || t('gate.wait.access');
+  if (mode === 'error') gateErrorText.textContent = message || t('gate.error.default');
+}
 
-  if (mode === 'waiting' && message) {
-    gateWaitingText.textContent = message;
+function formatClock(ms) {
+  const d = new Date(ms);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+function formatRemaining(ms) {
+  const sec = Math.max(0, Math.ceil(ms / 1000));
+  if (sec < 60) return `${sec} s`;
+  const min = Math.ceil(sec / 60);
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return m ? `${h} h ${m} min` : `${h} h`;
+}
+
+function renderWaiting() {
+  const now = getEffectiveNowMs();
+  let when = t('wait.soon');
+  let countdown = '';
+  if (!sessionJoined) {
+    when = t('wait.connecting');
+  } else if (schedule.endAt && now >= schedule.endAt) {
+    when = t('wait.ended');
+  } else if (schedule.startAt && now < schedule.startAt) {
+    // Shown in the phone's own time zone; the instant itself comes from the synced clock.
+    const localStart = schedule.startAt - sync.clockOffsetMs;
+    const sameDay = new Date(localStart).toDateString() === new Date().toDateString();
+    when = sameDay
+      ? t('wait.startsAt', { time: formatClock(localStart) })
+      : t('wait.startsOn', {
+          date: new Date(localStart).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long' }),
+          time: formatClock(localStart),
+        });
+    countdown = t('wait.in', { t: formatRemaining(schedule.startAt - now) });
   }
-  if (mode === 'error') {
-    gateErrorText.textContent = message || 'Link zaproszenia jest nieprawidłowy.';
+  if (waitWhen.textContent !== when) waitWhen.textContent = when;
+  if (waitCountdown.textContent !== countdown) waitCountdown.textContent = countdown;
+  waitCountdown.hidden = !countdown;
+}
+
+/** Decide which screen a member sees. Singers never choose: the schedule and the conductor do. */
+function refreshView() {
+  if (!memberProfile) return;
+  const wantStage = sessionJoined && (holding || isOwner || isLiveNow());
+  if (wantStage) {
+    if (stageView.hidden) enterStage();
+  } else {
+    if (waitView.hidden) {
+      showOnly(waitView);
+      audio.resetSchedule();
+      requestWakeLock();
+    }
+    renderWaiting();
   }
 }
 
-function showLobby() {
-  gateView.hidden = true;
-  stageView.hidden = true;
-  lobbyView.hidden = false;
+function enterStage() {
+  showOnly(stageView);
+  renderedLineIndex = -999;
+  renderRoleChrome();
+  requestWakeLock();
+  startLoop();
+}
+
+/** Singers: lyrics and the status footer, no controls. Conductor: the dock. Owner without the baton: one button. */
+function renderRoleChrome() {
+  stageView.classList.toggle('is-follower', !holding);
+  leaderDock.hidden = !holding;
+  reclaimDock.hidden = holding || !isOwner;
+  followerDock.hidden = holding || isOwner;
+  conductorHeaderActions.hidden = !holding;
+  btnHandoff.hidden = !(holding && isOwner);
+  stageSongChevron.hidden = !holding;
+  btnOpenSongbook.classList.toggle('readonly', !holding);
+  btnOpenSongbook.disabled = !holding;
+  participantCountEl.hidden = !holding;
+  participantCountEl.textContent = String(participantCount);
+  if (!holding) {
+    songbookModal.hidden = true;
+    handoffModal.hidden = true;
+    inviteModal.hidden = true;
+  }
+  renderedLineIndex = -999; // word spans are clickable only for the conductor
+  renderVersePills();
+  updateStageChrome();
+  updateFollowerStatus();
+}
+
+function updateFollowerStatus() {
+  let text = t('stage.sync.ok');
+  if (!sync.connected) text = t('stage.sync.reconnect');
+  else if (!leaderConnected) text = t('stage.sync.noLeader');
+  if (followerSyncText.textContent !== text) followerSyncText.textContent = text;
 }
 
 function updateMemberUi(profile) {
@@ -303,23 +373,27 @@ function updateMemberUi(profile) {
   if (!profile) return;
 
   const displayName = profile.name || 'Anonim';
-  memberNodeBadge.textContent = `✦ ${displayName}`;
-  inviteCountBadge.textContent = String(profile.childrenCount || 0);
+  waitMember.textContent = `✦ ${displayName}`;
 
-  const viaLink = profile.stats?.invitedViaLink || 0;
-  const viaQr = profile.stats?.invitedViaQr || 0;
-  inviteStatsLine.textContent = `Twój węzeł: ${displayName} (${profile.id}) · Wpuszczono: ${profile.childrenCount || 0} os. (Link: ${viaLink} · QR: ${viaQr})`;
-
-  // Personal always-on QR
   const qrUrl = `${window.location.origin}/q/${profile.qrToken}`;
-  personalQrBox.innerHTML = renderQrSvg(qrUrl, { fg: '#11141c', bg: '#f6f1e7', label: 'Twój kod QR zaproszenia' });
-
-  // 12-letter transfer key
+  if (profile.qrToken) {
+    waitQrBox.innerHTML = renderQrSvg(qrUrl, { ...QR_COLORS, label: t('wait.qr.aria') });
+    personalQrBox.innerHTML = renderQrSvg(qrUrl, { ...QR_COLORS, label: t('wait.qr.aria') });
+    waitInvite.hidden = false;
+  }
   if (profile.transferCode) {
     transferCodeDisplay.textContent = profile.transferCode;
+    waitKey.textContent = profile.transferCode;
   }
 
-  // Render unlimited custom links list
+  inviteStatsLine.textContent = t('invite.stats', {
+    name: displayName,
+    id: profile.id,
+    n: profile.childrenCount || 0,
+    link: profile.stats?.invitedViaLink || 0,
+    qr: profile.stats?.invitedViaQr || 0,
+  });
+
   const links = profile.links || [];
   inviteLinksList.innerHTML = '';
 
@@ -327,7 +401,7 @@ function updateMemberUi(profile) {
     const empty = document.createElement('p');
     empty.className = 'invite-desc';
     empty.style.margin = '4px 0 0';
-    empty.textContent = 'Nie masz jeszcze utworzonych linków. Wpisz opis powyżej i kliknij „+ Link”.';
+    empty.textContent = t('invite.link.none');
     inviteLinksList.appendChild(empty);
     return;
   }
@@ -342,12 +416,12 @@ function updateMemberUi(profile) {
 
     const lbl = document.createElement('span');
     lbl.className = 'invite-link-label';
-    lbl.textContent = lnk.label || 'Zaproszenie';
+    lbl.textContent = lnk.label || t('invite.link.default');
 
     const uses = document.createElement('span');
     uses.className = 'invite-link-uses';
     const cnt = lnk.usesCount || 0;
-    uses.textContent = `${cnt} ${pluralPl(cnt, 'wejście', 'wejścia', 'wejść')}`;
+    uses.textContent = `${cnt} ${pluralPl(cnt, t('invite.uses.one'), t('invite.uses.few'), t('invite.uses.many'))}`;
 
     top.appendChild(lbl);
     top.appendChild(uses);
@@ -358,11 +432,11 @@ function updateMemberUi(profile) {
     const copyBtn = document.createElement('button');
     copyBtn.type = 'button';
     copyBtn.className = 'mini-btn mini-btn-gold';
-    copyBtn.textContent = 'Kopiuj link';
+    copyBtn.textContent = t('invite.link.copy');
     copyBtn.addEventListener('click', async () => {
       try {
         await navigator.clipboard.writeText(url);
-        showToast(`Skopiowano link „${lnk.label}”!`);
+        showToast(t('invite.link.copied', { label: lnk.label }));
       } catch {
         showToast(url);
       }
@@ -373,12 +447,12 @@ function updateMemberUi(profile) {
       const shareBtn = document.createElement('button');
       shareBtn.type = 'button';
       shareBtn.className = 'mini-btn';
-      shareBtn.textContent = 'Wyślij…';
+      shareBtn.textContent = t('invite.link.send');
       shareBtn.addEventListener('click', async () => {
         try {
           await navigator.share({
             title: `Cantare — ${lnk.label}`,
-            text: `Dołącz do Cantare (${lnk.label}):`,
+            text: t('invite.link.shareText', { label: lnk.label }),
             url,
           });
         } catch {
@@ -391,8 +465,8 @@ function updateMemberUi(profile) {
     const delBtn = document.createElement('button');
     delBtn.type = 'button';
     delBtn.className = 'mini-btn mini-btn-del';
-    delBtn.title = 'Usuń link';
-    delBtn.setAttribute('aria-label', `Usuń link ${lnk.label || ''}`);
+    delBtn.title = t('invite.link.delete');
+    delBtn.setAttribute('aria-label', `${t('invite.link.delete')} ${lnk.label || ''}`);
     delBtn.textContent = '✕';
     delBtn.addEventListener('click', () => {
       sync.deleteInviteLink(lnk.token);
@@ -407,88 +481,96 @@ function updateMemberUi(profile) {
 
 // ==================== WAKE LOCK ====================
 async function requestWakeLock() {
-  if (!('wakeLock' in navigator)) return;
+  if (!('wakeLock' in navigator) || wakeLock || document.visibilityState !== 'visible') return;
   try {
     wakeLock = await navigator.wakeLock.request('screen');
+    wakeLock.addEventListener('release', () => {
+      wakeLock = null;
+    });
   } catch {
     // ignore
   }
 }
 
-function releaseWakeLock() {
-  if (wakeLock) {
-    wakeLock.release().catch(() => {});
-    wakeLock = null;
+// Back on screen (or after the OS froze our timers): fresh clock samples + fresh state, then jump to the right word.
+function resyncNow() {
+  sync.resync();
+  renderedLineIndex = -999;
+  audio.resetSchedule();
+  if (memberProfile) {
+    requestWakeLock();
+    refreshView();
+    startLoop();
   }
 }
 
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && !stageView.hidden) {
-    requestWakeLock();
-  }
+  if (document.visibilityState === 'visible') resyncNow();
 });
+window.addEventListener('pageshow', (e) => {
+  if (e.persisted) resyncNow();
+});
+window.addEventListener('online', resyncNow);
 
 // ==================== SYNC CLIENT ====================
+function applySession(msg) {
+  sessionJoined = true;
+  isOwner = msg.role === 'owner' || Boolean(msg.ownerCanReclaim);
+  const wasHolding = holding;
+  holding = msg.holder ? msg.holder === 'you' : msg.role === 'conductor' || msg.role === 'owner';
+  if (msg.schedule) schedule = { ...schedule, ...msg.schedule };
+  if (typeof msg.participantCount === 'number') participantCount = msg.participantCount;
+  leaderConnected = msg.leaderConnected !== false;
+  lastStateSyncAt = Date.now();
+  if (msg.state) applyIncomingState(msg.state);
+  if (holding) unlockAudioIfPossible();
+  if (!stageView.hidden) renderRoleChrome();
+  refreshView();
+  return wasHolding;
+}
+
+function unlockAudioIfPossible() {
+  // No gesture here; the context resumes on the conductor's first press.
+  if (!audio.enabled) audio.setEnabled(true);
+}
+
 const sync = new SyncClient({
   onConnectionChange(connected) {
-    if (connected) {
-      lastHeartbeatAt = Date.now();
-    }
-    if (role === 'solo') return;
+    if (connected) lastHeartbeatAt = Date.now();
     liveDot.classList.toggle('offline', !connected);
-    if (!connected && !stageView.hidden) {
-      followerSyncText.textContent = 'Ponowne łączenie…';
-    }
+    updateFollowerStatus();
   },
   onHeartbeat(ts) {
     lastHeartbeatAt = ts;
   },
-  onClockSync(rttMs) {
-    // Completely silent — empty clock pings do NOT change the sync status label
-    if (role === 'follower') {
-      followerSyncText.textContent = leaderConnected
-        ? `Zsynchronizowano · ${Math.max(1, Math.round(rttMs / 2))} ms`
-        : 'Oczekiwanie na prowadzącego…';
-    }
-  },
-  onMemberAuthed(profile, activeRoomCode) {
+  onMemberAuthed(profile) {
     updateMemberUi(profile);
-    fallbackActiveRoomCode = activeRoomCode || null;
-    if (stageView.hidden) {
-      showLobby();
+    cleanUrl();
+    if (pendingHandoffTicket) {
+      const ticket = pendingHandoffTicket;
+      pendingHandoffTicket = null;
+      sync.handoffClaim(ticket);
     }
-    if (joinInFlight) return;
-    if (pendingRoomCodeAfterAuth) {
-      const code = pendingRoomCodeAfterAuth;
-      pendingRoomCodeAfterAuth = null;
-      setCodeInCells(code);
-      joinInFlight = true;
-      sync.joinRoom(code);
-    } else if (!roomCode && !userLeftManually && stageView.hidden) {
-      const saved = sync.loadSavedSession();
-      if (saved && saved.code) {
-        joinInFlight = true;
-        sync.joinRoom(saved.code, saved.leaderToken);
-      } else if (activeRoomCode) {
-        joinInFlight = true;
-        sync.joinRoom(activeRoomCode);
-      }
-    }
+    refreshView();
   },
   onMemberUnauthed() {
     memberProfile = null;
-    if (!window.location.pathname.startsWith('/i/') && !window.location.pathname.startsWith('/q/')) {
+    sessionJoined = false;
+    if (pendingHandoffTicket) {
+      showHandoffNameGate();
+    } else if (!pendingInviteToken) {
       showGate('locked');
     }
   },
   onMemberProfile(profile, notice) {
     updateMemberUi(profile);
-    if (notice) showToast(notice);
+    if (notice && holding) showToast(notice);
   },
   onMemberJoinedNotice(msg) {
     if (msg.profile) updateMemberUi(msg.profile);
-    const via = msg.linkLabel ? `przez „${msg.linkLabel}”` : msg.method === 'qr' ? 'przez QR' : 'przez link';
-    showToast(`✦ ${msg.childName} dołączył(a) ${via}!`);
+    if (!holding) return; // singers get no pop-ups while singing
+    const key = msg.linkLabel ? 'invite.joined.label' : msg.method === 'qr' ? 'invite.joined.qr' : 'invite.joined.link';
+    showToast(t(key, { name: msg.childName, label: msg.linkLabel || '' }));
   },
   onInviteReady(msg) {
     if (msg.label) {
@@ -497,123 +579,133 @@ const sync = new SyncClient({
     } else {
       gateInviteBadge.hidden = true;
     }
-    gateInviterHint.textContent = `Zaproszenie od: ${msg.inviterName}. Podaj swoje imię lub wejdź anonimowo.`;
+    gateNameTitle.textContent = t('gate.name.title');
+    gateInviterHint.textContent = t('gate.name.hintFrom', { name: msg.inviterName });
     showGate('name');
     setTimeout(() => gateNameInput.focus(), 60);
   },
   onInviteAdmitted(msg) {
     pendingInviteToken = null;
-    userLeftManually = false;
     updateMemberUi(msg.profile);
-    showLobby();
-    const targetRoom = pendingRoomCodeAfterAuth || msg.activeRoomCode || null;
-    pendingRoomCodeAfterAuth = null;
-    if (targetRoom) {
-      joinInFlight = true;
-      sync.joinRoom(targetRoom);
-      showToast(`Witaj, ${msg.profile.name}! Dołączam do kolędowania…`);
-    } else {
-      updateUrlForRoom(null);
-      showToast(`Witaj w Cantare, ${msg.profile.name}!`);
+    cleanUrl();
+    if (pendingHandoffTicket) {
+      const ticket = pendingHandoffTicket;
+      pendingHandoffTicket = null;
+      sync.handoffClaim(ticket);
     }
+    refreshView();
   },
   onInviteInvalid(msg) {
     pendingInviteToken = null;
-    showGate('error', msg.message || 'Ten link zaproszenia jest nieprawidłowy.');
+    pendingHandoffTicket = null;
+    showGate('error', msg.message || t('gate.error.default'));
   },
-  onRoomJoined(msg) {
-    joinInFlight = false;
-    userLeftManually = false;
-    btnJoin.disabled = getCodeFromCells().length < 4;
-    showLobbyError('');
-    const alreadyInSameRoom = !stageView.hidden && roomCode === msg.code && role === msg.role;
-    role = msg.role;
-    roomCode = msg.code;
-    participantCount = msg.participantCount || 1;
-    leaderConnected = msg.leaderConnected !== false;
-    applyIncomingState(msg.state);
-    enterStage();
-    updateUrlForRoom(roomCode);
-    if (!alreadyInSameRoom) {
-      showToast(
-        role === 'leader'
-          ? `Kolędowanie ${roomCode} gotowe — udostępnij kod!`
-          : `Dołączono do kolędowania ${roomCode}`
-      );
+  onSessionJoined(msg) {
+    const wasHolding = applySession(msg);
+    if (holding && !wasHolding) showToast(t('handoff.gotIt'));
+  },
+  onBaton(msg) {
+    const wasHolding = holding;
+    isOwner = Boolean(msg.ownerCanReclaim);
+    holding = msg.holder === 'you';
+    if (holding !== wasHolding) {
+      if (holding) showToast(t(isOwner ? 'handoff.reclaimed' : 'handoff.gotIt'));
+      else showToast(t(isOwner ? 'handoff.borrowed' : 'handoff.takenBack'));
     }
+    if (!stageView.hidden) renderRoleChrome();
+    refreshView();
+  },
+  onHandoffTicket(msg) {
+    const url = `${window.location.origin}/c/${msg.ticket}`;
+    handoffQrBox.innerHTML = renderQrSvg(url, { ...QR_COLORS, label: t('handoff.qr.aria') });
+    handoffExpiresAt = Number(msg.expiresAt) || sync.getServerNow() + 120000;
+    renderHandoffExpiry();
+    handoffModal.hidden = false;
+  },
+  onConfigChanged(msg) {
+    applyConfig(msg);
   },
   onStateSync(state) {
     lastStateSyncAt = Date.now();
     applyIncomingState(state);
+    refreshView();
   },
   onPresence(msg) {
     participantCount = msg.participantCount || 1;
     leaderConnected = msg.leaderConnected !== false;
     participantCountEl.textContent = String(participantCount);
-    if (role === 'follower') {
-      followerSyncText.textContent = leaderConnected
-        ? `Zsynchronizowano · ${participantCount} os.`
-        : 'Prowadzący chwilowo rozłączony…';
-    }
+    updateFollowerStatus();
   },
   onAnnouncement(msg) {
     renderAnnouncement(msg?.text || '');
   },
   onError(err) {
-    joinInFlight = false;
-    btnJoin.disabled = getCodeFromCells().length < 4;
-
-    if (err.code === 'ROOM_NOT_FOUND') {
-      // If we were stranded on a dead stage after server restart, exit cleanly to lobby
-      if (!stageView.hidden) {
-        exitStage(false);
-        showToast('Poprzednie kolędowanie zostało zakończone.');
-        return;
-      }
-      // If a stale localStorage room failed, try inviter's active room automatically once
-      if (fallbackActiveRoomCode) {
-        const nextCode = fallbackActiveRoomCode;
-        fallbackActiveRoomCode = null;
-        joinInFlight = true;
-        sync.joinRoom(nextCode);
-        return;
-      }
-      showLobbyError(err.message || 'Nie znaleziono kolędowania o takim kodzie.');
+    if (err.code === 'HANDOFF_INVALID') {
+      showToast(t('handoff.invalid'));
       return;
     }
-
-    if (err.code === 'LEADER_TAKEN_OVER') {
-      role = 'follower';
-      enterStage();
-      showToast(err.message || 'Prowadzenie przejęto na innym urządzeniu.');
+    if (err.code === 'NOT_LEADER') {
+      // The baton moved; ask the server who holds it instead of guessing.
+      sync.resync();
+      showToast(t('conductor.notLeader'));
       return;
     }
-
-    if (stageView.hidden) {
-      showLobbyError(err.message || 'Błąd połączenia z kolędowaniem.');
-    } else {
-      showToast(err.message || 'Wystąpił błąd.');
+    if (!memberProfile) {
+      if (err.code === 'NAME_REQUIRED') showToast(t('gate.name.missing'));
+      else showGate('error', err.message || t('gate.error.default'));
+      return;
     }
+    if (holding || isOwner) showToast(err.message || t('error.generic'));
   },
 });
 
-function updateUrlForRoom(code) {
+function cleanUrl() {
   try {
-    const url = new URL(window.location.href);
-    if (code) {
-      url.pathname = `/r/${code}`;
-      url.search = '';
-    } else {
-      url.pathname = '/';
-      url.search = '';
+    if (window.location.pathname !== '/' || window.location.search) {
+      window.history.replaceState({}, '', '/');
     }
-    window.history.replaceState({}, '', url.toString());
   } catch {
     // ignore
   }
 }
 
+function applyConfig(cfg) {
+  if (!cfg || typeof cfg !== 'object') return;
+  if (cfg.labels) {
+    setLabelOverrides(cfg.labels);
+    applyLabels();
+    if (memberProfile) updateMemberUi(memberProfile);
+    renderedLineIndex = -999;
+    renderSongbookList();
+    updateStageChrome();
+    updateFollowerStatus();
+  }
+  if ('announcement' in cfg) {
+    renderAnnouncement(typeof cfg.announcement === 'string' ? cfg.announcement : cfg.announcement?.text);
+  }
+  for (const k of ['startAt', 'endAt', 'leadMs']) {
+    if (k in cfg) schedule[k] = cfg[k];
+  }
+  refreshView();
+}
+
+function loadConfig() {
+  fetch('/api/config', { cache: 'no-store' })
+    .then((r) => (r.ok ? r.json() : null))
+    .then(applyConfig)
+    .catch(() => {});
+}
+
 // ==================== STATE APPLICATION & DISPATCH ====================
+function setCurrentCarol(carol) {
+  currentCarol = carol;
+  timeline = buildSongTimeline(currentCarol);
+  renderedLineIndex = -999;
+  audio.resetSchedule();
+  renderSongbookList();
+  renderVersePills();
+}
+
 function applyIncomingState(nextState) {
   const prevSongId = roomState.songId;
   const prevPlaying = roomState.isPlaying;
@@ -621,13 +713,9 @@ function applyIncomingState(nextState) {
 
   roomState = { ...roomState, ...nextState };
 
-  if (roomState.songId !== prevSongId) {
-    currentCarol = getCarolById(roomState.songId);
-    timeline = buildSongTimeline(currentCarol);
-    renderedLineIndex = -999;
-    audio.resetSchedule();
-    renderSongbookList();
-    renderVersePills();
+  if (roomState.songId !== prevSongId || currentCarol.id !== roomState.songId) {
+    const carol = findCarol(roomState.songId);
+    if (carol && carol !== currentCarol) setCurrentCarol(carol);
   }
 
   if (roomState.startBeat !== prevStartBeat || roomState.isPlaying !== prevPlaying) {
@@ -635,171 +723,23 @@ function applyIncomingState(nextState) {
   }
 
   if (roomState.kamertonNonce && roomState.kamertonNonce !== lastKamertonNonce) {
+    const first = lastKamertonNonce === 0 && !sessionJoined;
     lastKamertonNonce = roomState.kamertonNonce;
-    if (isAudioAllowedForMe() && (audio.enabled || role === 'leader' || role === 'solo')) {
-      const delaySec = Math.max(0.02, (roomState.kamertonAtServerMs - getEffectiveNowMs()) / 1000);
-      audio.playKamerton(currentCarol, Math.min(0.6, delaySec));
+    const delayMs = roomState.kamertonAtServerMs - getEffectiveNowMs();
+    // A stale nonce from a state snapshot (reload, late join) must not chime.
+    if (!first && delayMs > -1500 && isAudioAllowedForMe() && audio.enabled) {
+      audio.playKamerton(currentCarol, Math.max(0.02, delayMs / 1000));
+      if (holding) showToast(t('stage.kamerton.toast', { key: currentCarol.key || '' }));
     }
-    showToast(`♪ Ton początkowy: ${currentCarol.key}`);
   }
 
   updateStageChrome();
+  startLoop();
 }
 
 function dispatchLeaderAction(action, extra = {}) {
-  if (role === 'leader') {
-    sync.sendLeaderAction(action, extra);
-    return;
-  }
-
-  if (role !== 'solo') return;
-
-  const now = Date.now();
-  const s = { ...roomState };
-
-  switch (action) {
-    case 'select_song': {
-      const carol = getCarolById(extra.songId);
-      s.songId = carol.id;
-      s.bpm = carol.bpm;
-      s.isPlaying = false;
-      s.startBeat = 0;
-      s.startedAtServerMs = now;
-      s.manualLineIndex = 0;
-      s.manualWordIndex = -1;
-      break;
-    }
-    case 'play': {
-      const leadInMs = typeof extra.leadInMs === 'number' ? extra.leadInMs : 350;
-      s.mode = 'auto';
-      s.isPlaying = true;
-      s.startBeat = typeof extra.beat === 'number' ? extra.beat : s.startBeat;
-      s.startedAtServerMs = now + leadInMs;
-      break;
-    }
-    case 'pause': {
-      s.startBeat = Math.max(0, computeCurrentBeat());
-      s.isPlaying = false;
-      s.startedAtServerMs = now;
-      break;
-    }
-    case 'seek': {
-      s.startBeat = typeof extra.beat === 'number' ? extra.beat : 0;
-      s.startedAtServerMs = s.isPlaying ? now + 150 : now;
-      if (typeof extra.manualLineIndex === 'number') {
-        s.manualLineIndex = extra.manualLineIndex;
-        s.manualWordIndex = -1;
-      }
-      break;
-    }
-    case 'set_tempo': {
-      const clamped = Math.max(0.75, Math.min(1.25, Math.round(extra.tempoScale * 100) / 100));
-      if (s.isPlaying) {
-        s.startBeat = computeCurrentBeat();
-        s.startedAtServerMs = now;
-      }
-      s.tempoScale = clamped;
-      break;
-    }
-    case 'set_mode': {
-      if (s.isPlaying && extra.mode === 'conductor') {
-        s.startBeat = Math.max(0, computeCurrentBeat());
-        s.isPlaying = false;
-      }
-      s.mode = extra.mode;
-      if (typeof extra.manualLineIndex === 'number') {
-        s.manualLineIndex = extra.manualLineIndex;
-        s.manualWordIndex = -1;
-      }
-      break;
-    }
-    case 'conductor_step': {
-      s.mode = 'conductor';
-      s.isPlaying = false;
-      if (typeof extra.lineIndex === 'number') s.manualLineIndex = extra.lineIndex;
-      s.manualWordIndex = typeof extra.wordIndex === 'number' ? extra.wordIndex : -1;
-      break;
-    }
-    case 'set_options': {
-      if (typeof extra.showChords === 'boolean') s.showChords = extra.showChords;
-      if (extra.audioPolicy) s.audioPolicy = extra.audioPolicy;
-      break;
-    }
-    case 'kamerton': {
-      s.kamertonNonce += 1;
-      s.kamertonAtServerMs = now + 80;
-      break;
-    }
-    case 'color_check': {
-      const stepMs = 3000;
-      s.colorCheckStartMs = now + 200;
-      s.colorCheckStepMs = stepMs;
-      s.colorCheckUntilMs = s.colorCheckStartMs + stepMs * 3;
-      break;
-    }
-    case 'stop_color_check': {
-      s.colorCheckUntilMs = 0;
-      break;
-    }
-    default:
-      break;
-  }
-
-  applyIncomingState(s);
-}
-
-// ==================== VIEW SWITCHING ====================
-function enterStage() {
-  gateView.hidden = true;
-  lobbyView.hidden = true;
-  stageView.hidden = false;
-
-  const controller = isController();
-  stageView.classList.toggle('is-follower', !controller);
-  leaderDock.hidden = !controller;
-  followerDock.hidden = controller;
-  stageSongChevron.hidden = !controller;
-  btnOpenSongbook.classList.toggle('readonly', !controller);
-  btnOpenSongbook.disabled = !controller;
-  optAudioPolicyRow.hidden = role !== 'leader';
-
-  if (role === 'solo') {
-    roomCodeText.textContent = 'SOLO';
-    participantCountEl.textContent = '1';
-    liveDot.classList.remove('offline');
-  } else {
-    roomCodeText.textContent = roomCode || '----';
-    participantCountEl.textContent = String(participantCount);
-  }
-
-  renderSongbookList();
-  renderVersePills();
-  updateStageChrome();
-  requestWakeLock();
-}
-
-function exitStage(manual = true) {
-  if (manual) userLeftManually = true;
-  leaderLeaveArmedAt = 0;
-  audio.setEnabled(false);
-  releaseWakeLock();
-  if (role !== 'solo') {
-    sync.leaveRoom();
-  }
-  role = null;
-  roomCode = null;
-  localShowChordsOverride = null;
-  renderedLineIndex = -999;
-  updateUrlForRoom(null);
-
-  stageView.hidden = true;
-  shareModal.hidden = true;
-  songbookModal.hidden = true;
-  if (memberProfile) {
-    showLobby();
-  } else {
-    showGate('locked');
-  }
+  if (!holding) return;
+  sync.sendLeaderAction(action, extra);
 }
 
 function updateStageChrome() {
@@ -819,29 +759,14 @@ function updateStageChrome() {
   optChords.checked = Boolean(roomState.showChords);
   optAudioAll.checked = roomState.audioPolicy === 'all';
 
-  updateAudioButtons();
-  btnFollowerChords.classList.toggle('active', shouldShowChords());
-}
-
-function updateAudioButtons() {
-  const allowed = isAudioAllowedForMe();
-  const active = audio.enabled && allowed;
+  const active = audio.enabled;
   audioIcon.textContent = active ? '🔊' : '🔇';
   btnAudioToggle.classList.toggle('active', active);
-
-  if (!allowed) {
-    btnFollowerAudio.textContent = '🔇 Tylko u prowadzącego';
-    btnFollowerAudio.classList.remove('active');
-    btnFollowerAudio.disabled = true;
-  } else {
-    btnFollowerAudio.disabled = false;
-    btnFollowerAudio.textContent = active ? '🔊 Podkład wł.' : '🔇 Podkład wył.';
-    btnFollowerAudio.classList.toggle('active', active);
-  }
 }
 
 function renderVersePills() {
   versePillsEl.innerHTML = '';
+  if (!holding) return;
   timeline.verseOffsets.forEach((v, idx) => {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -861,28 +786,57 @@ function renderVersePills() {
   });
 }
 
+function foldPl(s) {
+  return String(s || '')
+    .toLowerCase()
+    .replace(/ł/g, 'l')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '');
+}
+
 function renderSongbookList() {
+  if (songbookModal.hidden) return; // built on open; 250+ carols are not worth keeping in the DOM
+  const q = foldPl(songSearch.value.trim());
   songListEl.innerHTML = '';
-  CAROLS.forEach((carol) => {
+  const frag = document.createDocumentFragment();
+  let shown = 0;
+  for (const carol of allCarols) {
+    if (q && !foldPl(carol.title).includes(q)) continue;
+    shown += 1;
     const item = document.createElement('button');
     item.type = 'button';
     item.className = `song-item${carol.id === currentCarol.id ? ' active' : ''}`;
-    item.innerHTML = `
-      <div>
-        <span class="song-item-title">${carol.title}</span>
-        <span class="song-item-sub">${carol.mood} · ${carol.verses.length} ${pluralPl(carol.verses.length, 'zwrotka', 'zwrotki', 'zwrotek')}</span>
-      </div>
-      <span class="song-item-badge">${carol.meter} · ${carol.key}</span>
-    `;
+    const left = document.createElement('div');
+    const title = document.createElement('span');
+    title.className = 'song-item-title';
+    title.textContent = carol.title;
+    const sub = document.createElement('span');
+    sub.className = 'song-item-sub';
+    const n = carol.verses.length;
+    const verses = `${n} ${pluralPl(n, t('plural.verse.one'), t('plural.verse.few'), t('plural.verse.many'))}`;
+    sub.textContent = carol.mood ? `${carol.mood} · ${verses}` : verses;
+    left.append(title, sub);
+    const badge = document.createElement('span');
+    badge.className = 'song-item-badge';
+    badge.textContent = carol.textOnly ? t('songbook.textOnly') : `${carol.meter} · ${carol.key}`;
+    item.append(left, badge);
     item.addEventListener('click', () => {
       audio.ensureContext();
       dispatchLeaderAction('select_song', { songId: carol.id, bpm: carol.bpm });
       songbookModal.hidden = true;
     });
-    songListEl.appendChild(item);
-  });
+    frag.appendChild(item);
+  }
+  if (!shown) {
+    const empty = document.createElement('p');
+    empty.className = 'invite-desc';
+    empty.textContent = t('songbook.empty');
+    frag.appendChild(empty);
+  }
+  songListEl.appendChild(frag);
 }
 
+// ==================== EXPRESSIVE LYRIC RENDERER ====================
 // ==================== EXPRESSIVE LYRIC RENDERER ====================
 function renderThreeTierLines(lineIndex, mode) {
   if (renderedLineIndex === lineIndex && renderedMode === mode) return;
@@ -952,30 +906,79 @@ function findLineIndexForBeat(beat) {
   return lines.length - 1;
 }
 
-function renderOrszakColorCheck() {
-  const nowMs = getEffectiveNowMs();
+function renderOrszakColorCheck(nowMs) {
   const startMs = roomState.colorCheckStartMs || 0;
   const untilMs = roomState.colorCheckUntilMs || 0;
   const stepMs = roomState.colorCheckStepMs || 3000;
 
-  if (untilMs > 0 && nowMs >= startMs && nowMs < untilMs && dismissedColorCheckStartMs !== startMs) {
+  if (untilMs > 0 && nowMs >= startMs && nowMs < untilMs) {
     const idx = Math.min(ORSZAK_COLORS.length - 1, Math.floor((nowMs - startMs) / stepMs));
     const phase = ORSZAK_COLORS[idx];
+    const cls = `orszak-overlay ${phase.cls}`;
+    if (orszakOverlay.className !== cls) {
+      orszakOverlay.className = cls;
+      orszakLabel.textContent = t(phase.key);
+    }
     orszakOverlay.hidden = false;
-    orszakOverlay.className = `orszak-overlay ${phase.cls}`;
-    orszakLabel.textContent = phase.label;
-  } else {
-    orszakOverlay.hidden = true;
+    return true;
+  }
+  if (!orszakOverlay.hidden) orszakOverlay.hidden = true;
+  return untilMs > 0 && nowMs < startMs; // armed: keep ticking until it starts
+}
+
+// ---- Sync beats smoothness: slow phones drop glow, aura and transitions; timing never changes. ----
+let slowFrames = 0;
+let lastFrameAt = 0;
+let liteMode = false;
+function noteFrame(nowPerf) {
+  if (liteMode) return;
+  const gap = lastFrameAt ? nowPerf - lastFrameAt : 0;
+  lastFrameAt = nowPerf;
+  if (gap > 50 && gap < 1500) slowFrames += 3;
+  else if (slowFrames > 0) slowFrames -= 1;
+  if (slowFrames >= 45) {
+    liteMode = true;
+    document.documentElement.classList.add('lite');
   }
 }
 
-function animationLoop() {
-  if (!stageView.hidden) {
-    renderOrszakColorCheck();
-    const lines = timeline.flatLines;
-    const isConductor = roomState.mode === 'conductor';
+let lastProbeKey = '';
+function probeWord(lineIdx, wordIdx, lateMs) {
+  // Benchmark hook (bench/client.mjs): reports how late each word lit up against the synced clock.
+  const key = `${lineIdx}:${wordIdx}`;
+  if (key === lastProbeKey) return;
+  lastProbeKey = key;
+  if (typeof window.__cantareProbe === 'function') window.__cantareProbe(lineIdx, wordIdx, lateMs);
+}
 
-    if (isConductor) {
+let lastPct = -1;
+function setProgress(pct) {
+  const rounded = Math.round(pct * 10) / 10;
+  if (rounded === lastPct) return;
+  lastPct = rounded;
+  progressFill.style.width = `${rounded}%`;
+}
+
+let loopRunning = false;
+function startLoop() {
+  if (loopRunning || stageView.hidden || document.hidden) return;
+  loopRunning = true;
+  lastFrameAt = 0;
+  requestAnimationFrame(animationLoop);
+}
+
+function animationLoop(nowPerf) {
+  if (stageView.hidden || document.hidden) {
+    loopRunning = false;
+    return;
+  }
+
+  const nowMs = getEffectiveNowMs();
+  const colorBusy = renderOrszakColorCheck(nowMs);
+  const lines = timeline.flatLines;
+  const isConductor = roomState.mode === 'conductor';
+
+  if (isConductor) {
       countdownOverlay.hidden = true;
       breathBar.classList.remove('inhaling');
 
@@ -1006,8 +1009,8 @@ function animationLoop() {
 
       updateExpressionAtmosphere(activeDyn);
       const pct = lines.length > 1 ? (lineIdx / (lines.length - 1)) * 100 : 0;
-      progressFill.style.width = `${pct.toFixed(1)}%`;
-    } else {
+      setProgress(pct);
+  } else {
       const currentBeat = computeCurrentBeat();
       const totalBeats = timeline.totalBeats;
 
@@ -1077,33 +1080,32 @@ function animationLoop() {
       );
 
       const pct = totalBeats > 0 ? Math.min(100, (clampedBeat / totalBeats) * 100) : 0;
-      progressFill.style.width = `${pct.toFixed(1)}%`;
-    }
+      setProgress(pct);
   }
 
-  requestAnimationFrame(animationLoop);
+  // Idle (paused, or waiting for the next Dyrygent tap): stop ticking. Any state change restarts the loop.
+  if (roomState.isPlaying || colorBusy) {
+    noteFrame(nowPerf);
+    requestAnimationFrame(animationLoop);
+  } else {
+    loopRunning = false;
+  }
 }
 
 // ==================== EVENT LISTENERS ====================
 btnGateHome.addEventListener('click', () => {
-  updateUrlForRoom(null);
+  cleanUrl();
   showGate('locked');
 });
 
-function openInviteModal() {
-  if (!memberProfile) return;
-  updateMemberUi(memberProfile);
-  inviteModal.hidden = false;
+function showHandoffNameGate() {
+  pendingInviteToken = pendingHandoffTicket;
+  pendingInviteMethod = 'qr';
+  gateInviteBadge.hidden = true;
+  gateNameTitle.textContent = t('gate.handoff.title');
+  gateInviterHint.textContent = t('gate.handoff.hint');
+  showGate('name');
 }
-
-btnOpenInviteLobby.addEventListener('click', openInviteModal);
-btnOpenInviteStage.addEventListener('click', openInviteModal);
-btnCloseInvite.addEventListener('click', () => {
-  inviteModal.hidden = true;
-});
-inviteModal.addEventListener('click', (e) => {
-  if (e.target === inviteModal) inviteModal.hidden = true;
-});
 
 gateNameForm.addEventListener('submit', (e) => {
   e.preventDefault();
@@ -1111,36 +1113,22 @@ gateNameForm.addEventListener('submit', (e) => {
   const name = gateNameInput.value.trim();
   if (!name) {
     gateNameInput.focus();
-    showToast('Wpisz imię lub kliknij „Wejdź anonimowo”');
+    showToast(t('gate.name.missing'));
     return;
   }
+  unlockAudio();
+  requestWakeLock();
   sync.claimInvite(pendingInviteToken, pendingInviteMethod, name, false);
 });
 
 btnGateAnon.addEventListener('click', () => {
   if (!pendingInviteToken) return;
+  unlockAudio();
+  requestWakeLock();
   sync.claimInvite(pendingInviteToken, pendingInviteMethod, '', true);
 });
 
-createLinkForm.addEventListener('submit', (e) => {
-  e.preventDefault();
-  const label = inviteLabelInput.value.trim();
-  sync.createInviteLink(label);
-  inviteLabelInput.value = '';
-});
-
-btnCopyTransferCode.addEventListener('click', async () => {
-  const code = memberProfile?.transferCode;
-  if (!code) return;
-  try {
-    await navigator.clipboard.writeText(code);
-    showToast('Skopiowano 12-literowy klucz konta!');
-  } catch {
-    showToast(code);
-  }
-});
-
-btnToggleTransfer?.addEventListener('click', () => {
+btnToggleTransfer.addEventListener('click', () => {
   transferForm.hidden = !transferForm.hidden;
   if (!transferForm.hidden) transferCodeInput.focus();
 });
@@ -1149,229 +1137,94 @@ transferForm.addEventListener('submit', (e) => {
   e.preventDefault();
   const code = transferCodeInput.value.trim();
   if (!code) return;
+  unlockAudio();
   sync.recoverAccount(code);
 });
 
-// 4-cell tactile kolędowanie code input (Android Gboard + paste friendly)
-codeCells.forEach((cell, idx) => {
-  cell.addEventListener('focus', () => {
-    setTimeout(() => cell.select(), 0);
+// ---- Conductor only ----
+function closeOnBackdrop(modal) {
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal) modal.hidden = true;
   });
+}
+[songbookModal, handoffModal, inviteModal].forEach(closeOnBackdrop);
 
-  cell.addEventListener('input', () => {
-    const clean = cell.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
-    showLobbyError('');
-
-    if (clean.length > 1) {
-      // Handles Android Gboard clipboard bar or rapid multi-char input
-      if (idx === 0 && clean.length >= 4) {
-        setCodeInCells(clean);
-        codeCells[3].focus();
-      } else {
-        for (let i = 0; i < clean.length && idx + i < codeCells.length; i += 1) {
-          codeCells[idx + i].value = clean[i];
-        }
-        const nextIdx = Math.min(codeCells.length - 1, idx + clean.length);
-        codeCells[nextIdx].focus();
-      }
-    } else {
-      cell.value = clean;
-      if (clean && idx < codeCells.length - 1) {
-        codeCells[idx + 1].focus();
-      }
-    }
-
-    const full = getCodeFromCells();
-    btnJoin.disabled = full.length < 4;
-  });
-
-  cell.addEventListener('beforeinput', (e) => {
-    if (e.inputType === 'deleteContentBackward' && !cell.value && idx > 0) {
-      e.preventDefault();
-      codeCells[idx - 1].value = '';
-      codeCells[idx - 1].focus();
-      btnJoin.disabled = true;
-    }
-  });
-
-  cell.addEventListener('keydown', (e) => {
-    if (e.key === 'Backspace' && !cell.value && idx > 0) {
-      e.preventDefault();
-      codeCells[idx - 1].focus();
-      codeCells[idx - 1].value = '';
-      btnJoin.disabled = true;
-    }
-  });
-
-  cell.addEventListener('paste', (e) => {
-    e.preventDefault();
-    const pasted = (e.clipboardData || window.clipboardData).getData('text');
-    setCodeInCells(pasted);
-    const full = getCodeFromCells();
-    if (full.length === 4) {
-      codeCells[3].focus();
-    }
-  });
+btnOpenInviteStage.addEventListener('click', () => {
+  if (!memberProfile || !holding) return;
+  updateMemberUi(memberProfile);
+  inviteModal.hidden = false;
+});
+btnCloseInvite.addEventListener('click', () => {
+  inviteModal.hidden = true;
 });
 
-joinForm.addEventListener('submit', (e) => {
+createLinkForm.addEventListener('submit', (e) => {
   e.preventDefault();
-  const code = getCodeFromCells();
-  if (code.length < 4 || joinInFlight) return;
-  audio.ensureContext();
-  userLeftManually = false;
-  joinInFlight = true;
-  btnJoin.disabled = true;
-  showLobbyError('');
-  sync.joinRoom(code);
+  sync.createInviteLink(inviteLabelInput.value.trim());
+  inviteLabelInput.value = '';
 });
 
-btnCreateRoom.addEventListener('click', () => {
-  audio.ensureContext();
-  audio.setEnabled(true);
-  userLeftManually = false;
-  joinInFlight = true;
-  sync.createRoom();
-});
-
-btnSoloDemo.addEventListener('click', () => {
-  audio.ensureContext();
-  audio.setEnabled(true);
-  role = 'solo';
-  roomCode = null;
-  participantCount = 1;
-  currentCarol = getCarolById(CAROLS[0].id);
-  timeline = buildSongTimeline(currentCarol);
-  roomState = {
-    songId: currentCarol.id,
-    mode: 'auto',
-    isPlaying: false,
-    startBeat: 0,
-    startedAtServerMs: Date.now(),
-    bpm: currentCarol.bpm,
-    tempoScale: 1.0,
-    manualLineIndex: 0,
-    manualWordIndex: -1,
-    showChords: false,
-    audioPolicy: 'all',
-    kamertonNonce: 0,
-    kamertonAtServerMs: 0,
-    colorCheckStartMs: 0,
-    colorCheckStepMs: 3000,
-    colorCheckUntilMs: 0,
-  };
-  enterStage();
-  showToast('Tryb solo — naciśnij ▶ lub wypróbuj Dyrygenta');
-});
-
-// Stage header actions
-btnRoomBadge.addEventListener('click', () => {
-  if (role === 'solo') {
-    showToast('Tryb solo — rozpocznij kolędowanie, aby zaprosić innych');
-    return;
-  }
-  const shareUrl = `${window.location.origin}/r/${roomCode}`;
-  shareCodeBig.textContent = roomCode;
-  qrBox.innerHTML = renderQrSvg(shareUrl, { fg: '#11141c', bg: '#f6f1e7', label: 'Kod QR kolędowania' });
-  btnNativeShare.hidden = !navigator.share;
-  shareModal.hidden = false;
-});
-
-btnCloseShare.addEventListener('click', () => {
-  shareModal.hidden = true;
-});
-
-shareModal.addEventListener('click', (e) => {
-  if (e.target === shareModal) shareModal.hidden = true;
-});
-
-btnCopyLink.addEventListener('click', async () => {
-  const shareUrl = `${window.location.origin}/r/${roomCode}`;
+btnCopyTransferCode.addEventListener('click', async () => {
+  const code = memberProfile?.transferCode;
+  if (!code) return;
   try {
-    await navigator.clipboard.writeText(shareUrl);
-    showToast('Skopiowano link kolędowania!');
+    await navigator.clipboard.writeText(code);
+    showToast(t('invite.key.copied'));
   } catch {
-    showToast(`Kod kolędowania: ${roomCode}`);
-  }
-});
-
-btnNativeShare.addEventListener('click', async () => {
-  const shareUrl = `${window.location.origin}/r/${roomCode}`;
-  try {
-    await navigator.share({
-      title: 'Cantare — wspólne kolędowanie',
-      text: `Dołącz do kolędowania! Kod: ${roomCode}`,
-      url: shareUrl,
-    });
-  } catch {
-    // cancelled
+    showToast(code);
   }
 });
 
 btnOpenSongbook.addEventListener('click', () => {
-  if (!isController()) return;
-  renderSongbookList();
+  if (!holding) return;
   songbookModal.hidden = false;
+  renderSongbookList();
 });
-
 btnCloseSongbook.addEventListener('click', () => {
   songbookModal.hidden = true;
 });
-
-songbookModal.addEventListener('click', (e) => {
-  if (e.target === songbookModal) songbookModal.hidden = true;
-});
+songSearch.addEventListener('input', renderSongbookList);
 
 optChords.addEventListener('change', () => {
   dispatchLeaderAction('set_options', { showChords: optChords.checked });
 });
-
 optAudioAll.addEventListener('change', () => {
-  dispatchLeaderAction('set_options', {
-    audioPolicy: optAudioAll.checked ? 'all' : 'leader-only',
-  });
+  dispatchLeaderAction('set_options', { audioPolicy: optAudioAll.checked ? 'all' : 'leader-only' });
 });
 
-function toggleAudio() {
-  if (!isAudioAllowedForMe()) {
-    showToast('Prowadzący włączył podkład tylko u siebie');
-    return;
-  }
+btnAudioToggle.addEventListener('click', () => {
+  audio.ensureContext();
   audio.setEnabled(!audio.enabled);
-  updateAudioButtons();
-  showToast(audio.enabled ? 'Podkład muzyczny włączony' : 'Podkład wyciszony');
+  updateStageChrome();
+  showToast(t(audio.enabled ? 'stage.audio.on' : 'stage.audio.off'));
+});
+
+btnHandoff.addEventListener('click', () => {
+  if (holding && isOwner) sync.handoffCreate();
+});
+btnCloseHandoff.addEventListener('click', () => {
+  handoffModal.hidden = true;
+});
+btnReclaim.addEventListener('click', () => {
+  audio.ensureContext();
+  sync.reclaim();
+});
+
+function renderHandoffExpiry() {
+  if (handoffModal.hidden && !handoffExpiresAt) return;
+  const left = Math.ceil((handoffExpiresAt - sync.getServerNow()) / 1000);
+  handoffExpires.textContent = left > 0 ? t('handoff.modal.expires', { s: left }) : t('handoff.modal.expired');
+  if (left <= 0) handoffQrBox.innerHTML = '';
 }
 
-btnAudioToggle.addEventListener('click', toggleAudio);
-btnFollowerAudio.addEventListener('click', toggleAudio);
-
-btnFollowerChords.addEventListener('click', () => {
-  localShowChordsOverride = !shouldShowChords();
-  btnFollowerChords.classList.toggle('active', localShowChordsOverride);
-});
-
-btnLeaveRoom.addEventListener('click', () => {
-  // Glove-safe 2-tap confirm for active leaders so an accidental tap doesn't end singing
-  if (role === 'leader') {
-    const now = Date.now();
-    if (now - leaderLeaveArmedAt > 3500) {
-      leaderLeaveArmedAt = now;
-      showToast('Stuknij jeszcze raz ✕, aby zakończyć kolędowanie');
-      return;
-    }
-  }
-  exitStage(true);
-});
-
-// Leader transport controls
 btnPlayPause.addEventListener('click', () => {
   audio.ensureContext();
   if (roomState.isPlaying) {
     dispatchLeaderAction('pause');
   } else {
     const atEnd = roomState.startBeat >= timeline.totalBeats - 0.5;
-    const fromBeat = atEnd ? -3 : roomState.startBeat === 0 ? -3 : roomState.startBeat;
-    dispatchLeaderAction('play', { beat: fromBeat, leadInMs: 320 });
+    const fromBeat = atEnd || roomState.startBeat === 0 ? -3 : roomState.startBeat;
+    dispatchLeaderAction('play', { beat: fromBeat });
   }
 });
 
@@ -1383,7 +1236,6 @@ btnRestart.addEventListener('click', () => {
 btnTempoDown.addEventListener('click', () => {
   dispatchLeaderAction('set_tempo', { tempoScale: roomState.tempoScale - 0.05 });
 });
-
 btnTempoUp.addEventListener('click', () => {
   dispatchLeaderAction('set_tempo', { tempoScale: roomState.tempoScale + 0.05 });
 });
@@ -1393,23 +1245,9 @@ btnKamerton.addEventListener('click', () => {
   dispatchLeaderAction('kamerton');
 });
 
-btnColorCheck.addEventListener('click', () => {
-  dispatchLeaderAction('color_check');
-});
-
-orszakOverlay.addEventListener('click', () => {
-  if (isController()) {
-    dispatchLeaderAction('stop_color_check');
-  } else {
-    dismissedColorCheckStartMs = roomState.colorCheckStartMs || 0;
-    orszakOverlay.hidden = true;
-  }
-});
-
 modeAutoBtn.addEventListener('click', () => {
   dispatchLeaderAction('set_mode', { mode: 'auto' });
 });
-
 modeConductorBtn.addEventListener('click', () => {
   const currLineIdx = findLineIndexForBeat(Math.max(0, computeCurrentBeat()));
   dispatchLeaderAction('set_mode', { mode: 'conductor', manualLineIndex: currLineIdx });
@@ -1419,7 +1257,6 @@ btnCondPrev.addEventListener('click', () => {
   const prevIdx = Math.max(0, roomState.manualLineIndex - 1);
   dispatchLeaderAction('conductor_step', { lineIndex: prevIdx, wordIndex: -1 });
 });
-
 btnCondNext.addEventListener('click', () => {
   const nextIdx = Math.min(timeline.flatLines.length - 1, roomState.manualLineIndex + 1);
   dispatchLeaderAction('conductor_step', { lineIndex: nextIdx, wordIndex: -1 });
@@ -1427,22 +1264,18 @@ btnCondNext.addEventListener('click', () => {
 
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
-    if (!songbookModal.hidden) songbookModal.hidden = true;
-    if (!shareModal.hidden) shareModal.hidden = true;
-    if (!inviteModal.hidden) inviteModal.hidden = true;
+    songbookModal.hidden = true;
+    handoffModal.hidden = true;
+    inviteModal.hidden = true;
     return;
   }
-
-  if (stageView.hidden || !isController()) return;
-  if (!songbookModal.hidden || !shareModal.hidden || !inviteModal.hidden) return;
+  if (stageView.hidden || !holding) return;
+  if (!songbookModal.hidden || !handoffModal.hidden || !inviteModal.hidden) return;
 
   if (e.code === 'Space') {
     e.preventDefault();
-    if (roomState.mode === 'conductor') {
-      btnCondNext.click();
-    } else {
-      btnPlayPause.click();
-    }
+    if (roomState.mode === 'conductor') btnCondNext.click();
+    else btnPlayPause.click();
   } else if (e.code === 'ArrowRight' && roomState.mode === 'conductor') {
     e.preventDefault();
     btnCondNext.click();
@@ -1467,13 +1300,16 @@ btnInstallPwa.addEventListener('click', async () => {
   btnInstallPwa.hidden = true;
 });
 
+function isMidSong() {
+  return !stageView.hidden && (roomState.isPlaying || (lastStateSyncAt && Date.now() - lastStateSyncAt < 45000));
+}
+
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    let refreshing = false;
+    const hadController = Boolean(navigator.serviceWorker.controller);
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (refreshing) return;
-      refreshing = true;
-      window.location.reload();
+      if (!hadController) return; // first install: nothing to reload
+      pendingReload = true; // an update never interrupts a carol; see the 1 s tick
     });
     navigator.serviceWorker.register('/sw.js').catch(() => {});
   });
@@ -1498,8 +1334,8 @@ function getVersionInstalledAt() {
 
 function formatSingleUnitAge(ms) {
   const sec = Math.max(0, Math.floor(ms / 1000));
-  if (sec < 10) return 'teraz';
-  if (sec < 60) return 'przed chwilą';
+  if (sec < 10) return t('age.now');
+  if (sec < 60) return t('age.moment');
   const min = Math.floor(sec / 60);
   if (min < 60) return `${min}m`;
   const hrs = Math.floor(min / 60);
@@ -1513,6 +1349,9 @@ const appAgeEls = Array.from(document.querySelectorAll('[data-app-age]'));
 const versionLabelEls = Array.from(document.querySelectorAll('[data-version-label]'));
 const syncAgeEls = Array.from(document.querySelectorAll('[data-sync-age]'));
 const hbDotEls = Array.from(document.querySelectorAll('[data-hb-dot]'));
+versionLabelEls.forEach((el) => {
+  el.textContent = `v${APP_VERSION}`;
+});
 
 function setSmoothText(el, nextText) {
   if (el.textContent === nextText) return;
@@ -1523,20 +1362,24 @@ function setSmoothText(el, nextText) {
   }, 150);
 }
 
-function updateVersionLabels() {
+let lastTickAt = Date.now();
+function everySecond() {
   const now = Date.now();
+  // A gap this long means the OS froze our timers: treat it like coming back on screen.
+  if (now - lastTickAt > 5000 && document.visibilityState === 'visible') resyncNow();
+  lastTickAt = now;
+
   const appAge = formatSingleUnitAge(now - versionInstalledAt);
   const syncAge = lastStateSyncAt ? formatSingleUnitAge(now - lastStateSyncAt) : '—';
   // Steady green LED while heartbeats arrive within 30s + 10s jitter + 10s grace (50s)
-  // Greys out if disconnected or heartbeat is >10s late
   const hbHealthy = sync.connected && lastHeartbeatAt > 0 && now - lastHeartbeatAt <= 50000;
-
   appAgeEls.forEach((el) => setSmoothText(el, appAge));
-  versionLabelEls.forEach((el) => {
-    el.textContent = `v${APP_VERSION}`;
-  });
   syncAgeEls.forEach((el) => setSmoothText(el, syncAge));
   hbDotEls.forEach((el) => el.classList.toggle('alive', hbHealthy));
+
+  if (memberProfile) refreshView(); // schedule start/end flips the screen by itself
+  if (!handoffModal.hidden) renderHandoffExpiry();
+  if (pendingReload && !isMidSong()) window.location.reload();
 }
 
 // Desktop vs Mobile: on desktop show scannable QR to open on phone
@@ -1558,11 +1401,6 @@ function setupDesktopQr() {
   });
 }
 
-setupDesktopQr();
-
-updateVersionLabels();
-setInterval(updateVersionLabels, 1000);
-
 // Refresh dynamic brand logo if admin updated it
 fetch('/api/logo/meta')
   .then((r) => r.json())
@@ -1577,45 +1415,46 @@ fetch('/api/logo/meta')
 
 // ==================== BOOTSTRAP ====================
 function bootstrap() {
+  applyLabels();
+  setupDesktopQr();
+  everySecond();
+  setInterval(everySecond, 1000);
+  loadConfig();
   sync.connect();
-  requestAnimationFrame(animationLoop);
 
   const params = new URLSearchParams(window.location.search);
+  const path = window.location.pathname;
 
-  // 1. Admin Root bootstrap (?rootToken=...)
+  // 1. Admin root bootstrap (?rootToken=...)
   const rootToken = params.get('rootToken');
   if (rootToken) {
+    showGate('waiting', t('gate.wait.access'));
     sync.authMember(rootToken);
-    updateUrlForRoom(null);
     return;
   }
 
-  // 2. Invite link (/i/<token>) or QR (/q/<token>)
-  const linkMatch = /^\/i\/([A-Za-z0-9_-]+)\/?$/.exec(window.location.pathname);
-  const qrMatch = /^\/q\/([A-Za-z0-9_-]+)\/?$/.exec(window.location.pathname);
-  if (linkMatch || qrMatch) {
-    pendingInviteToken = (linkMatch && linkMatch[1]) || qrMatch[1];
-    pendingInviteMethod = qrMatch ? 'qr' : 'link';
-    showGate('waiting', 'Sprawdzam link zaproszenia…');
+  // 2. Conductor hand-off QR (/c/<ticket>): borrow or take ownership of the conducting
+  const handoffMatch = /^\/c\/([A-Za-z0-9_-]+)\/?$/.exec(path);
+  if (handoffMatch) {
+    pendingHandoffTicket = handoffMatch[1];
+    if (sync.memberToken) showGate('waiting', t('gate.wait.handoff'));
+    else showHandoffNameGate();
+    return;
+  }
+
+  // 3. Invite link (/i/<token>) or QR (/q/<token>). A phone that is already a member just walks in.
+  const inviteMatch = /^\/([iq])\/([A-Za-z0-9_-]+)\/?$/.exec(path);
+  if (inviteMatch && !sync.memberToken) {
+    pendingInviteToken = inviteMatch[2];
+    pendingInviteMethod = inviteMatch[1] === 'q' ? 'qr' : 'link';
+    showGate('waiting', t('gate.wait.invite'));
     sync.checkInviteToken(pendingInviteToken);
     return;
   }
 
-  // 4. Room deep link (/r/CODE or ?code=CODE)
-  const roomMatch = /^\/r\/([A-Za-z0-9]{4,6})\/?$/.exec(window.location.pathname);
-  const queryCode = params.get('code');
-  const initialRoomCode = (roomMatch && roomMatch[1]) || queryCode;
-  if (initialRoomCode) {
-    pendingRoomCodeAfterAuth = initialRoomCode;
-  }
-
-  // 5. Existing admitted member or Gate
-  if (sync.memberToken) {
-    // auth_member is sent automatically on WS open
-    showGate('waiting', 'Sprawdzam dostęp…');
-  } else {
-    showGate('locked');
-  }
+  // 4. Existing member, or the gate
+  if (sync.memberToken) showGate('waiting', t('gate.wait.access'));
+  else showGate('locked');
 }
 
 bootstrap();
