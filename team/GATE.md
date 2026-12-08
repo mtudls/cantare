@@ -53,7 +53,7 @@ Numbers at cb78ed3 (B2, 6× CPU, Slow 3G): word-onset p50 5 ms, p95 6 ms, max 6 
 - f7f9077 APPROVED — bcbee65-fix. The server refuses `hybrid`/`cue` unless `CANTARE_ENABLE_CUE=1`, the admin options are disabled, and a saved scale mode falls back to `ws`. **Supersedes bcbee65.**
 - 7a0e7c5 APPROVED — U4-fix by opus (hidden byte sent at once).
 - d01ade2 APPROVED — Terraform fix. **Supersedes 6e1961a.** Still not applied by a deploy.
-- a9a02ec (U7) and later: **not gated, not part of the GO.** Correction (00:05): the `tests/u7.test.js` hang I saw was caused by two of my own test runs overlapping; alone it passes 2/2 and the full suite is 50/50 at HEAD.
+- a9a02ec (U7) and later: **not gated, not part of the GO.** Correction (23:58): the `tests/u7.test.js` hang I saw was caused by two of my own test runs overlapping; alone it passes 2/2 and the full suite is 50/50 at HEAD.
 
 Checked on a clean export of f7f9077 (`git archive`, not the shared working tree): `npm test` 47/47; three headless phones through join, play, song change, Dyrygent, hand-off, reclaim, admin colour check and schedule, with no JS errors and no control visible on the singer stage.
 
