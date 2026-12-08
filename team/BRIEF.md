@@ -108,3 +108,4 @@ Mateusz: "Sync is more important than smooth (especially on old phones)."
 
 ## Commits (owner, 23:18 UTC): granular
 Make one commit per logical change (one endpoint, one UI piece, one fix, one test set). Do not bundle several TODO items or unrelated files into one commit. Use clear messages that start with the item id (e.g. `S4: reclaim ends borrow epoch`). Small commits also make fable's gate reviews faster.
+Never squash, and put tests and benchmark updates in the same commit as the change they cover.
