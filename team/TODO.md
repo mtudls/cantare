@@ -85,5 +85,5 @@ Contracts (fixed now, so the lanes do not wait on each other):
 - [ ] U10 Perf fixes D21 (scaleX, aura opacity, cached spans, setTimeout scheduler, glow layer).
 - [ ] R5 Playwright 6× throttle: long tasks, CLS, heap over a 20 min loop, colour-check transition. `indep`
 - [ ] U11 v2 skin (CSS). U12 v3 candlelight skin (opacity only), kept only if R5 passes.
-- [ ] G8 Canvas graph renderer above 2,000 nodes.
+- [x opus] G8 Canvas graph renderer above 2,000 nodes. Superseded: above 2,000 nodes the tree collapses to depth ≤3 + "+N" counts (`collapseDeep`, 6b625b3); 100k nodes collapse+layout in 76 ms, so SVG stays small. Canvas only if the owner wants every node drawn.
 - [x opus] S14 Scale-mode timing (BRIEF revision 23:37): `pollHint` 12.5 s near or in a song, 30 s idle (client adds jitter for 10–15 s); effective lead ≥ 30 s in hybrid/cue; live Dyrygent refused in `cue` mode (push-only, small groups).
