@@ -216,10 +216,6 @@ function configChanged() {
   for (const w of wss.clients) if (w.readyState === WS_OPEN) w.send(payload);
 }
 
-function activeRoomCodeIsSession(node) {
-  return !(node.parentId && findActiveRoomForMemberOrAncestor(node.parentId));
-}
-
 function holderOpen() {
   return Boolean(liveRoom.leaderWs && liveRoom.leaderWs.readyState === WS_OPEN);
 }
@@ -891,14 +887,15 @@ wss.on('connection', (ws) => {
         return;
       }
       bindMemberSocket(ws, node.id);
-      if (activeRoomCodeIsSession(node)) applyBatonCredentials(ws, msg);
-      const activeRoomCode = (node.parentId ? findActiveRoomForMemberOrAncestor(node.parentId) : null) || SESSION_CODE;
+      applyBatonCredentials(ws, msg);
+      // Always the single kolędowanie: a legacy room must never pull a subtree out of it (gate note on S3).
+      const activeRoomCode = SESSION_CODE;
       sendJson(ws, {
         type: 'member_authed',
         profile: graph.getMemberProfile(node),
         activeRoomCode,
       });
-      if (activeRoomCode === SESSION_CODE) attachToSession(ws);
+      attachToSession(ws);
       broadcastAdminGraph();
       return;
     }
@@ -998,7 +995,7 @@ wss.on('connection', (ws) => {
       const child = graph.admitChild(resolved.inviter.id, method, cleanName, isAnon, resolved.link);
       bindMemberSocket(ws, child.id);
 
-      const activeRoomCode = findActiveRoomForMemberOrAncestor(resolved.inviter.id) || SESSION_CODE;
+      const activeRoomCode = SESSION_CODE;
       sendJson(ws, {
         type: 'invite_admitted',
         memberToken: child.memberToken,
@@ -1006,7 +1003,7 @@ wss.on('connection', (ws) => {
         via: method,
         activeRoomCode,
       });
-      if (activeRoomCode === SESSION_CODE) attachToSession(ws);
+      attachToSession(ws);
 
       const refreshedInviter = graph.findById(resolved.inviter.id);
       sendToMember(resolved.inviter.id, {

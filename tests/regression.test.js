@@ -109,7 +109,8 @@ test('1-byte heartbeat, unlimited links, name/anon login, 12-letter transfer, an
   const guestAReopen = await openWs();
   guestAReopen.send(JSON.stringify({ type: 'auth_member', memberToken: admA.memberToken }));
   const reAuthed = await guestAReopen.nextMsg((m) => m.type === 'member_authed');
-  assert.equal(reAuthed.activeRoomCode, roomCreated.code);
+  // Always the single kolędowanie now (D11), even if a legacy room exists.
+  assert.equal(reAuthed.activeRoomCode, 'LIVE');
 
   guestAReopen.send(JSON.stringify({ type: 'join_room', code: roomCreated.code }));
   await guestAReopen.nextMsg((m) => m.type === 'room_joined');
