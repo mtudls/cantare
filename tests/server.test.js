@@ -325,3 +325,27 @@ test('visibility byte: ring bit in admin graph, memory only (never in the graph 
     await srv.stop();
   }
 });
+
+test('X1 pack wired: meta, brotli pack, admin add bumps pack in config_changed', async () => {
+  const srv = await startServer({ ADMIN_KEY: KEY, ENV_FILE: '/nonexistent' });
+  const H = { 'x-admin-key': KEY };
+  try {
+    const meta = await json(await fetch(`${srv.base}/data/pack-meta.json`));
+    assert.match(meta.url, /^\/data\/pack\.[\w-]+\.json$/);
+    assert(meta.count > 200, 'koledy seed present');
+    const pk = await fetch(srv.base + meta.url, { headers: { 'accept-encoding': 'br' } });
+    assert.equal(pk.status, 200);
+    assert.match(pk.headers.get('cache-control'), /immutable/);
+    const cfg = await json(await fetch(`${srv.base}/api/config`));
+    assert.equal(cfg.pack.ver, meta.ver);
+    const ws = await srv.openWs();
+    const add = await post(srv.base, '/api/admin/carols', { title: 'Nowa', verses: 'Raz dwa\nTrzy cztery' }, H);
+    assert.equal(add.status, 201);
+    const ch = await ws.nextMsg((m) => m.type === 'config_changed');
+    assert.notEqual(ch.pack.ver, meta.ver);
+    assert.equal(ch.pack.count, meta.count + 1);
+    ws.close();
+  } finally {
+    await srv.stop();
+  }
+});

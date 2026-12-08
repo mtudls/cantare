@@ -10,6 +10,7 @@ import * as adminAuth from './admin-auth.js';
 import { createSession, SESSION_CODE } from './session.js';
 import { createTickets, newSecret } from './handoff.js';
 import { createLabels } from './labels.js';
+import { createPackStore } from './pack.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -235,6 +236,15 @@ rooms.set(SESSION_CODE, liveRoom);
 
 const tickets = createTickets();
 const labels = createLabels(DATA_DIR);
+// Carol pack (D13): immutable /data/pack.<ver>.json; a change bumps packVer and pushes config_changed.
+const packStore = createPackStore({
+  dataDir: DATA_DIR,
+  isAdmin: (req, urlObj) => isAdminAuthorized(req, urlObj),
+  onChanged: (meta) => {
+    session.data.packVer = meta.verNum;
+    configChanged();
+  },
+});
 
 /** Everything a client needs that is not in the cue (D12): labels, announcement, schedule. */
 function buildConfig() {
@@ -247,6 +257,7 @@ function buildConfig() {
     leadMs: sch.leadMs,
     live: sch.live,
     configVer: session.data.configVer,
+    pack: packStore.getMeta(),
     serverTime: Date.now(),
   };
 }
@@ -530,6 +541,7 @@ const server = http.createServer((req, res) => {
   const pathname = decodeURIComponent(urlObj.pathname);
 
   if (adminAuth.handle(req, res, urlObj)) return;
+  if (packStore.handle(req, res, urlObj)) return;
 
   if (pathname === '/api/health') {
     const g = graph.getAdminGraph(getOnlineMemberIds(), getVisibleMemberIds());
