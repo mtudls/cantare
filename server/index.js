@@ -544,7 +544,6 @@ const server = http.createServer((req, res) => {
   if (packStore.handle(req, res, urlObj)) return;
 
   if (pathname === '/api/health') {
-    const g = graph.getAdminGraph(getOnlineMemberIds(), getVisibleMemberIds());
     res.writeHead(200, {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'no-store',
@@ -553,7 +552,7 @@ const server = http.createServer((req, res) => {
       JSON.stringify({
         ok: true,
         rooms: rooms.size,
-        members: g.summary.totalNodes,
+        members: graph.data.nodes.length, // O(1): no admin graph build per healthcheck
         uptimeSec: Math.round(process.uptime()),
         serverTime: Date.now(),
       })
