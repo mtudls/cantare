@@ -9,10 +9,10 @@ Manages Cloudflare Option A configuration for **https://cantare.mtudls.pl** usin
 - `cloudflare_zone_setting` — SSL **Full (strict)**; Rocket Loader, Email Obfuscation, and Always Online **off**.
 - `cloudflare_bot_management.cantare` — **Bot Fight Mode off** (Free plan BFM cannot be skipped by rule and breaks SW install & `/cue.bin` polling).
 - `cloudflare_tiered_cache.cantare` — **Smart Tiered Cache on** (collapses PoP revalidations to `< 10 req/s` at Cloud Run).
-- `cloudflare_ruleset.cache_rules` — caches `/cue.bin` & `/api/cue` (respect origin `s-maxage=1`, ignores query string), caches static shell + immutable `/data/pack.*`, bypasses `/admin*`, `/api/admin/*`, `/api/join`, `/api/hb`, `/api/time`, `/ws`.
+- `cloudflare_ruleset.cache_rules` — caches `/cue.bin` (respect origin `s-maxage=1`, ignores query string), caches static shell (including `/index.html` after URL rewrite) + immutable `/data/pack.*`, bypasses `/admin*`, `/api/admin/*`, `/api/join`, `/api/hb`, `/api/time`, `/ws`.
 - `cloudflare_ruleset.config_rules` — `Security Level = essentially_off` and `Browser Integrity Check = off` on app/cue/SW paths; unobstructed `/.well-known/acme-challenge/*`.
 - `cloudflare_ruleset.rewrite_rules` — rewrites `/i/*`, `/q/*`, `/c/*` → `/index.html` so personal QR links share one edge cache key.
-- `cloudflare_ruleset.ddos_override` — lowers HTTP DDoS sensitivity on `/cue.bin` and `/api/cue` for Polish MNO CGNAT crowds.
+- `cloudflare_ruleset.ddos_override` — zone-wide HTTP DDoS sensitivity `low` (Free/Pro compatible, gated by `var.enable_ddos_low_override`, default `true`) for Polish MNO CGNAT crowds.
 
 ## Minimal Cloudflare API Token Permissions
 Create a scoped API Token in Cloudflare Dashboard (*My Profile → API Tokens → Create Custom Token*) scoped to **only the `mtudls.pl` zone**:

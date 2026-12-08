@@ -31,3 +31,9 @@ variable "proxied" {
   type        = bool
   default     = false
 }
+
+variable "enable_ddos_low_override" {
+  description = "Set zone-wide HTTP DDoS sensitivity to low (required on Free/Pro plans where path-scoped DDoS overrides are Enterprise-only)."
+  type        = bool
+  default     = true
+}

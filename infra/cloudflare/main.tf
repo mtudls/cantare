@@ -2,13 +2,13 @@ locals {
   host_expr = "(http.host eq \"${var.hostname}\")"
   app_paths_expr = join(" or ", [
     "http.request.uri.path eq \"/\"",
+    "http.request.uri.path eq \"/index.html\"",
     "http.request.uri.path eq \"/v1\"",
     "http.request.uri.path eq \"/v2\"",
     "http.request.uri.path eq \"/v3\"",
     "http.request.uri.path eq \"/sw.js\"",
     "http.request.uri.path eq \"/manifest.webmanifest\"",
     "http.request.uri.path eq \"/cue.bin\"",
-    "http.request.uri.path eq \"/api/cue\"",
     "http.request.uri.path eq \"/api/join\"",
     "http.request.uri.path eq \"/api/hb\"",
     "http.request.uri.path eq \"/api/config\"",
@@ -94,7 +94,7 @@ resource "cloudflare_ruleset" "cache_rules" {
     {
       ref         = "cantare_cache_cue"
       description = "Cache 48 B binary cue at edge (respect origin s-maxage=1, shared cache key)"
-      expression  = "${local.host_expr} and (http.request.uri.path eq \"/cue.bin\" or http.request.uri.path eq \"/api/cue\")"
+      expression  = "${local.host_expr} and http.request.uri.path eq \"/cue.bin\""
       action      = "set_cache_settings"
       enabled     = true
       action_parameters = {
@@ -115,8 +115,8 @@ resource "cloudflare_ruleset" "cache_rules" {
     },
     {
       ref         = "cantare_cache_static"
-      description = "Cache PWA shell, icons and immutable carol packs respecting origin Cache-Control"
-      expression  = "${local.host_expr} and (http.request.uri.path eq \"/\" or http.request.uri.path eq \"/v1\" or http.request.uri.path eq \"/v2\" or http.request.uri.path eq \"/v3\" or http.request.uri.path eq \"/styles.css\" or http.request.uri.path eq \"/sw.js\" or http.request.uri.path eq \"/api/config\" or starts_with(http.request.uri.path, \"/js/\") or starts_with(http.request.uri.path, \"/icons/\") or starts_with(http.request.uri.path, \"/data/\"))"
+      description = "Cache PWA shell (including rewritten /index.html), icons and immutable carol packs respecting origin Cache-Control"
+      expression  = "${local.host_expr} and (http.request.uri.path eq \"/\" or http.request.uri.path eq \"/index.html\" or http.request.uri.path eq \"/v1\" or http.request.uri.path eq \"/v2\" or http.request.uri.path eq \"/v3\" or http.request.uri.path eq \"/styles.css\" or http.request.uri.path eq \"/sw.js\" or http.request.uri.path eq \"/api/config\" or starts_with(http.request.uri.path, \"/js/\") or starts_with(http.request.uri.path, \"/icons/\") or starts_with(http.request.uri.path, \"/data/\"))"
       action      = "set_cache_settings"
       enabled     = true
       action_parameters = {
@@ -191,8 +191,10 @@ resource "cloudflare_ruleset" "rewrite_rules" {
   ]
 }
 
-# 8. HTTP DDoS Override: lower sensitivity for /cue.bin & /api/cue (100k phones behind carrier CGNAT look like L7 flood)
+# 8. HTTP DDoS Override: lower sensitivity for high-volume CGNAT crowds polling /cue.bin.
+#    Note: Free/Pro plans only allow zone-wide expression "true" (path-scoped DDoS overrides require Enterprise).
 resource "cloudflare_ruleset" "ddos_override" {
+  count       = var.enable_ddos_low_override ? 1 : 0
   zone_id     = var.zone_id
   name        = "Cantare HTTP DDoS Override"
   description = "Prevent false-positive L7 DDoS mitigation on high-volume /cue.bin polling from CGNAT"
@@ -201,9 +203,9 @@ resource "cloudflare_ruleset" "ddos_override" {
 
   rules = [
     {
-      ref         = "cantare_cue_ddos_low"
-      description = "Low DDoS sensitivity on /cue.bin and /api/cue"
-      expression  = "${local.host_expr} and (http.request.uri.path eq \"/cue.bin\" or http.request.uri.path eq \"/api/cue\")"
+      ref         = "cantare_ddos_low"
+      description = "Zone-wide low HTTP DDoS sensitivity (Free/Pro compatible)"
+      expression  = "true"
       action      = "execute"
       enabled     = true
       action_parameters = {
