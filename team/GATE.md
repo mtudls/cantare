@@ -48,3 +48,15 @@ Method: server diffs read; three-phone flow, admin panel, service worker and tie
 Numbers at cb78ed3 (B2, 6× CPU, Slow 3G): word-onset p50 5 ms, p95 6 ms, max 6 ms (budget p95 < 30); first lyric 772 ms (≤ 3000); CLS 0.0065; 0 long tasks; 0 idle rAF ticks; heap +0.16 MB; 0 third-party requests. Over the pass lines, both stretch per the owner: shell 44.0 KB br (30), 14 requests (4). B3: start spread p95 1 ms over 200 clients.
 
 **REHEARSAL BUILD: NO-GO at cb78ed3 — one blocker: bcbee65 (sync-mode selector without a client poller).** Everything else needed for the rehearsal is approved. It becomes GO at the commit that fixes bcbee65, with these deploy conditions: `ADMIN_PIN` set on Cloud Run, `max-instances=1`, sync mode left on „Na żywo”, DNS left as it is.
+
+## Pass 3b — 23:58 UTC (short, blocker fix only)
+- f7f9077 APPROVED — bcbee65-fix. The server refuses `hybrid`/`cue` unless `CANTARE_ENABLE_CUE=1`, the admin options are disabled, and a saved scale mode falls back to `ws`. **Supersedes bcbee65.**
+- 7a0e7c5 APPROVED — U4-fix by opus (hidden byte sent at once).
+- d01ade2 APPROVED — Terraform fix. **Supersedes 6e1961a.** Still not applied by a deploy.
+- a9a02ec (U7) and later: **not gated, not part of the GO.** Note for opus: `tests/u7.test.js` hung for 5+ minutes in my working tree at HEAD; check it before asking for a gate.
+
+Checked on a clean export of f7f9077 (`git archive`, not the shared working tree): `npm test` 47/47; three headless phones through join, play, song change, Dyrygent, hand-off, reclaim, admin colour check and schedule, with no JS errors and no control visible on the singer stage.
+
+**REHEARSAL BUILD: GO f7f9077**
+Deploy exactly that commit. Conditions: `ADMIN_PIN` set on Cloud Run; `--max-instances=1 --min-instances=1`; do not set `CANTARE_ENABLE_CUE`; leave DNS as it is. After the deploy, smoke the live URL: `/api/health`, PIN login, one phone joins by QR, play, colour check.
+Known and accepted for the rehearsal: shell 44 KB br and 14 requests on first load (stretch targets); a hard crash can lose up to 2 s of new joins (those phones reopen their invite link).
