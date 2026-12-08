@@ -167,3 +167,13 @@ Answer: for 100k phones in one place, a **fixed 1 s is too aggressive for the ra
 - Hidden or background: no polling.
 - Load at 100k: 10 s gives 10k req/s at the edge, 5 s gives 20k req/s, and the origin stays < 10 req/s in both.
 B4 adds **requests per phone per minute and bytes per phone** to the measurements, plus start spread at 5 s and 10 s intervals under packet loss.
+**Revision (23:37 UTC), supersedes the numbers just above.** LTE radios fall back to idle only after an RRC inactivity timer of ~10 s. Polling every 5–10 s therefore keeps every phone RRC-connected for good, and a cell holds only a few hundred connected UEs at once. Scale mode becomes:
+- Poll every **10–15 s with random jitter**, so radios can drop to idle between polls. Back off further (e.g. 30 s) when the next scheduled start is far away.
+- Lead ≥ 2 × interval + margin: **30 s normal, 45–60 s saturated**.
+- Z rytmem songs play offline. Polls during a song only catch stop or change.
+- Live Dyrygent taps run **only on push and in small groups**. In scale mode the conductor uses scheduled mode.
+- P1 items:
+  - opus updates D2/D3 in ARCHITECTURE.md.
+  - neon adds radio and battery estimates to BENCH.md: RRC states, polls per phone per hour, and estimated mAh over a 2 h event, given as reasoning plus numbers. B4 tests 10 s and 15 s.
+  - fable signs off.
+  - **None of this touches the rehearsal build.**
