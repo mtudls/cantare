@@ -1,3 +1,5 @@
+import { layoutTree, collapseDeep } from './tree-layout.js';
+
 const ADMIN_TOKEN_STORAGE = 'cantare_admin_token_v1';
 
 const $ = (id) => document.getElementById(id);
@@ -68,7 +70,7 @@ function renderInspector(node) {
 
   const rows = [
     ['Imię / Pseudonim', node.anonymous ? 'Anonim (wejście anonimowe)' : node.name || '—'],
-    ['Status', node.online ? '🟢 Online' : '⚪ Offline'],
+    ['Status', node.online ? (node.visible ? '🟢 Online · aplikacja na ekranie' : '🟢 Online · w tle') : '⚪ Offline'],
     ['Pokolenie (głębokość)', String(node.depth)],
     ['Wpuszczony przez', node.parentId || '—'],
     ['Metoda wejścia', methodLabel],
@@ -83,50 +85,42 @@ function renderInspector(node) {
     .join('');
 }
 
-function computeTreeLayout(nodes) {
-  const byId = new Map(nodes.map((n) => [n.id, { ...n, children: [] }]));
-  let root = null;
-  for (const n of byId.values()) {
-    if (n.parentId && byId.has(n.parentId)) {
-      byId.get(n.parentId).children.push(n);
-    } else if (n.parentId === null) {
-      root = n;
+const DIODES_STORAGE = 'cantare_admin_diodes_v1';
+const diodesToggle = $('diodes-toggle');
+let diodesOnly = false;
+try {
+  diodesOnly = localStorage.getItem(DIODES_STORAGE) === '1';
+} catch {
+  /* private mode */
+}
+let lastGraph = null;
+if (diodesToggle) {
+  diodesToggle.checked = diodesOnly;
+  diodesToggle.addEventListener('change', () => {
+    diodesOnly = diodesToggle.checked;
+    try {
+      localStorage.setItem(DIODES_STORAGE, diodesOnly ? '1' : '0');
+    } catch {
+      /* ignore */
     }
-  }
-  if (!root) return { positioned: [], width: 600, height: 360 };
-
-  const xStep = 136;
-  const yStep = 108;
-  let leafIndex = 0;
-
-  function assignCoords(node, depth) {
-    node.y = 66 + depth * yStep;
-    if (node.children.length === 0) {
-      node.x = 80 + leafIndex * xStep;
-      leafIndex += 1;
-    } else {
-      node.children.forEach((ch) => assignCoords(ch, depth + 1));
-      const first = node.children[0].x;
-      const last = node.children[node.children.length - 1].x;
-      node.x = (first + last) / 2;
-    }
-  }
-
-  assignCoords(root, 0);
-
-  const positioned = Array.from(byId.values());
-  const maxX = positioned.reduce((m, n) => Math.max(m, n.x), 200);
-  const maxY = positioned.reduce((m, n) => Math.max(m, n.y), 200);
-
-  return {
-    positioned,
-    byId,
-    width: Math.max(640, maxX + 100),
-    height: Math.max(380, maxY + 90),
-  };
+    if (lastGraph) renderGraph(lastGraph);
+  });
 }
 
+// Five-point star path centred on 0,0.
+function starPath(r) {
+  const pts = [];
+  for (let i = 0; i < 10; i += 1) {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    const rr = i % 2 === 0 ? r : r * 0.45;
+    pts.push(`${(Math.cos(a) * rr).toFixed(1)},${(Math.sin(a) * rr).toFixed(1)}`);
+  }
+  return `M${pts.join('L')}Z`;
+}
+
+// Christmas tree (D17): star on top, rows 1,3,5…, edges under the diodes, trunk, legend below (in HTML).
 function renderGraph(graph) {
+  lastGraph = graph;
   const s = graph.summary;
   sTotal.textContent = String(s.totalNodes);
   sOnline.textContent = String(s.onlineNodes);
@@ -135,62 +129,58 @@ function renderGraph(graph) {
   sQr.textContent = String(s.viaQr);
   sAnon.textContent = String(s.anonymousCount || 0);
 
-  const { positioned, byId, width, height } = computeTreeLayout(graph.nodes);
+  const { nodes, collapsed, hidden } = collapseDeep(graph.nodes, { maxNodes: 2000, maxDepth: 3 });
+  const diodes = diodesOnly || nodes.length > 160;
+  const r = diodes ? 5 : 20;
+  const layout = layoutTree(nodes, diodes ? { xGap: 22, yGap: 30, pad: 30 } : { xGap: 64, yGap: 78, pad: 56 });
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const pos = new Map(layout.placed.map((p) => [p.id, p]));
+  const { width, height, trunk } = layout;
   treeSvg.setAttribute('width', String(width));
   treeSvg.setAttribute('height', String(height));
   treeSvg.setAttribute('viewBox', `0 0 ${width} ${height}`);
 
-  let svgHtml = '';
+  const parts = [];
+  parts.push(`<rect class="trunk" x="${trunk.x}" y="${trunk.y}" width="${trunk.w}" height="${trunk.h}" rx="4" />`);
 
-  for (const edge of graph.edges) {
-    const p = byId?.get(edge.from);
-    const c = byId?.get(edge.to);
-    if (!p || !c) continue;
-    const midY = (p.y + c.y) / 2;
-    const isQr = edge.method === 'qr';
-    const stroke = isQr ? '#6ee7b7' : '#f4c76b';
-    const dash = isQr ? 'stroke-dasharray="6 5"' : '';
-    svgHtml += `<path d="M ${p.x} ${p.y + 24} C ${p.x} ${midY}, ${c.x} ${midY}, ${c.x} ${c.y - 24}" fill="none" stroke="${stroke}" stroke-width="2" ${dash} opacity="0.78" />`;
-    if (edge.linkLabel) {
-      const lx = (p.x + c.x) / 2;
-      svgHtml += `<text x="${lx}" y="${midY - 4}" text-anchor="middle" fill="rgba(245,216,154,0.75)" font-size="9">${esc(edge.linkLabel.slice(0, 14))}</text>`;
+  // Edges first so they sit under the diodes. Gold = link, dashed emerald = QR.
+  for (const p of layout.placed) {
+    if (p.parentId == null) continue;
+    const parent = pos.get(p.parentId);
+    if (!parent) continue;
+    const n = byId.get(p.id);
+    const isQr = n?.method === 'qr';
+    const midY = (parent.y + p.y) / 2;
+    parts.push(
+      `<path class="edge ${isQr ? 'edge-qr' : 'edge-link'}" d="M${parent.x} ${parent.y + r}C${parent.x} ${midY},${p.x} ${midY},${p.x} ${p.y - r}" />`
+    );
+  }
+
+  for (const p of layout.placed) {
+    const n = byId.get(p.id);
+    if (!n) continue;
+    const isRoot = n.parentId == null;
+    const sel = n.id === selectedNodeId ? ' selected' : '';
+    const state = n.online ? 'on' : 'off';
+    const ring = n.online && n.visible ? `<circle class="vis-ring" r="${r + (diodes ? 3 : 5)}" />` : '';
+    const more = n.hiddenCount ? `<text class="more" y="${r + 11}" text-anchor="middle">+${n.hiddenCount}</text>` : '';
+    let body;
+    if (isRoot) {
+      body = `<path class="star ${state}" d="${starPath(diodes ? 11 : 26)}" />`;
+    } else if (diodes) {
+      body = `<circle class="diode ${state}" r="${r}" />`;
+    } else {
+      body = `<circle class="node-ring ${state} ${n.method === 'qr' ? 'qr' : 'link'}" r="${r}" />
+        <text class="nm" y="4" text-anchor="middle">${esc((n.name || 'Anonim').slice(0, 10))}</text>`;
     }
+    parts.push(
+      `<g class="node-group${sel}" data-node-id="${esc(n.id)}" transform="translate(${p.x},${p.y})"><title>${esc(n.name || 'Anonim')} · ${esc(n.id)}</title>${ring}${body}${more}</g>`
+    );
   }
-
-  for (const n of positioned) {
-    const isRoot = n.parentId === null;
-    const isSelected = n.id === selectedNodeId;
-    const stroke = isSelected
-      ? '#ffffff'
-      : isRoot
-        ? '#f4c76b'
-        : n.method === 'qr'
-          ? '#6ee7b7'
-          : '#f5d89a';
-
-    const fill = isRoot ? '#2a2216' : '#161c2a';
-    const shortName = (n.name || 'Anonim').slice(0, 12);
-
-    svgHtml += `
-      <g class="node-group" data-node-id="${esc(n.id)}" transform="translate(${n.x}, ${n.y})">
-        ${isRoot ? '<circle r="31" fill="rgba(244,199,107,0.14)" />' : ''}
-        <circle class="node-ring" r="24" fill="${fill}" stroke="${stroke}" stroke-width="${isSelected ? 3 : 2}" />
-        <text y="-2" text-anchor="middle" fill="#fff4d6" font-size="10.5" font-weight="600">${esc(shortName)}</text>
-        <text y="11" text-anchor="middle" fill="rgba(246,241,231,0.55)" font-size="8.5">${esc(n.id)}</text>
-        ${n.online ? '<circle class="node-online-dot" cx="17" cy="-17" r="5" fill="#6ee7b7" stroke="#0b0e14" stroke-width="2" />' : ''}
-      </g>
-    `;
+  if (collapsed) {
+    parts.push(`<text class="collapsed-note" x="${width / 2}" y="${height - 8}" text-anchor="middle">Pokazano 3 poziomy; ukryto ${hidden} osób (liczby „+N” pod węzłami).</text>`);
   }
-
-  treeSvg.innerHTML = svgHtml;
-
-  treeSvg.querySelectorAll('.node-group').forEach((g) => {
-    g.addEventListener('click', () => {
-      const id = g.dataset.nodeId;
-      const found = graph.nodes.find((x) => x.id === id);
-      if (found) renderInspector(found);
-    });
-  });
+  treeSvg.innerHTML = parts.join('');
 
   if (selectedNodeId) {
     const updated = graph.nodes.find((x) => x.id === selectedNodeId);
@@ -199,6 +189,19 @@ function renderGraph(graph) {
     renderInspector(graph.nodes[0]);
   }
 }
+
+// One delegated listener instead of one per node.
+treeSvg.addEventListener('click', (e) => {
+  const g = e.target.closest?.('.node-group');
+  if (!g || !lastGraph) return;
+  const found = lastGraph.nodes.find((x) => x.id === g.dataset.nodeId);
+  if (found) {
+    selectedNodeId = found.id;
+    renderInspector(found);
+    treeSvg.querySelectorAll('.node-group.selected').forEach((el) => el.classList.remove('selected'));
+    g.classList.add('selected');
+  }
+});
 
 function adminToken() {
   try {

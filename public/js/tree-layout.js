@@ -14,9 +14,15 @@ export function layoutTree(nodes, { xGap = 36, yGap = 56, pad = 48 } = {}) {
   }
 
   let root = null;
+  for (const n of byId.values()) if (n.parentId == null && !root) root = n;
   for (const n of byId.values()) {
+    if (n === root) continue;
     if (n.parentId != null && byId.has(n.parentId)) byId.get(n.parentId).children.push(n);
-    else if (n.parentId == null) root = n;
+    else if (root) {
+      // Orphan (parent missing or a second root): hang it under the star instead of dropping it.
+      n.parentId = root.id;
+      root.children.push(n);
+    }
   }
 
   const emptyTrunk = { x: 140, y: 120, w: 28, h: 36 };
@@ -45,8 +51,8 @@ export function layoutTree(nodes, { xGap = 36, yGap = 56, pad = 48 } = {}) {
 
   place(root, 0);
   const queue = [root];
-  while (queue.length) {
-    const parent = queue.shift();
+  for (let qi = 0; qi < queue.length; qi += 1) {
+    const parent = queue[qi];
     const parentRow = rowOf.get(parent.id);
     for (const child of parent.children) {
       place(child, parentRow + 1);
@@ -67,7 +73,7 @@ export function layoutTree(nodes, { xGap = 36, yGap = 56, pad = 48 } = {}) {
     const start = (width - rowWidth) / 2 + (rowWidth - used) / 2;
     row.forEach((node, i) => {
       const x = row.length === 1 ? width / 2 : start + i * xGap;
-      placed.push({ id: node.id, x, y, row: r });
+      placed.push({ id: node.id, parentId: node.parentId, x, y, row: r });
     });
   });
 
@@ -80,4 +86,54 @@ export function layoutTree(nodes, { xGap = 36, yGap = 56, pad = 48 } = {}) {
     trunk,
     rows: rows.map((row) => row.map((n) => n.id)),
   };
+}
+
+/**
+ * Above `maxNodes`, keep depth <= maxDepth and give each kept leaf-of-the-cut a `hiddenCount`
+ * (descendants not drawn). Returns the nodes unchanged when small enough. (D17)
+ * @template {{id:any,parentId:any,depth?:number}} T
+ * @param {T[]} nodes
+ * @returns {{nodes:(T & {hiddenCount?:number})[], collapsed:boolean, hidden:number}}
+ */
+export function collapseDeep(nodes, { maxNodes = 2000, maxDepth = 3 } = {}) {
+  if (!Array.isArray(nodes) || nodes.length <= maxNodes) return { nodes: nodes || [], collapsed: false, hidden: 0 };
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const depthOf = new Map();
+  const depth = (n) => {
+    if (depthOf.has(n.id)) return depthOf.get(n.id);
+    // iterative walk up to avoid deep recursion
+    const chain = [];
+    let cur = n;
+    let d = 0;
+    while (cur) {
+      if (depthOf.has(cur.id)) {
+        d = depthOf.get(cur.id);
+        break;
+      }
+      chain.push(cur);
+      const parent = cur.parentId != null ? byId.get(cur.parentId) : null;
+      if (!parent || chain.length > nodes.length) {
+        d = -1;
+        break;
+      }
+      cur = parent;
+    }
+    for (let i = chain.length - 1; i >= 0; i -= 1) {
+      d += 1;
+      depthOf.set(chain[i].id, d);
+    }
+    return depthOf.get(n.id);
+  };
+  const kept = new Map();
+  for (const n of nodes) if (depth(n) <= maxDepth) kept.set(n.id, { ...n, hiddenCount: 0 });
+  let hidden = 0;
+  for (const n of nodes) {
+    if (kept.has(n.id)) continue;
+    hidden += 1;
+    // credit the ancestor at maxDepth
+    let cur = n;
+    while (cur && !kept.has(cur.id)) cur = cur.parentId != null ? byId.get(cur.parentId) : null;
+    if (cur) kept.get(cur.id).hiddenCount += 1;
+  }
+  return { nodes: [...kept.values()], collapsed: true, hidden };
 }

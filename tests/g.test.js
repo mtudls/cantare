@@ -60,3 +60,25 @@ test('G2 a 30-wide and a 500-wide graph keep children below the parent', () => {
   assert.equal(b.placed.length, 501);
   assert.ok(b.rows.length < 40);
 });
+
+test('G3 tree render: diodes toggle, visibility ring, legend below the tree, collapse above 2000', async () => {
+  const { collapseDeep } = await import('../public/js/tree-layout.js');
+  const h = fs.readFileSync('public/admin.html', 'utf8');
+  const j = fs.readFileSync('public/js/admin.js', 'utf8');
+  assert.match(h, /id="diodes-toggle"/);
+  assert.match(h, /Tylko diody/);
+  assert.ok(h.indexOf('id="tree-svg"') < h.indexOf('class="legend"'), 'legend sits below the tree');
+  assert.match(h, /Aplikacja otwarta na ekranie/);
+  assert.match(j, /n\.online && n\.visible/);
+  assert.match(j, /edge-qr/);
+  const nodes = [{ id: 'r', parentId: null }];
+  for (let i = 0; i < 5000; i += 1) nodes.push({ id: `n${i}`, parentId: i < 20 ? 'r' : `n${Math.floor(i / 4)}` });
+  const c = collapseDeep(nodes);
+  assert.equal(c.collapsed, true);
+  assert.equal(c.nodes.length + c.hidden, nodes.length);
+  assert.equal(c.nodes.reduce((a, n) => a + (n.hiddenCount || 0), 0), c.hidden);
+  assert.equal(collapseDeep(nodes.slice(0, 100)).collapsed, false);
+  // orphan is kept under the star, layout stays O(n)
+  const l = layoutTree([{ id: 'r', parentId: null }, { id: 'o', parentId: 'gone' }]);
+  assert.equal(l.placed.length, 2);
+});

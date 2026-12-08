@@ -218,16 +218,48 @@
         position: relative;
         min-height: 420px;
       }
+      .tree-scroll {
+        overflow: auto;
+        flex: 1;
+      }
+      .tree-panel {
+        display: flex;
+        flex-direction: column;
+      }
+      .legend-toggle {
+        cursor: pointer;
+        color: var(--text);
+      }
+      .legend-toggle input {
+        width: 16px;
+        height: 16px;
+        accent-color: var(--gold);
+      }
+      #tree-svg .trunk { fill: #5b3a1e; }
+      #tree-svg .edge { fill: none; stroke-width: 1.6; opacity: 0.75; }
+      #tree-svg .edge-link { stroke: var(--gold); }
+      #tree-svg .edge-qr { stroke: var(--emerald); stroke-dasharray: 5 4; }
+      .star { fill: #f4c76b; stroke: #fff4d6; stroke-width: 1; }
+      .star.off { fill: #8a7445; }
+      .diode.on { fill: #6ee7b7; }
+      .diode.off { fill: #475069; }
+      .vis-ring { fill: none; stroke: #f4c76b; stroke-width: 1.6; }
+      #tree-svg .node-ring { fill: #161c2a; stroke-width: 2; }
+      #tree-svg .node-ring.link { stroke: #f5d89a; }
+      #tree-svg .node-ring.qr { stroke: #6ee7b7; }
+      #tree-svg .node-ring.off { opacity: 0.55; }
+      #tree-svg .nm { fill: #fff4d6; font-size: 10px; font-weight: 600; pointer-events: none; }
+      #tree-svg .more { fill: rgba(246, 241, 231, 0.6); font-size: 9px; }
+      #tree-svg .collapsed-note { fill: var(--muted); font-size: 11px; }
+      #tree-svg .node-group.selected .node-ring,
+      #tree-svg .node-group.selected .diode { stroke: #fff; stroke-width: 2.5; }
       .legend {
-        position: sticky;
-        top: 0;
-        left: 0;
         display: flex;
         flex-wrap: wrap;
         gap: 14px;
         padding: 10px 14px;
         background: rgba(19, 24, 35, 0.92);
-        border-bottom: 1px solid rgba(246, 241, 231, 0.06);
+        border-top: 1px solid rgba(246, 241, 231, 0.06);
         font-size: 0.76rem;
         color: var(--muted);
         z-index: 2;
@@ -352,12 +384,18 @@
 
       <section class="workspace">
         <div class="tree-panel">
+          <div class="tree-scroll">
+            <svg id="tree-svg" height="420" role="img" aria-label="Drzewko zaproszeń"></svg>
+          </div>
           <div class="legend">
+            <label class="legend-item legend-toggle"><input type="checkbox" id="diodes-toggle" /> Tylko diody</label>
+            <span class="legend-item"><svg width="14" height="14" viewBox="-7 -7 14 14"><path class="star on" d="M0,-6L1.6,-2.2L5.7,-1.9L2.6,0.7L3.5,4.9L0,2.7L-3.5,4.9L-2.6,0.7L-5.7,-1.9L-1.6,-2.2Z"/></svg> Założyciel</span>
             <span class="legend-item"><i class="line-sample line-link"></i> Link zaproszenia</span>
             <span class="legend-item"><i class="line-sample line-qr"></i> Kod QR</span>
-            <span class="legend-item">🟢 Online</span>
+            <span class="legend-item"><svg width="14" height="14" viewBox="-7 -7 14 14"><circle class="diode on" r="4"/></svg> Online</span>
+            <span class="legend-item"><svg width="14" height="14" viewBox="-7 -7 14 14"><circle class="diode off" r="4"/></svg> Offline</span>
+            <span class="legend-item"><svg width="16" height="16" viewBox="-8 -8 16 16"><circle class="vis-ring" r="6.5"/><circle class="diode on" r="4"/></svg> Aplikacja otwarta na ekranie</span>
           </div>
-          <svg id="tree-svg" height="420"></svg>
         </div>
 
         <aside class="inspector">
