@@ -260,7 +260,9 @@ function connectAdminWs() {
       dashView.hidden = false;
       authErr.hidden = true;
       if (msg.rootMemberToken) {
-        btnEnterRoot.href = `/?rootToken=${encodeURIComponent(msg.rootMemberToken)}`;
+        // Hand the root token over through same-origin localStorage, never in a URL (access logs).
+        rootMemberToken = msg.rootMemberToken;
+        btnEnterRoot.href = '/';
       }
       if (msg.announcement && announcementInput) {
         announcementInput.value = msg.announcement.text || '';
@@ -318,6 +320,16 @@ loginForm.addEventListener('submit', async (e) => {
   } catch (err) {
     authErr.textContent = err.message || 'Nieprawidłowy PIN.';
     authErr.hidden = false;
+  }
+});
+
+let rootMemberToken = null;
+btnEnterRoot.addEventListener('click', () => {
+  if (!rootMemberToken) return;
+  try {
+    localStorage.setItem('carmen_member_token_v1', rootMemberToken); // sync.js MEMBER_STORAGE_KEY
+  } catch {
+    /* private mode: the link still opens the app */
   }
 });
 

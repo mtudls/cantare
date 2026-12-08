@@ -114,3 +114,10 @@ test('G5 labels editor covers every default label key, guards pokój, lazy', asy
   const { DEFAULT_LABELS } = await import('../public/js/labels.js');
   assert.ok(Object.keys(DEFAULT_LABELS).length > 20);
 });
+
+test('G-fix root member token never travels in a URL', () => {
+  const j = fs.readFileSync('public/js/admin.js', 'utf8');
+  assert.doesNotMatch(j, /rootToken=/);
+  assert.match(j, /localStorage\.setItem\('carmen_member_token_v1'/);
+  assert.match(fs.readFileSync('public/js/sync.js', 'utf8'), /MEMBER_STORAGE_KEY = 'carmen_member_token_v1'/);
+});
