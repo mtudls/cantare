@@ -382,9 +382,14 @@ export function createPackStore({ dataDir, seedFile = DEFAULT_SEED_FILE, isAdmin
 
     const packMatch = /^\/data\/pack\.([A-Za-z0-9_-]+)\.json$/.exec(pathname);
     if (packMatch && req.method === 'GET') {
+      if (packMatch[1] !== packVer) {
+        sendJson(res, 404, { ok: false, error: 'PACK_VERSION_NOT_FOUND', currentUrl: packUrl }, {
+          'Cache-Control': 'no-store',
+        });
+        return true;
+      }
       const etag = `W/"${packVer}"`;
-      const isCurrent = packMatch[1] === packVer;
-      if (isCurrent && req.headers['if-none-match'] === etag) {
+      if (req.headers['if-none-match'] === etag) {
         res.writeHead(304, {
           ETag: etag,
           'Cache-Control': 'public, max-age=31536000, immutable',
@@ -400,7 +405,7 @@ export function createPackStore({ dataDir, seedFile = DEFAULT_SEED_FILE, isAdmin
         'X-Content-Type-Options': 'nosniff',
         Vary: 'Accept-Encoding',
         ETag: etag,
-        'Cache-Control': isCurrent ? 'public, max-age=31536000, immutable' : 'public, max-age=60',
+        'Cache-Control': 'public, max-age=31536000, immutable',
       };
       if (ae.includes('br')) {
         body = packBr;

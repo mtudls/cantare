@@ -172,6 +172,10 @@ test('C3: pack.js merges seed + custom - tombstones, immutable pack.<ver>.json, 
     const p304 = await fetch(`${base}${meta1.url}`, { headers: { 'if-none-match': etag } });
     assert.equal(p304.status, 304);
 
+    // Stale pack version must return 404 (never serve mismatched bytes under an old immutable URL)
+    const pStale = await fetch(`${base}/data/pack.0-stale.json`);
+    assert.equal(pStale.status, 404);
+
     // 2. Unauth admin rejected
     const unauth = await fetch(`${base}/api/admin/carols`, { method: 'POST', body: '{}' });
     assert.equal(unauth.status, 401);
