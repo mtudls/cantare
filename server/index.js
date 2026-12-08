@@ -222,6 +222,12 @@ function resolveInviteOrTicket(token) {
   return { inviter, link: null };
 }
 
+function broadcastSessionState(now = Date.now()) {
+  const seq = session.changed();
+  broadcastToRoom(liveRoom, { type: 'state_sync', state: liveRoom.state, seq, serverTime: now });
+  broadcastAdminSession();
+}
+
 function sessionSockets() {
   return [liveRoom.leaderWs, ...liveRoom.followers].filter((w) => w && w.readyState === WS_OPEN);
 }
@@ -595,6 +601,43 @@ const server = http.createServer((req, res) => {
     const owner = sessionSockets().find((w) => w._isOwner) || null;
     setBaton(owner, 'owner');
     return sendHttpJson(res, 200, { ok: true, ...adminSessionView() });
+  }
+
+  if (pathname === '/api/admin/color-check' && req.method === 'POST') {
+    if (!isAdminAuthorized(req, urlObj)) return sendHttpJson(res, 401, { ok: false, error: 'UNAUTHORIZED' });
+    readJsonBody(req, 4096)
+      .catch(() => ({}))
+      .then((body) => {
+        const now = Date.now();
+        const s = liveRoom.state;
+        if (body && body.stop) {
+          s.colorCheckUntilMs = 0;
+        } else {
+          const stepMs = 3000;
+          s.colorCheckStartMs = now + Math.max(300, session.data.leadMs);
+          s.colorCheckStepMs = stepMs;
+          s.colorCheckUntilMs = s.colorCheckStartMs + stepMs * 3;
+        }
+        broadcastSessionState(now);
+        sendHttpJson(res, 200, { ok: true, colorCheckStartMs: s.colorCheckStartMs, colorCheckUntilMs: s.colorCheckUntilMs, serverTime: now });
+      });
+    return;
+  }
+
+  if (pathname === '/api/admin/session' && req.method === 'POST') {
+    if (!isAdminAuthorized(req, urlObj)) return sendHttpJson(res, 401, { ok: false, error: 'UNAUTHORIZED' });
+    readJsonBody(req, 4096)
+      .catch(() => null)
+      .then((body) => {
+        if (!body || typeof body !== 'object') return sendHttpJson(res, 400, { ok: false, error: 'INVALID_JSON' });
+        const err = session.setSchedule({ startAt: body.startAt, endAt: body.endAt, leadMs: body.leadMs });
+        if (err) return sendHttpJson(res, 400, { ok: false, error: 'BAD_SCHEDULE', message: err });
+        const payload = { type: 'schedule', schedule: session.schedule(), serverTime: Date.now() };
+        for (const w of sessionSockets()) sendJson(w, payload);
+        broadcastAdminSession();
+        sendHttpJson(res, 200, { ok: true, ...adminSessionView() });
+      });
+    return;
   }
 
   if (pathname === '/api/admin/session' && req.method === 'GET') {
@@ -1187,17 +1230,11 @@ wss.on('connection', (ws) => {
           s.kamertonAtServerMs = now + Math.max(120, sessionLeadMs);
           break;
         }
-        case 'color_check': {
-          const stepMs = 3000;
-          const startAt = now + Math.max(300, sessionLeadMs);
-          s.colorCheckStartMs = startAt;
-          s.colorCheckStepMs = stepMs;
-          s.colorCheckUntilMs = startAt + stepMs * 3;
-          break;
-        }
+        case 'color_check':
         case 'stop_color_check': {
-          s.colorCheckUntilMs = 0;
-          break;
+          // Admin only (D9): POST /api/admin/color-check.
+          sendJson(ws, { type: 'error', code: 'ADMIN_ONLY', message: 'Test kolorów uruchamia tylko administrator.' });
+          return;
         }
         default:
           return;

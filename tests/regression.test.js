@@ -114,9 +114,9 @@ test('1-byte heartbeat, unlimited links, name/anon login, 12-letter transfer, an
   guestAReopen.send(JSON.stringify({ type: 'join_room', code: roomCreated.code }));
   await guestAReopen.nextMsg((m) => m.type === 'room_joined');
 
+  // Colour check is admin-only now (D9): the leader is refused, the admin endpoint broadcasts.
   rootWs.send(JSON.stringify({ type: 'leader_action', action: 'color_check' }));
-  const cc = await guestAReopen.nextMsg((m) => m.type === 'state_sync' && m.state.colorCheckUntilMs > 0);
-  assert.equal(cc.state.colorCheckStepMs, 3000);
+  assert.equal((await rootWs.nextMsg((m) => m.type === 'error')).code, 'ADMIN_ONLY');
 
   // Admin announcement broadcast
   const annRes = await fetch(`${BASE}/api/admin/announcement`, {

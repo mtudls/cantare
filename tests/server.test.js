@@ -198,3 +198,36 @@ test('conductor hand-off: owner ticket, borrow, claim, reclaim, single-use, stal
     await srv.stop();
   }
 });
+
+test('admin-only colour check and schedule endpoint', async () => {
+  const srv = await startServer({ ADMIN_KEY: KEY, ENV_FILE: '/nonexistent' });
+  const H = { 'x-admin-key': KEY };
+  try {
+    const admin = await srv.openWs();
+    admin.sendJson({ type: 'admin_subscribe', adminKey: KEY });
+    const { rootMemberToken } = await admin.nextMsg((m) => m.type === 'admin_graph_update');
+    const singer = await srv.openWs();
+    singer.sendJson({ type: 'auth_member', memberToken: rootMemberToken });
+    await singer.nextMsg((m) => m.type === 'session_joined');
+
+    assert.equal((await post(srv.base, '/api/admin/color-check', {})).status, 401);
+    const cc = await json(await post(srv.base, '/api/admin/color-check', {}, H));
+    assert(cc.colorCheckStartMs - cc.serverTime >= 2500, 'colour check uses the lead time');
+    const sync = await singer.nextMsg((m) => m.type === 'state_sync' && m.state.colorCheckUntilMs > 0);
+    assert.equal(sync.state.colorCheckStepMs, 3000);
+    assert.equal(sync.state.colorCheckUntilMs - sync.state.colorCheckStartMs, 9000);
+    await post(srv.base, '/api/admin/color-check', { stop: true }, H);
+    await singer.nextMsg((m) => m.type === 'state_sync' && m.state.colorCheckUntilMs === 0);
+
+    const bad = await post(srv.base, '/api/admin/session', { startAt: '2026-12-09T07:00:00Z', endAt: '2026-12-09T06:00:00Z' }, H);
+    assert.equal(bad.status, 400);
+    const ok = await json(await post(srv.base, '/api/admin/session', { startAt: '2026-12-09T05:00:00Z', endAt: null, leadMs: 15000 }, H));
+    assert.equal(ok.schedule.leadMs, 15000);
+    const sch = await singer.nextMsg((m) => m.type === 'schedule');
+    assert.equal(sch.schedule.startAt, Date.parse('2026-12-09T05:00:00Z'));
+    admin.close();
+    singer.close();
+  } finally {
+    await srv.stop();
+  }
+});

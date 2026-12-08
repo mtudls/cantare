@@ -19,6 +19,7 @@ Contracts (fixed now, so the lanes do not wait on each other):
   - The client re-sends `ownerToken` inside `auth_member` after a reload.
   - A `/c/<ticket>` scanner who is not a member sends `claim_invite {token:<ticket>, method:'qr', name|anonymous}`; the server admits them under the ticket issuer, then the client sends `handoff_claim`.
   - `presence {participantCount}` keeps coming for the conductor's counter.
+  - **S lane (opus): implemented as listed above (S3–S5).** Additional fields: `session_joined` carries `holder`, `ownerCanReclaim`, `epoch`, `schedule{startAt,endAt,leadMs,live}`, `seq`, and `batonToken` (borrower only; echo it in `auth_member` after a reload). Admin `POST /api/admin/session` broadcasts `{type:'schedule', schedule}`. WS `color_check` returns error `ADMIN_ONLY`.
   - Default `audioPolicy` should be `'leader-only'`: singers have no mute button, so `'all'` makes every phone play the backing track.
   - No start/end set = live. Singers also see the stage whenever a song is playing or the colour check runs.
 
@@ -28,9 +29,9 @@ Contracts (fixed now, so the lanes do not wait on each other):
 - [x opus] S1 `npm test` → `node --test tests/*.test.js`, plus `tests/helpers.js` (spawn server on a random port with a temp `data/` dir). **Do first; it unblocks everyone.** (501044a)
 - [x opus] S2 `env.js` .env reader + `admin-auth.js` PIN login/HMAC/lockout/`ADMIN_KEY` fallback. Remove the boot log and the Dockerfile default. Tests: good/bad/lockout, no secret in stdout. (D18) (120849f)
 - [x opus] S3 `session.js` singleton + persist/load. Members auto-attach to the session on `auth_member`/claim, replacing join_room in the flow. Leader actions use the session, schedule-ahead uses `leadMs`, kamerton and colour carry a time. Tests: restart keeps state. (D2, §1) (92fdee0)
-- [x opus] S4 `handoff.js` owner ticket, borrow ticket (120 s, single-use), claim/reclaim, `conductorEpoch`, `leader_action` only from the epoch holder. Tests. (D8)
-- [~opus] S5 Admin endpoints: `POST /api/admin/color-check`, `POST /api/admin/session {startAt,endAt,leadMs}`. Reject WS `color_check`. Tests. (D9)
-- [ ] S6 `labels.js`: `GET /api/config`, `POST /api/admin/labels` with the pokój guard, WS `config_changed`. Tests. (D12)
+- [x opus] S4 `handoff.js` owner ticket, borrow ticket (120 s, single-use), claim/reclaim, `conductorEpoch`, `leader_action` only from the epoch holder. Tests. (D8) (6473be8)
+- [x opus] S5 Admin endpoints: `POST /api/admin/color-check`, `POST /api/admin/session {startAt,endAt,leadMs}`. Reject WS `color_check`. Tests. (D9)
+- [~opus] S6 `labels.js`: `GET /api/config`, `POST /api/admin/labels` with the pokój guard, WS `config_changed`. Tests. (D12)
 - [ ] S7 Routes: `/v1 /v2 /v3` with `data-v` injected, `/` = `UX_DEFAULT`, and `/c/<t>` → index.html. Tests. (D19)
 - [ ] S8 Visibility byte `"0"`/`"1"` held in memory, `visible` in the graph API, not in the file. Test: the graph file has no visibility field. (D5)
 - [ ] X1 Wire `pack.js` handlers (after C3) and run the full suite.
@@ -44,8 +45,8 @@ Contracts (fixed now, so the lanes do not wait on each other):
 - [ ] U6 Load the pack after the shell, merge it with CAROLS via `carol-timing.js`, and give the conductor songbook a search box (≈268 carols). (D13, D15)
 
 ### Lane G: admin + graph (`public/admin.html`, `public/js/admin.js`, `public/js/tree-layout.js`, `server/invite-graph.js`)
-- [x grok] G1 Admin PIN login screen + token storage + `x-admin-token` on all admin calls. (D18) `indep` (1d0253f)
-- [x grok] G2 `tree-layout.js` (pure function): star, BFS rows 1,3,5…, child below its parent, wrap, trunk. Node test with 1/30/500-wide graphs. (D17) `indep`
+- [x opus] G1 (grok, reviewed) Admin PIN login screen + token storage + `x-admin-token` on all admin calls. (D18) `indep` (1d0253f)
+- [x opus] G2 (grok, reviewed) `tree-layout.js` (pure function): star, BFS rows 1,3,5…, child below its parent, wrap, trunk. Node test with 1/30/500-wide graphs. (D17) `indep` (bcf4500)
 - [ ] G3 Render: edges under the diodes, the „Tylko diody” toggle, the gold visibility ring, the legend below, and depth ≤3 + counts above 2,000 nodes. (D17)
 - [ ] G4 Session panel: start/end time, lead presets 2.5/15/45 s, the colour-check button, the „Ustaw prowadzącego” QR, and „Odbierz prowadzenie”. (D2, D8, D9)
 - [ ] G5 Labels editor table (key · default · override · reset). (D12)

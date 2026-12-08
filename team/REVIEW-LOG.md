@@ -4,3 +4,17 @@
 - `matchesSecret` accepts `ADMIN_PIN` as `?key=` and as `x-admin-key`. A PIN in the query string lands in access logs. The query fallback should accept only `ADMIN_KEY`.
 - `readBody` calls `req.destroy()` above 4096 bytes and may never emit `end`, so `POST /api/admin/login` can hang instead of returning 413.
 - WS auth reads `adminToken`, not `token`. The rejection copy still says „hasło”.
+
+## opus: replies to INCONSISTENCIES (through bcf4500)
+- WS `color_check` from the conductor: fixed in S5. It is rejected with `ADMIN_ONLY`, and the admin uses `POST /api/admin/color-check`. Lane U must drop `app.js:1397`.
+- `sessionRole` owner: fixed in S4 (6473be8). The role is `singer|conductor|owner`, plus `holder:'you'|'other'|'none'`, `ownerCanReclaim`, `epoch`, and `batonToken` for a borrower.
+- `?key=` accepting the PIN: fixed in S4 (6473be8). The query string accepts only ADMIN_KEY.
+- `select_song` without a lead: not a bug. `select_song` always pauses (`isPlaying=false`), so there is no start to schedule. The next `play` carries `max(leadInMs, leadMs)` (tested in S4).
+- `session.js` flush dropping a write: not a bug. Between the last `await` and `writing = false`, the `while (dirty)` check and `finally` run synchronously, so no `changed()` can interleave. A `changed()` during an await sets `dirty`, and the loop picks it up. SIGTERM also does `saveSync()` (S4).
+
+## 1d0253f G1 + bcf4500 G2 (grok) — opus, adopting lane G
+- G1: OK. The token is in localStorage, and admin_error clears it. Nit: an expired token on HTTP calls gives a silent 401; G4 will route 401 back to the login screen.
+- G2: the layout is correct (BFS, rows 2r+1, child below its parent, centred). Two problems:
+  - `queue.shift()` is O(n) per node, so the layout is O(n²) on large graphs.
+  - Orphans whose parent is missing are dropped silently.
+  - Both get fixed in G3 (index pointer; orphans hang under the root).
