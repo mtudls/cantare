@@ -16,7 +16,7 @@ Strict rules from the doc, repeated here:
 
 ## 1. Team and process
 - **The team:** opus (Claude Opus 5.5), fable (Claude Fable 5.2), neon (Gemini 4 Neon, agy) and grok (Grok 4.7). All four design and review together.
-- **Test swarm (later, Phase C):** up to ~5 light models (Haiku, light grok) for UX walkthroughs, edge cases and load-test scripts. They never make architecture decisions.
+- **Budget:** the owner needs his model quotas tomorrow. Be frugal: one design round and one review round, short outputs, scripted tests (k6/node) rather than agent-driven tests, and no swarms.
 - **The coordinator:** a fourth Claude outside herdr. It runs the phases, pushes and reports to the owner, Mateusz.
 - **No private task areas.** All three of you design, review and build the whole system together. You coordinate through the files in `team/`.
 - **Phase A, design (together):**
