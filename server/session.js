@@ -10,6 +10,8 @@ export const LEAD_MAX_MS = 60000;
 export const APP_VER = 17;
 /** Scale mode (phones poll every 10-15 s): any scheduled start is at least this far ahead (S14). */
 export const SCALE_MIN_LEAD_MS = 30000;
+/** hybrid/cue need a polling client (U7). Off unless the deploy sets CANTARE_ENABLE_CUE=1 (gate pass 3). */
+export const cueEnabled = () => process.env.CANTARE_ENABLE_CUE === '1';
 
 export function clampLead(ms) {
   const n = Number(ms);
@@ -53,6 +55,7 @@ export function createSession({ dataDir, initialState }) {
     const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
     data = { ...data, ...saved, state: { ...initialState(), ...(saved.state || {}) }, appVer: APP_VER };
     data.leadMs = clampLead(data.leadMs);
+    if (!cueEnabled()) data.syncMode = 'ws'; // a saved scale mode never strands singers on a build without polling
   } catch {
     /* first boot or unreadable: defaults */
   }
@@ -128,11 +131,15 @@ export function createSession({ dataDir, initialState }) {
         effectiveLeadMs: api.effectiveLeadMs(),
         live: api.isLive(),
         syncMode: data.syncMode,
+        cueEnabled: cueEnabled(),
       };
     },
     /** @returns {string|null} error message */
     setSchedule({ startAt, endAt, leadMs, syncMode } = {}) {
       if (syncMode !== undefined && !['ws', 'hybrid', 'cue'].includes(syncMode)) return 'Nieznany tryb synchronizacji.';
+      if (syncMode !== undefined && syncMode !== 'ws' && !cueEnabled()) {
+        return 'Ta wersja synchronizuje tylko na żywo (WebSocket). Tryby „Mieszany” i „Orszak” są wyłączone.';
+      }
       const s = startAt === undefined ? data.startAt : parseTime(startAt);
       const e = endAt === undefined ? data.endAt : parseTime(endAt);
       if (s !== null && e !== null && e <= s) return 'Koniec musi być po początku.';

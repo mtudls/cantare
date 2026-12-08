@@ -557,7 +557,7 @@ test('S11 POST /api/hb: text or JSON body, online + visible in admin graph, memo
 });
 
 test('S10 syncMode: ws default, hybrid caps singer sockets at WS_MAX (use_cue), cue moves all singers; owner keeps WS', async () => {
-  const srv = await startServer({ ADMIN_KEY: KEY, ENV_FILE: '/nonexistent', WS_MAX: '2' });
+  const srv = await startServer({ ADMIN_KEY: KEY, ENV_FILE: '/nonexistent', WS_MAX: '2', CANTARE_ENABLE_CUE: '1' });
   const H = { 'x-admin-key': KEY };
   try {
     const admin = await srv.openWs();
@@ -599,7 +599,7 @@ test('S10 syncMode: ws default, hybrid caps singer sockets at WS_MAX (use_cue), 
 
 test('S14 scale mode: pollHint 30 s idle / 12.5 s near a start, lead >= 30 s, Dyrygent refused in cue mode; ws mode unchanged', async () => {
   const { decodeCue } = await import('../public/js/cue.js');
-  const srv = await startServer({ ADMIN_KEY: KEY, ENV_FILE: '/nonexistent' });
+  const srv = await startServer({ ADMIN_KEY: KEY, ENV_FILE: '/nonexistent', CANTARE_ENABLE_CUE: '1' });
   const H = { 'x-admin-key': KEY };
   const cue = async () => decodeCue(new Uint8Array(await (await fetch(`${srv.base}/cue.bin`)).arrayBuffer()));
   try {
@@ -626,5 +626,37 @@ test('S14 scale mode: pollHint 30 s idle / 12.5 s near a start, lead >= 30 s, Dy
     o.close();
   } finally {
     await srv.stop();
+  }
+});
+
+test('bcbee65-fix: hybrid/cue refused unless CANTARE_ENABLE_CUE=1; schedule reports cueEnabled; saved scale mode falls back to ws', async () => {
+  const srv = await startServer({ ADMIN_KEY: KEY, ENV_FILE: '/nonexistent' });
+  const H = { 'x-admin-key': KEY };
+  try {
+    for (const mode of ['hybrid', 'cue']) {
+      const r = await post(srv.base, '/api/admin/session', { syncMode: mode }, H);
+      assert.equal(r.status, 400, mode);
+    }
+    const st = await json(await fetch(`${srv.base}/api/admin/session`, { headers: H }));
+    assert.equal(st.schedule.syncMode, 'ws');
+    assert.equal(st.schedule.cueEnabled, false);
+    assert.equal((await post(srv.base, '/api/admin/session', { syncMode: 'ws', leadMs: 3000 }, H)).status, 200);
+  } finally {
+    await srv.stop();
+  }
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const { createSession } = await import('../server/session.js');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cantare-cue-off-'));
+  try {
+    fs.writeFileSync(path.join(dir, 'session.json'), JSON.stringify({ syncMode: 'cue', leadMs: 30000 }));
+    const prev = process.env.CANTARE_ENABLE_CUE;
+    delete process.env.CANTARE_ENABLE_CUE;
+    const s = createSession({ dataDir: dir, initialState: () => ({}) });
+    assert.equal(s.data.syncMode, 'ws');
+    if (prev !== undefined) process.env.CANTARE_ENABLE_CUE = prev;
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
   }
 });

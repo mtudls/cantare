@@ -99,6 +99,7 @@ test('G4 session panel: schedule, lead presets, admin colour check, owner QR, re
   assert.match(j, /import\('\.\/admin-session\.js'\)/);
   for (const ep of ['/api/admin/session', '/api/admin/color-check', '/api/admin/owner-ticket', '/api/admin/reclaim']) assert.ok(m.includes(ep), ep);
   assert.match(m, /id="ss-sync"/);
+  assert.ok(m.includes('opt.disabled = !sch.cueEnabled'), 'scale modes disabled unless the server enables them');
   assert.ok(m.includes("syncMode: $('ss-sync').value"));
   for (const ms of [2500, 30000, 45000, 60000]) assert.ok(m.includes(`ms: ${ms}`), String(ms));
   assert.match(m, /Odbierz prowadzenie/);

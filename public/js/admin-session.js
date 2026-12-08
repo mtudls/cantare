@@ -165,6 +165,10 @@ export function mountSessionAdmin(root, { getAuthHeaders, onUnauthorized } = {})
     if (document.activeElement !== $('ss-start')) $('ss-start').value = toLocalInput(sch.startAt);
     if (document.activeElement !== $('ss-end')) $('ss-end').value = toLocalInput(sch.endAt);
     if (document.activeElement !== $('ss-lead-custom')) markLead(sch.leadMs);
+    // hybrid/cue only when the server has a polling client enabled (CANTARE_ENABLE_CUE=1).
+    for (const opt of $('ss-sync').options) {
+      if (opt.value !== 'ws') opt.disabled = !sch.cueEnabled;
+    }
     if (sch.syncMode && document.activeElement !== $('ss-sync')) $('ss-sync').value = sch.syncMode;
   }
 
