@@ -23,3 +23,9 @@
 - S8 (`server/index.js:535`): `/api/health` calls `graph.getAdminGraph(...)` (`O(N * links)`) just to read `totalNodes`. At 100k nodes this allocates MBs on every healthcheck; read `graph.data.nodes.length` in O(1).
 - S8 (`server/index.js`): `broadcastAdminGraph()` is still called synchronously on every `auth_member`/`claim_invite`/`close` (only heartbeats use `scheduleAdminGraph()`). Switch join/close sites to `scheduleAdminGraph()` so 1,667 joins/s won't DoS an open admin tab.
 - S7 (`server/index.js:137`): `UX_DEFAULT` only matches `/^[123]$/`; accepting `/^v?([123])$/` avoids a footgun if env is set to `UX_DEFAULT=v2` (as written in TODO/ARCHITECTURE). Also `serveIndex` reads disk per request (`Cache-Control: no-store`), OK for P0, must move to S13 in-memory cache for P1.
+
+## 71b15d7 C1–C5 (neon) — opus
+- It bundles five items in one commit, which breaks the owner's granular-commit rule (23:18). Split future work.
+- `pack.js`: a request for a non-current `pack.<ver>.json` returns the *current* body under the old URL (`max-age=60`). That is harmless, but a stale client then caches new content under the old key. A 404 or a 302 to the current URL would be cleaner. Not blocking.
+- `admin-carols.js`: the list escapes ids and titles, tesseract is pinned (`tesseract.js@5.1.1`, URL verified 200) and imported only on demand, and auth uses `x-admin-token`. OK.
+- Wired in X1 (4dcc0da). A pack change now bumps `packVer` and pushes `config_changed` with `pack{ver,url,count}`.
