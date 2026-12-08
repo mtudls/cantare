@@ -39,3 +39,68 @@ export function decodeCue(buf) {
     kamertonAtMs: v.getFloat64(40, true),
   };
 }
+
+/** Hand-timed carols have fixed numbers (server/pack.js HAND_TIMED_CAROLS). */
+export const TIMED_CAROL_IDS = {
+  1: 'cicha-noc',
+  2: 'wsrod-nocnej-ciszy',
+  3: 'bog-sie-rodzi',
+  4: 'przybiezeli-do-betlejem',
+  5: 'lulajze-jezuniu',
+};
+
+const COLOUR_STEP_MS = 3000;
+
+/**
+ * A decoded cue as the v016 room state the stage already understands, so the poller and the WS
+ * share ONE late-join path: position = f(startBeat, startedAtServerMs, bpm·tempo, server clock).
+ * @param {ReturnType<typeof decodeCue>} c
+ * @param {string|null} songId resolved from c.carolNo (null = unknown yet)
+ */
+export function cueToState(c, songId) {
+  const colour = c.colourStartMs > 0;
+  return {
+    songId: songId || TIMED_CAROL_IDS[c.carolNo] || `#${c.carolNo}`,
+    mode: c.mode,
+    isPlaying: c.playing,
+    startBeat: c.anchorBeat,
+    startedAtServerMs: c.anchorMs,
+    bpm: c.bpm,
+    tempoScale: c.tempoScale,
+    manualLineIndex: c.line,
+    manualWordIndex: c.word,
+    showChords: c.showChords,
+    audioPolicy: c.audioPolicy,
+    kamertonNonce: c.kamertonNonce,
+    kamertonAtServerMs: c.kamertonAtMs,
+    colorCheckStartMs: colour ? c.colourStartMs : 0,
+    colorCheckStepMs: COLOUR_STEP_MS,
+    colorCheckUntilMs: colour ? c.colourStartMs + COLOUR_STEP_MS * 3 : 0,
+  };
+}
+
+/** Parse Cloudflare's /cdn-cgi/trace body: `ts=1765256400.123` (seconds) -> epoch ms, or null. */
+export function parseTraceTs(text) {
+  const m = /(?:^|\n)ts=(\d+(?:\.\d+)?)/.exec(String(text || ''));
+  return m ? Math.round(Number(m[1]) * 1000) : null;
+}
+
+/**
+ * NTP-style offset from samples {t0, t1 (local ms, send/receive), server (ms)}; the min-RTT sample wins.
+ * @returns {{offsetMs:number, rttMs:number}|null}
+ */
+export function bestOffset(samples) {
+  let best = null;
+  for (const s of samples) {
+    const rtt = Math.max(0, s.t1 - s.t0);
+    if (!best || rtt < best.rttMs) best = { rttMs: rtt, offsetMs: Math.round(s.server - (s.t0 + rtt / 2)) };
+  }
+  return best;
+}
+
+/** Next poll delay: the server hint with jitter (±2.5 s at >=10 s, else ±15 %). */
+export function nextPollDelay(pollMs, rnd = Math.random) {
+  const base = Math.max(500, pollMs || 1000);
+  const j = base >= 10000 ? 2500 : base * 0.15;
+  return Math.round(base - j + rnd() * 2 * j);
+}

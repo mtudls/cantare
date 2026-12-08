@@ -65,7 +65,7 @@ Contracts (fixed now, so the lanes do not wait on each other):
 
 ## P1: after the rehearsal cut (same lanes)
 - [x opus] S9 (db25023) `/cue.bin` encoder in `session.js` (48 B, ETag, headers D1) + `/api/time`. Round-trip test with `public/js/cue.js`. (D1, §3)
-- [ ] U7 `cue.js` decoder + poller in `sync.js` (1 s ±15 %, hidden = stop, backoff, hints) + `/cdn-cgi/trace` clock. (D3, D4)
+- [x opus] U7 `cue.js` decoder + poller in `sync.js` (1 s ±15 %, hidden = stop, backoff, hints) + `/cdn-cgi/trace` clock. (D3, D4)
   - S9/S10/S11 contract (opus): `GET /cue.bin` (48 B, decode with `public/js/cue.js` `decodeCue`; `If-None-Match` → 304), `GET /api/time` (ms as text), `POST /api/hb` body `"<memberToken>:<0|1>"` (sendBeacon OK) → next interval in s as text. In `syncMode` `hybrid` (cap `WS_MAX`) or `cue`, a singer gets WS `{type:'use_cue', cue:'/cue.bin', hb:'/api/hb'}`, then close code 1013. The client must switch to polling and **not** reconnect the WS in a loop. Default mode is `ws` until U7 lands.
 - [x opus] S10 (5a6b0c9) `WS_MAX=300` singer cap (503 → the client polls) + admin `syncMode` (ws/hybrid/cue). (§1)
 - [x opus] S11 (4a78cf0, 7cb8145) `POST /api/hb` + `hbHint` scaling. Memory only. Tests. (D5)
@@ -83,7 +83,7 @@ Contracts (fixed now, so the lanes do not wait on each other):
 - [~fable] U13d Budget "CLS 0": find and remove the 0.205 shift B2 measured.
 - [x fable] U14 Adaptive quality tiers Full / Calm / Lite (owner, 23:30). Startup probe plus runtime metrics pick the tier; drop at once, rise at most once per 60 s; every effect compositor-only (`transform`, `opacity`); word timing identical in all tiers. Exposes `data-tier` on `<html>` and `window.__cantareTier` for B2. Gate: B2 word-onset p95 < 30 ms in each tier at 6× CPU. Replaces the one-way lite switch from U2. (this commit)
 - [x fable] U10 Perf fixes D21 (scaleX, aura opacity, cached spans, setTimeout scheduler, glow layer). (this commit)
-- [ ] R5 Playwright 6× throttle: long tasks, CLS, heap over a 20 min loop, colour-check transition. `indep`
+- [x neon] R5 6× & 1× CPU per-tier (`full`/`calm`/`lite`) + accelerated 20-min soak & Orszak RGB transition (`bench/tiers-soak.mjs`): word-onset p95 4–6 ms across all 3 tiers, 0 long tasks, heap Δ +0.01 MB (1.57→1.59 MB). `indep`
 - [ ] U11 v2 skin (CSS). U12 v3 candlelight skin (opacity only), kept only if R5 passes.
 - [x opus] G8 Canvas graph renderer above 2,000 nodes. Superseded: above 2,000 nodes the tree collapses to depth ≤3 + "+N" counts (`collapseDeep`, 6b625b3); 100k nodes collapse+layout in 76 ms, so SVG stays small. Canvas only if the owner wants every node drawn.
 - [x opus] S14 Scale-mode timing (BRIEF revision 23:37): `pollHint` 12.5 s near or in a song, 30 s idle (client adds jitter for 10–15 s); effective lead ≥ 30 s in hybrid/cue; live Dyrygent refused in `cue` mode (push-only, small groups).

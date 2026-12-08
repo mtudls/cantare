@@ -1,5 +1,7 @@
 // Cantare — WebSocket Sync Client (kalibracja zegara + graf zaproszeń bez śledzenia urządzeń)
 
+import { decodeCue, cueToState, parseTraceTs, bestOffset, nextPollDelay, TIMED_CAROL_IDS } from './cue.js';
+
 const ROOM_STORAGE_KEY = 'carmen_session_v1';
 const MEMBER_STORAGE_KEY = 'carmen_member_token_v1';
 const OWNER_STORAGE_KEY = 'cantare_owner_token_v1';
@@ -30,6 +32,23 @@ export class SyncClient {
     this.authed = false;
     this._visTimer = null;
     this._lastVisSentAt = 0;
+
+    // Cue plane (U7): polling /cue.bin when the server says use_cue, or as a fallback while the WS is down.
+    this._cueMode = false; // server told us to poll (use_cue): do not reconnect the WS in a loop
+    this._cuePolling = false;
+    this._cueTimer = null;
+    this._cueKey = null; // seq.flags of the last applied cue
+    this._cuePollMs = 1000;
+    this._cueFailures = 0;
+    this._cueAbort = null;
+    this._cueHbTimer = null;
+    this._cueHbMs = 30000;
+    this._cueClockAt = 0;
+    this._cueConfigVer = null;
+    this._sessionSeen = false;
+    this._carolIds = new Map(Object.entries(TIMED_CAROL_IDS).map(([n, id]) => [Number(n), id]));
+    this._packLoad = null;
+    this._noTrace = false;
 
     if (typeof document !== 'undefined') {
       // Page Visibility bit for the admin ring: one byte, sent at once (2 s debounce), no PII
@@ -113,6 +132,7 @@ export class SyncClient {
         this._lastVisSentAt = Date.now();
         this.ws.send('0');
       }
+      if (this._cuePolling) this._cueBeat(false, true);
       return;
     }
     const wait = Math.max(0, 2000 - (Date.now() - this._lastVisSentAt));
@@ -170,6 +190,7 @@ export class SyncClient {
     this.ws.addEventListener('open', () => {
       this.connected = true;
       this._reconnectAttempt = 0;
+      if (this._cuePolling && !this._cueMode) this.stopCuePolling();
       this._pingSamples = [];
       this.handlers.onConnectionChange?.(true);
 
@@ -262,6 +283,7 @@ export class SyncClient {
           if (msg.batonToken) this.saveBatonToken(msg.batonToken);
           else if (msg.holder !== 'you' && this.batonToken) this.saveBatonToken(null);
           if (typeof msg.epoch === 'number') this.epoch = msg.epoch;
+          this._sessionSeen = true;
           this.handlers.onSessionJoined?.(msg);
           break;
         case 'baton':
@@ -276,6 +298,11 @@ export class SyncClient {
           break;
         case 'schedule':
           if (msg.schedule) this.handlers.onConfigChanged?.(msg.schedule);
+          break;
+        case 'use_cue':
+          // S10: the server caps singer sockets; this phone follows the cached cue instead.
+          this._cueMode = true;
+          this.startCuePolling();
           break;
         case 'room_joined':
           this.roomCode = msg.code;
@@ -315,6 +342,11 @@ export class SyncClient {
       this.connected = false;
       this.authed = false;
       clearTimeout(this._hbTimer);
+      if (this._cueMode) {
+        // Polling owns the link now; the LED follows the polls.
+        this.connected = this._cueFailures === 0;
+        return;
+      }
       this.handlers.onConnectionChange?.(false);
       this._scheduleReconnect();
     });
@@ -326,6 +358,8 @@ export class SyncClient {
 
   _scheduleReconnect() {
     clearTimeout(this._reconnectTimer);
+    // WS keeps failing (saturated cell, proxy): follow the cached cue meanwhile, keep retrying the WS.
+    if (this._reconnectAttempt >= 3 && this.memberToken && !this._cuePolling) this.startCuePolling();
     const delay = Math.min(8000, 600 * Math.pow(1.6, this._reconnectAttempt));
     this._reconnectAttempt += 1;
     this._reconnectTimer = setTimeout(() => this.connect(), delay);
@@ -429,6 +463,13 @@ export class SyncClient {
    * system-clock step) and ask for the current state, so the lyric jumps to the right word at once.
    */
   resync() {
+    if (this._cuePolling) {
+      this._cueClockAt = 0; // fresh clock samples after a freeze
+      this._cueKey = null; // re-apply the current cue even if unchanged
+      this._pollCueSoon(0);
+      this._cueBeat(true);
+      if (this._cueMode) return;
+    }
     if (this.ws && this.ws.readyState === WebSocket.OPEN) {
       this._pingSamples = [];
       for (let i = 0; i < 4; i += 1) setTimeout(() => this._sendPing(), i * 120);
@@ -460,5 +501,190 @@ export class SyncClient {
       action,
       ...extra,
     });
+  }
+
+  // ==================== Cue plane (U7, D1/D3/D4/S14) ====================
+
+  /** Start following GET /cue.bin. Idempotent. */
+  startCuePolling() {
+    if (this._cuePolling) return;
+    this._cuePolling = true;
+    this._cueKey = null;
+    this._cueFailures = 0;
+    this._cueClockAt = 0;
+    this._pollCueSoon(0);
+    this._cueBeat(true);
+  }
+
+  stopCuePolling() {
+    this._cuePolling = false;
+    clearTimeout(this._cueTimer);
+    clearTimeout(this._cueHbTimer);
+    this._cueAbort?.abort();
+  }
+
+  _pollCueSoon(ms) {
+    clearTimeout(this._cueTimer);
+    if (!this._cuePolling) return;
+    this._cueTimer = setTimeout(() => this._pollCue(), ms);
+  }
+
+  _hidden() {
+    return typeof document !== 'undefined' && document.hidden;
+  }
+
+  async _pollCue() {
+    if (!this._cuePolling) return;
+    if (this._hidden()) return; // no polling in the background; resync() restarts it
+    if (!this._cueClockAt || Date.now() - this._cueClockAt > 5 * 60 * 1000) await this._cueClock();
+    const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    this._cueAbort = ctl;
+    const timer = setTimeout(() => ctl?.abort(), 4000);
+    try {
+      // no-cache = revalidate with the browser's stored ETag: a 304 costs ~no bytes.
+      const res = await fetch('/cue.bin', { cache: 'no-cache', signal: ctl?.signal });
+      if (!res.ok) throw new Error(`cue ${res.status}`);
+      const cue = decodeCue(new Uint8Array(await res.arrayBuffer()));
+      if (!cue) throw new Error('cue decode');
+      this._cueFailures = 0;
+      this._cuePollMs = cue.pollMs || 1000;
+      if (cue.hbMs) this._cueHbMs = cue.hbMs;
+      if (!this.connected) {
+        this.connected = true;
+        this.handlers.onConnectionChange?.(true);
+      }
+      this.lastHeartbeatAt = Date.now();
+      this.handlers.onHeartbeat?.(this.lastHeartbeatAt);
+      await this._applyCue(cue);
+      this._pollCueSoon(nextPollDelay(this._cuePollMs));
+    } catch {
+      this._cueFailures += 1;
+      if (this._cueFailures === 2 && this._cueMode) {
+        this.connected = false;
+        this.handlers.onConnectionChange?.(false);
+      }
+      // Back off x1.5 from 2 s, never beyond the server's interval.
+      const back = Math.min(Math.max(this._cuePollMs, 2000), 2000 * Math.pow(1.5, this._cueFailures - 1));
+      this._pollCueSoon(nextPollDelay(back));
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async _applyCue(cue) {
+    if (cue.configVer !== this._cueConfigVer) {
+      const first = this._cueConfigVer === null;
+      this._cueConfigVer = cue.configVer;
+      if (!first || this._cueMode) this._fetchConfig();
+    }
+    const key = `${cue.seq}.${cue.colourCheck ? 1 : 0}.${cue.playing ? 1 : 0}.${cue.live ? 1 : 0}`;
+    if (key === this._cueKey) return;
+    this._cueKey = key;
+    let songId = this._carolIds.get(cue.carolNo) || null;
+    if (!songId && cue.carolNo) songId = await this._resolveCarol(cue.carolNo);
+    const state = cueToState(cue, songId);
+    const serverNow = this.getServerNow();
+    if (!this._sessionSeen) {
+      // Never saw a WS session_joined (use_cue right after auth): enter the stage as a singer.
+      this._sessionSeen = true;
+      this.handlers.onSessionJoined?.({
+        type: 'session_joined',
+        role: 'singer',
+        holder: 'other',
+        ownerCanReclaim: false,
+        state,
+        schedule: { live: cue.live },
+        serverTime: serverNow,
+        viaCue: true,
+      });
+      return;
+    }
+    this.handlers.onStateSync?.(state, serverNow);
+  }
+
+  /** carolNo -> id for pack carols: one fetch of the (SW-cached, immutable) pack. */
+  async _resolveCarol(n) {
+    if (!this._packLoad) {
+      this._packLoad = (async () => {
+        try {
+          const meta = await (await fetch('/data/pack-meta.json')).json();
+          const list = await (await fetch(meta.url)).json();
+          for (const c of list) if (c && typeof c.n === 'number') this._carolIds.set(c.n, c.id);
+        } catch {
+          /* unknown carol shows a placeholder; the next poll retries */
+        }
+      })().finally(() => {
+        if (!this._carolIds.has(n)) this._packLoad = null;
+      });
+    }
+    await this._packLoad;
+    return this._carolIds.get(n) || null;
+  }
+
+  _fetchConfig() {
+    fetch('/api/config', { cache: 'no-cache' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((cfg) => cfg && this.handlers.onConfigChanged?.(cfg))
+      .catch(() => {});
+  }
+
+  /** D4: Cloudflare edge clock (/cdn-cgi/trace, ms) min-RTT of 4; fallback /api/time. */
+  async _cueClock() {
+    const samples = [];
+    const sample = async (url, parse) => {
+      const t0 = Date.now();
+      const res = await fetch(url, { cache: 'no-store' });
+      const text = await res.text();
+      const t1 = Date.now();
+      const server = parse(text, res);
+      if (server) samples.push({ t0, t1, server });
+      return Boolean(server);
+    };
+    try {
+      if (!this._noTrace) {
+        const traceOk = await sample('/cdn-cgi/trace', (t, r) =>
+          /text\/plain/.test(r.headers.get('content-type') || '') ? parseTraceTs(t) : null
+        );
+        if (!traceOk) this._noTrace = true; // not behind Cloudflare (grey DNS, local)
+        else for (let i = 0; i < 3; i += 1) await sample('/cdn-cgi/trace', (t) => parseTraceTs(t));
+      }
+      if (this._noTrace) {
+        for (let i = 0; i < 4; i += 1) await sample('/api/time', (t) => (/^\d{12,}$/.test(t.trim()) ? Number(t) : null));
+      }
+    } catch {
+      /* keep the previous offset */
+    }
+    const best = bestOffset(samples);
+    if (best) {
+      this.clockOffsetMs = best.offsetMs;
+      this.rttMs = best.rttMs;
+      this._cueClockAt = Date.now();
+      this.handlers.onClockSync?.(this.rttMs, this.clockOffsetMs);
+    }
+  }
+
+  /**
+   * S11 HTTP heartbeat while polling: "<memberToken>:<0|1>" every hbHint (+0-10 s jitter).
+   * Hidden = one immediate sendBeacon (survives the page freezing). Memory-only on the server.
+   */
+  _cueBeat(visible, beacon = false) {
+    if (!this._cuePolling || !this.memberToken) return;
+    const body = `${this.memberToken}:${visible ? 1 : 0}`;
+    clearTimeout(this._cueHbTimer);
+    if (beacon && typeof navigator !== 'undefined' && navigator.sendBeacon) {
+      navigator.sendBeacon('/api/hb', body);
+      return; // no timers while hidden; resync() restarts the beat
+    }
+    fetch('/api/hb', { method: 'POST', body, cache: 'no-store', keepalive: true })
+      .then((r) => (r.ok ? r.text() : null))
+      .then((t) => {
+        const sec = Number(t);
+        if (sec >= 5) this._cueHbMs = sec * 1000;
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!this._cuePolling || this._hidden()) return;
+        this._cueHbTimer = setTimeout(() => this._cueBeat(true), this._cueHbMs + Math.floor(Math.random() * 10000));
+      });
   }
 }
