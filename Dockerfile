@@ -9,7 +9,6 @@ COPY public ./public
 ENV NODE_ENV=production
 ENV PORT=3100
 ENV HOST=0.0.0.0
-ENV ADMIN_KEY=carmen-admin
 
 RUN mkdir -p /app/data
 VOLUME ["/app/data"]

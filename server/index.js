@@ -1,3 +1,4 @@
+import './env.js';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -5,6 +6,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { LiteWebSocketServer, WS_OPEN } from './ws-lite.js';
 import { InviteGraphStore, sanitizeLabel } from './invite-graph.js';
+import * as adminAuth from './admin-auth.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -12,7 +14,6 @@ const PUBLIC_DIR = path.resolve(__dirname, '../public');
 
 const PORT = Number(process.env.PORT) || 3100;
 const HOST = process.env.HOST || '0.0.0.0';
-const ADMIN_KEY = process.env.ADMIN_KEY || 'carmen-admin';
 
 const graph = new InviteGraphStore();
 
@@ -159,9 +160,7 @@ function serveFile(res, filePath) {
 }
 
 function isAdminAuthorized(req, urlObj) {
-  const headerKey = req.headers['x-admin-key'];
-  const queryKey = urlObj.searchParams.get('key');
-  return headerKey === ADMIN_KEY || queryKey === ADMIN_KEY;
+  return adminAuth.isAdminRequest(req, urlObj);
 }
 
 const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.resolve(process.cwd(), 'data');
@@ -299,6 +298,8 @@ function buildManifestJson() {
 const server = http.createServer((req, res) => {
   const urlObj = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
   const pathname = decodeURIComponent(urlObj.pathname);
+
+  if (adminAuth.handle(req, res, urlObj)) return;
 
   if (pathname === '/api/health') {
     const g = graph.getAdminGraph(getOnlineMemberIds());
@@ -592,7 +593,7 @@ wss.on('connection', (ws) => {
 
     // ==================== ADMIN GRAPH LIVE SUBSCRIPTION ====================
     if (msg.type === 'admin_subscribe') {
-      if (msg.adminKey !== ADMIN_KEY) {
+      if (!adminAuth.isAdminMessage(msg)) {
         sendJson(ws, { type: 'admin_error', message: 'Nieprawidłowe hasło administratora.' });
         return;
       }
@@ -1003,6 +1004,6 @@ wss.on('close', () => {
 server.listen(PORT, HOST, () => {
   const root = graph.getRoot();
   console.log(`Cantare live songbook listening on http://${HOST}:${PORT}`);
-  console.log(`Admin tree dashboard: http://${HOST}:${PORT}/admin (ADMIN_KEY=${ADMIN_KEY})`);
+  console.log(`Admin: http://${HOST}:${PORT}/admin (${adminAuth.adminEnabled() ? 'PIN login enabled' : 'disabled: set ADMIN_PIN'})`);
   console.log(`Root node: ${root.id} (QR: /q/${root.qrToken})`);
 });

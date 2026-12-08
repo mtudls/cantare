@@ -15,9 +15,9 @@ Contracts (fixed now, so the lanes do not wait on each other):
 ## P0: rehearsal build, deploy-ready by 03:30 UTC (code freeze 03:00, then tests and a smoke run)
 
 ### Lane S: server core (`server/index.js`, `server/{env,admin-auth,session,handoff,labels}.js`, `Dockerfile`, `package.json`)
-- [x opus] S1 `npm test` → `node --test tests/*.test.js`, plus `tests/helpers.js` (spawn server on a random port with a temp `data/` dir). **Do first; it unblocks everyone.**
-- [~opus] S2 `env.js` .env reader + `admin-auth.js` PIN login/HMAC/lockout/`ADMIN_KEY` fallback. Remove the boot log and the Dockerfile default. Tests: good/bad/lockout, no secret in stdout. (D18)
-- [ ] S3 `session.js` singleton + persist/load. Members auto-attach to the session on `auth_member`/claim, replacing join_room in the flow. Leader actions use the session, schedule-ahead uses `leadMs`, kamerton and colour carry a time. Tests: restart keeps state. (D2, §1)
+- [x opus] S1 `npm test` → `node --test tests/*.test.js`, plus `tests/helpers.js` (spawn server on a random port with a temp `data/` dir). **Do first; it unblocks everyone.** (501044a)
+- [x opus] S2 `env.js` .env reader + `admin-auth.js` PIN login/HMAC/lockout/`ADMIN_KEY` fallback. Remove the boot log and the Dockerfile default. Tests: good/bad/lockout, no secret in stdout. (D18)
+- [~opus] S3 `session.js` singleton + persist/load. Members auto-attach to the session on `auth_member`/claim, replacing join_room in the flow. Leader actions use the session, schedule-ahead uses `leadMs`, kamerton and colour carry a time. Tests: restart keeps state. (D2, §1)
 - [ ] S4 `handoff.js` owner ticket, borrow ticket (120 s, single-use), claim/reclaim, `conductorEpoch`, `leader_action` only from the epoch holder. Tests. (D8)
 - [ ] S5 Admin endpoints: `POST /api/admin/color-check`, `POST /api/admin/session {startAt,endAt,leadMs}`. Reject WS `color_check`. Tests. (D9)
 - [ ] S6 `labels.js`: `GET /api/config`, `POST /api/admin/labels` with the pokój guard, WS `config_changed`. Tests. (D12)
