@@ -59,6 +59,30 @@ function getOnlineMemberIds() {
   return online;
 }
 
+/** Members with at least one open socket whose page is visible (last heartbeat byte "1", default visible). */
+function getVisibleMemberIds() {
+  const visible = new Set();
+  for (const [id, set] of memberSockets.entries()) {
+    for (const sock of set) {
+      if (sock.readyState === WS_OPEN && sock._visible !== false) {
+        visible.add(id);
+        break;
+      }
+    }
+  }
+  return visible;
+}
+
+let adminGraphTimer = null;
+/** Coalesce graph pushes caused by heartbeats to at most 1 Hz. */
+function scheduleAdminGraph() {
+  if (adminGraphTimer || adminSockets.size === 0) return;
+  adminGraphTimer = setTimeout(() => {
+    adminGraphTimer = null;
+    broadcastAdminGraph();
+  }, 1000);
+}
+
 function sendJson(ws, payload) {
   if (ws && ws.readyState === WS_OPEN) {
     ws.send(JSON.stringify(payload));
@@ -105,7 +129,7 @@ function broadcastAdminGraph() {
   if (adminSockets.size === 0) return;
   const payload = {
     type: 'admin_graph_update',
-    graph: graph.getAdminGraph(getOnlineMemberIds()),
+    graph: graph.getAdminGraph(getOnlineMemberIds(), getVisibleMemberIds()),
   };
   for (const ws of adminSockets) {
     sendJson(ws, payload);
@@ -508,7 +532,7 @@ const server = http.createServer((req, res) => {
   if (adminAuth.handle(req, res, urlObj)) return;
 
   if (pathname === '/api/health') {
-    const g = graph.getAdminGraph(getOnlineMemberIds());
+    const g = graph.getAdminGraph(getOnlineMemberIds(), getVisibleMemberIds());
     res.writeHead(200, {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'no-store',
@@ -726,7 +750,7 @@ const server = http.createServer((req, res) => {
     res.end(
       JSON.stringify({
         ok: true,
-        graph: graph.getAdminGraph(getOnlineMemberIds()),
+        graph: graph.getAdminGraph(getOnlineMemberIds(), getVisibleMemberIds()),
         rootMemberToken: root.memberToken,
       })
     );
@@ -862,10 +886,14 @@ wss.on('connection', (ws) => {
   });
 
   ws.on('message', (raw) => {
-    // 1-byte minimal heartbeat ("1" -> "1") for 100k-scale jittered keepalive
-    if (raw.length === 1 && raw[0] === 0x31) {
+    // 1-byte heartbeat (D5): "1" = page visible, "0" = hidden. Echoed. The bit lives on the socket only.
+    if (raw.length === 1 && (raw[0] === 0x31 || raw[0] === 0x30)) {
       ws.isAlive = true;
-      ws.send('1');
+      const visible = raw[0] === 0x31;
+      const changed = (ws._visible !== false) !== visible;
+      ws._visible = visible;
+      ws.send(visible ? '1' : '0');
+      if (changed && ws._memberId) scheduleAdminGraph();
       return;
     }
 
@@ -893,7 +921,7 @@ wss.on('connection', (ws) => {
       const root = graph.getRoot();
       sendJson(ws, {
         type: 'admin_graph_update',
-        graph: graph.getAdminGraph(getOnlineMemberIds()),
+        graph: graph.getAdminGraph(getOnlineMemberIds(), getVisibleMemberIds()),
         rootMemberToken: root.memberToken,
         announcement: getAnnouncement(),
       });

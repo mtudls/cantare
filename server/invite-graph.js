@@ -276,7 +276,8 @@ export class InviteGraphStore {
     };
   }
 
-  getAdminGraph(onlineMemberIds = new Set()) {
+  /** visibleMemberIds: in-memory Page Visibility bit (D5). Never stored on nodes. */
+  getAdminGraph(onlineMemberIds = new Set(), visibleMemberIds = new Set()) {
     const nodes = this.data.nodes.map((n) => ({
       id: n.id,
       name: n.name || 'Anonim',
@@ -289,6 +290,7 @@ export class InviteGraphStore {
       stats: n.stats,
       linksCount: this.getLinksForMember(n.id).length,
       online: onlineMemberIds.has(n.id),
+      visible: onlineMemberIds.has(n.id) && visibleMemberIds.has(n.id),
     }));
 
     const edges = nodes
@@ -310,6 +312,7 @@ export class InviteGraphStore {
       summary: {
         totalNodes: nodes.length,
         onlineNodes: nodes.filter((n) => n.online).length,
+        visibleNodes: nodes.filter((n) => n.visible).length,
         maxDepth,
         viaLink,
         viaQr,

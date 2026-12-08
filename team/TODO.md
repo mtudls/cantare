@@ -32,8 +32,8 @@ Contracts (fixed now, so the lanes do not wait on each other):
 - [x opus] S4 `handoff.js` owner ticket, borrow ticket (120 s, single-use), claim/reclaim, `conductorEpoch`, `leader_action` only from the epoch holder. Tests. (D8) (6473be8)
 - [x opus] S5 (70e0dc1) Admin endpoints: `POST /api/admin/color-check`, `POST /api/admin/session {startAt,endAt,leadMs}`. Reject WS `color_check`. Tests. (D9)
 - [x opus] S6 (324e0dd) `labels.js`: `GET /api/config`, `POST /api/admin/labels` with the pokój guard, WS `config_changed`. Tests. (D12)
-- [x opus] S7 Routes: `/v1 /v2 /v3` with `data-v` injected, `/` = `UX_DEFAULT`, and `/c/<t>` → index.html. Tests. (D19)
-- [~opus] S8 Visibility byte `"0"`/`"1"` held in memory, `visible` in the graph API, not in the file. Test: the graph file has no visibility field. (D5)
+- [x opus] S7 (9b6c8bd) Routes: `/v1 /v2 /v3` with `data-v` injected, `/` = `UX_DEFAULT`, and `/c/<t>` → index.html. Tests. (D19)
+- [x opus] S8 Visibility byte `"0"`/`"1"` held in memory, `visible` in the graph API, not in the file. Test: the graph file has no visibility field. (D5)
 - [ ] X1 Wire `pack.js` handlers (after C3) and run the full suite.
 
 ### Lane U: singer/conductor client (`public/index.html`, `public/js/{app,sync,labels}.js`, `public/styles.css`, `public/sw.js`)
@@ -47,7 +47,7 @@ Contracts (fixed now, so the lanes do not wait on each other):
 ### Lane G: admin + graph (`public/admin.html`, `public/js/admin.js`, `public/js/tree-layout.js`, `server/invite-graph.js`)
 - [x opus] G1 (grok, reviewed) Admin PIN login screen + token storage + `x-admin-token` on all admin calls. (D18) `indep` (1d0253f)
 - [x opus] G2 (grok, reviewed) `tree-layout.js` (pure function): star, BFS rows 1,3,5…, child below its parent, wrap, trunk. Node test with 1/30/500-wide graphs. (D17) `indep` (bcf4500)
-- [ ] G3 Render: edges under the diodes, the „Tylko diody” toggle, the gold visibility ring, the legend below, and depth ≤3 + counts above 2,000 nodes. (D17)
+- [~opus] G3 Render: edges under the diodes, the „Tylko diody” toggle, the gold visibility ring, the legend below, and depth ≤3 + counts above 2,000 nodes. (D17)
 - [ ] G4 Session panel: start/end time, lead presets 2.5/15/45 s, the colour-check button, the „Ustaw prowadzącego” QR, and „Odbierz prowadzenie”. (D2, D8, D9)
 - [ ] G5 Labels editor table (key · default · override · reset). (D12)
 - [ ] G6 Laptop layout grid + an empty `#carols-panel` mount for lane C. Load `admin-carols.js` lazily.

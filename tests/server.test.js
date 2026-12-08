@@ -294,3 +294,34 @@ test('variants /v1 /v2 /v3, / serves UX_DEFAULT, SPA paths incl. /c/<ticket>', a
     await srv.stop();
   }
 });
+
+test('visibility byte: ring bit in admin graph, memory only (never in the graph file)', async () => {
+  const fs = await import('node:fs');
+  const srv = await startServer({ ADMIN_KEY: KEY, ENV_FILE: '/nonexistent' });
+  const H = { 'x-admin-key': KEY };
+  try {
+    const admin = await srv.openWs();
+    admin.sendJson({ type: 'admin_subscribe', adminKey: KEY });
+    const { rootMemberToken } = await admin.nextMsg((m) => m.type === 'admin_graph_update');
+    const phone = await srv.openWs();
+    phone.sendJson({ type: 'auth_member', memberToken: rootMemberToken });
+    const { profile } = await phone.nextMsg((m) => m.type === 'member_authed');
+    const node = async () => (await json(await fetch(`${srv.base}/api/admin/graph`, { headers: H }))).graph.nodes.find((n) => n.id === profile.id);
+    assert.equal((await node()).visible, true);
+    phone.send('0');
+    assert.equal((await phone.nextMsg((m) => m._raw))._raw, '0');
+    assert.equal((await node()).visible, false);
+    assert.equal((await node()).online, true);
+    const pushed = await admin.nextMsg((m) => m.type === 'admin_graph_update' && m.graph.summary.visibleNodes === 0, 3000);
+    assert.equal(pushed.graph.summary.onlineNodes, 1);
+    phone.send('1');
+    await phone.nextMsg((m) => m._raw === '1');
+    assert.equal((await node()).visible, true);
+    const file = fs.readFileSync(`${srv.dataDir}/invite-graph.json`, 'utf8');
+    assert(!/visible/.test(file), 'visibility must not be persisted');
+    admin.close();
+    phone.close();
+  } finally {
+    await srv.stop();
+  }
+});
