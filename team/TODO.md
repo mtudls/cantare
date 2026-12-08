@@ -12,6 +12,16 @@ Contracts (fixed now, so the lanes do not wait on each other):
 - `GET /api/admin/graph` nodes gain `visible:boolean` (memory only).
 - Pack: `GET /data/pack-meta.json` → `{ver, url}`. `/data/pack.<ver>.json` → `[{n, id, title, verses:[[line…]…], refrain?}]`.
 
+- **Lane U client assumptions (fable; S lane please match or correct here):**
+  - After `auth_member` / `invite_admitted` / `recover_account` the server sends `session_joined` on its own (no `join_room`).
+  - `session_joined.role`: `owner` = owner phone; add `holder:'you'|'other'` (else the client assumes the owner holds the baton). `conductor` = borrower. `singer` = everyone else.
+  - `handoff_create` reply: `{type:'handoff_ticket', ticket, expiresAt}`. `handoff_claim {ticket}` reply: a fresh `session_joined` (plus `ownerToken` for an owner ticket); failure: `{type:'error', code:'HANDOFF_INVALID', message}`.
+  - The client re-sends `ownerToken` inside `auth_member` after a reload.
+  - A `/c/<ticket>` scanner who is not a member sends `claim_invite {token:<ticket>, method:'qr', name|anonymous}`; the server admits them under the ticket issuer, then the client sends `handoff_claim`.
+  - `presence {participantCount}` keeps coming for the conductor's counter.
+  - Default `audioPolicy` should be `'leader-only'`: singers have no mute button, so `'all'` makes every phone play the backing track.
+  - No start/end set = live. Singers also see the stage whenever a song is playing or the colour check runs.
+
 ## P0: rehearsal build, deploy-ready by 03:30 UTC (code freeze 03:00, then tests and a smoke run)
 
 ### Lane S: server core (`server/index.js`, `server/{env,admin-auth,session,handoff,labels}.js`, `Dockerfile`, `package.json`)
@@ -26,10 +36,10 @@ Contracts (fixed now, so the lanes do not wait on each other):
 - [ ] X1 Wire `pack.js` handlers (after C3) and run the full suite.
 
 ### Lane U: singer/conductor client (`public/index.html`, `public/js/{app,sync,labels}.js`, `public/styles.css`, `public/sw.js`)
-- [ ] U1 `labels.js` defaults + `data-l` on every UI string + apply `/api/config` and `config_changed`. Test: no "pokój" outside lyrics. (D12) `indep`
-- [ ] U2 v1 singer flow: gate → name/anon (unlocks audio + wake lock) → waiting screen with countdown → stage with **no buttons**. Hide code cells, lobby and singer songbook. (D10, D11)
-- [ ] U3 Conductor dock: remove 🎨 Orszak. Add „Przekaż prowadzenie” (QR modal via qr.js), the borrower dock, the owner's 76 px „Odbierz prowadzenie”, and `/c/<t>` handling. (D8)
-- [ ] U4 `sync.js`: new session messages, the visibility byte + immediate send on `visibilitychange` (2 s debounce), and the `baton` message. (D5)
+- [~fable] U1 `labels.js` defaults + `data-l` on every UI string + apply `/api/config` and `config_changed`. Test: no "pokój" outside lyrics. (D12) `indep`
+- [~fable] U2 v1 singer flow: gate → name/anon (unlocks audio + wake lock) → waiting screen with countdown → stage with **no buttons**. Hide code cells, lobby and singer songbook. (D10, D11)
+- [~fable] U3 Conductor dock: remove 🎨 Orszak. Add „Przekaż prowadzenie” (QR modal via qr.js), the borrower dock, the owner's 76 px „Odbierz prowadzenie”, and `/c/<t>` handling. (D8)
+- [~fable] U4 `sync.js`: new session messages, the visibility byte + immediate send on `visibilitychange` (2 s debounce), and the `baton` message. (D5)
 - [ ] U5 SW `cantare-pwa-017` + `cantare-data` cache. Never intercept `/cue.bin` `/cdn-cgi/` `/api/` `/ws` `/admin`. Defer the reload until not playing. Footer shows v017. (D20)
 - [ ] U6 Load the pack after the shell, merge it with CAROLS via `carol-timing.js`, and give the conductor songbook a search box (≈268 carols). (D13, D15)
 
