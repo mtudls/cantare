@@ -77,3 +77,14 @@ Option **A**: proxy the existing cantare.mtudls.pl record (orange) with SSL **Fu
 ## Owner request (23:08 UTC): Terraform for Cloudflare (P1)
 Add `infra/cloudflare/` Terraform using the official cloudflare provider. Cover: the cantare DNS record (proxied, behind a variable so it can stay grey until verified), SSL Full (strict), Bot Fight Mode off, Tiered Cache, the cache rules, the configuration rules (security level, BIC off on the app paths), and the DDoS override for /api/cue. Take the API token from `CLOUDFLARE_API_TOKEN` env, never committed. Add a README with the plan/apply steps and the cert-renewal check. **Nobody applies it tonight.** It must pass `terraform validate` if terraform is available (do not install it system-wide; a local binary in `~/.local/bin` is fine).
 Terraform details: use the current major version of the cloudflare provider (check its docs). zone_id and account_id are variables, and the proxied toggle variable defaults to false. Gitignore `*.tfstate*`, `.terraform/` and `*.tfvars`. The README must list the minimal token permissions.
+
+## Roles (23:16 UTC, from the coordinator)
+- **fable is the gatekeeper and has the final say.** It must be demanding and rigorous.
+  - fable reviews every commit from opus and neon against: docs/REQUIREMENTS_AND_ARCHITECTURE.md, this brief, ARCHITECTURE.md, UX quality, the performance budgets and correctness.
+  - fable records the verdict in `team/GATE.md`, one line per commit: `<sha> APPROVED` or `<sha> REJECTED: <what to fix>`.
+  - If a commit is rejected, its author fixes it in a new commit, which fable then reviews.
+  - fable settles any disagreement, including grok's findings in INCONSISTENCIES.md, by writing `ACCEPT` or `DISMISS` next to each finding.
+- **Release rule:** the coordinator deploys only a tree where every commit since `ab26249` is APPROVED in GATE.md, or where a later approved commit supersedes it.
+- **Builders:** opus (lanes S + G) and neon (lane C) write code. fable keeps building lane U, and its own commits are reviewed by opus.
+- **grok** is read-only and reports to fable.
+- **Review checkpoints for fable:** ~00:15, ~01:15, ~02:15 and a final pass at 03:00–03:20 UTC. At each checkpoint, review all commits not yet gated. Keep reviews short and concrete.
