@@ -61,7 +61,7 @@ Contracts (fixed now, so the lanes do not wait on each other):
 
 ### Release (03:00–03:30, coordinator + any free agent)
 - [ ] R1 `npm test` green. Local smoke on :3100 with two browsers: admin, conductor, singer, hand-off, colour check, labels, carol add.
-- [x opus] R2 README: rename to Cantare, ADMIN_PIN, routes, Cloud Run flags (ARCHITECTURE §1). Brief CHANGELOG for v017.
+- [x opus] R2 (9dc3dfc) README: rename to Cantare, ADMIN_PIN, routes, Cloud Run flags (ARCHITECTURE §1). Brief CHANGELOG for v017.
 
 ## P1: after the rehearsal cut (same lanes)
 - [ ] S9 `/cue.bin` encoder in `session.js` (48 B, ETag, headers D1) + `/api/time`. Round-trip test with `public/js/cue.js`. (D1, §3)
@@ -72,7 +72,7 @@ Contracts (fixed now, so the lanes do not wait on each other):
 - [ ] U8 Join outbox + background retry + calm pill. Singing starts before the join completes. (D6)
 - [ ] U9 Inline ≤2 KB boot loader with `?r=n` retry. (D6)
 - [ ] G7 `invite-graph.js`: Map indexes + 2 s journal objects + 10 min compaction. Admin push ≤1 Hz. Test replay after a kill. (D7)
-- [ ] S13 Static in-memory cache with brotli/gzip precomputed + cache headers. (D22)
+- [x opus] S13 Static in-memory cache with brotli/gzip precomputed + cache headers. (D22)
 - [ ] R3 README: Cloudflare section + cell-tower notes (copy ARCHITECTURE §4–5). `indep`
 - [ ] R4 k6 scripts `tests/load/{cue,join,hb}.js` (docker grafana/k6, abort at 1 % errors). Run them against :3100 only. `indep`
 - [ ] U10 Perf fixes D21 (scaleX, aura opacity, cached spans, setTimeout scheduler, glow layer).

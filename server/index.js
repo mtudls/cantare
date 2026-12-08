@@ -11,6 +11,7 @@ import { createSession, SESSION_CODE } from './session.js';
 import { createTickets, newSecret } from './handoff.js';
 import { createLabels } from './labels.js';
 import { createPackStore } from './pack.js';
+import { serveStatic } from './static.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -161,49 +162,40 @@ function unbindMemberSocket(ws) {
 
 const UX_DEFAULT = (/^v?([123])$/i.exec(process.env.UX_DEFAULT || '') || [null, '1'])[1]; // accepts 2 or v2
 
-function serveIndex(res, variant) {
-  fs.readFile(path.join(PUBLIC_DIR, 'index.html'), 'utf8', (err, html) => {
-    if (err) {
-      res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
-      res.end('index.html missing');
-      return;
-    }
-    const out = html.replace(/<html\b([^>]*)>/i, (m, attrs) => `<html${attrs.replace(/\sdata-v="[^"]*"/, '')} data-v="${variant}">`);
-    res.writeHead(200, {
-      'Content-Type': 'text/html; charset=utf-8',
-      'Cache-Control': 'no-cache, no-store, must-revalidate',
-      'X-Content-Type-Options': 'nosniff',
-    });
-    res.end(out);
+function serveIndex(req, res, variant) {
+  const ok = serveStatic(req, res, path.join(PUBLIC_DIR, 'index.html'), {
+    key: `index.html#v${variant}`,
+    contentType: 'text/html; charset=utf-8',
+    cacheControl: 'public, max-age=0, must-revalidate, s-maxage=60',
+    transform: (html) =>
+      html.replace(/<html\b([^>]*)>/i, (m, attrs) => `<html${attrs.replace(/\sdata-v="[^"]*"/, '')} data-v="${variant}">`),
   });
+  if (!ok) {
+    res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('index.html missing');
+  }
 }
 
-function serveFile(res, filePath) {
-  fs.readFile(filePath, (err, content) => {
-    if (err) {
-      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-      res.end('Not found');
-      return;
-    }
+/**
+ * Cache policy (D22). Unversioned files revalidate (ETag -> 304) so an SW install never picks up a
+ * stale copy from the HTTP cache; `?v=` URLs are immutable; the edge may hold anything for 60 s.
+ */
+function cacheControlFor(filePath, versioned) {
+  if (versioned) return 'public, max-age=31536000, immutable';
+  if (/[\\/]icons[\\/]/.test(filePath)) return 'public, max-age=86400, s-maxage=86400';
+  return 'public, max-age=0, must-revalidate, s-maxage=60';
+}
 
-    const ext = path.extname(filePath).toLowerCase();
-    const contentType = MIME_TYPES[ext] || 'application/octet-stream';
-    const headers = {
-      'Content-Type': contentType,
-      'X-Content-Type-Options': 'nosniff',
-    };
-
-    if (filePath.endsWith('sw.js') || filePath.endsWith('.html')) {
-      headers['Cache-Control'] = 'no-cache, no-store, must-revalidate';
-    } else if (ext === '.webmanifest') {
-      headers['Cache-Control'] = 'no-cache';
-    } else {
-      headers['Cache-Control'] = 'public, max-age=3600';
-    }
-
-    res.writeHead(200, headers);
-    res.end(content);
+function serveFile(req, res, filePath, urlObj) {
+  const ext = path.extname(filePath).toLowerCase();
+  const ok = serveStatic(req, res, filePath, {
+    contentType: MIME_TYPES[ext] || 'application/octet-stream',
+    cacheControl: cacheControlFor(filePath, Boolean(urlObj?.searchParams?.has('v'))),
   });
+  if (!ok) {
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Not found');
+  }
 }
 
 function sendHttpJson(res, status, body) {
@@ -596,7 +588,7 @@ const server = http.createServer((req, res) => {
       return;
     }
     const nearest = ICON_SIZES.includes(requestedSize) ? requestedSize : 192;
-    serveFile(res, path.join(PUBLIC_DIR, 'icons', `icon-${nearest}.png`));
+    serveFile(req, res, path.join(PUBLIC_DIR, 'icons', `icon-${nearest}.png`));
     return;
   }
 
@@ -773,26 +765,26 @@ const server = http.createServer((req, res) => {
   }
 
   if (pathname === '/admin' || pathname === '/admin/') {
-    serveFile(res, path.join(PUBLIC_DIR, 'admin.html'));
+    serveFile(req, res, path.join(PUBLIC_DIR, 'admin.html'));
     return;
   }
 
   // UX variants (D19): one index.html, variant injected; `/` serves UX_DEFAULT without a redirect.
   const variantMatch = /^\/v([123])\/?$/.exec(pathname);
-  if (variantMatch) return serveIndex(res, variantMatch[1]);
-  if (pathname === '/' || pathname === '/index.html') return serveIndex(res, UX_DEFAULT);
+  if (variantMatch) return serveIndex(req, res, variantMatch[1]);
+  if (pathname === '/' || pathname === '/index.html') return serveIndex(req, res, UX_DEFAULT);
 
   // Static file resolution with traversal protection
   const normalized = path.normalize(pathname);
   const candidate = path.resolve(PUBLIC_DIR, `.${normalized}`);
 
   if (candidate.startsWith(PUBLIC_DIR) && fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
-    serveFile(res, candidate);
+    serveFile(req, res, candidate, urlObj);
     return;
   }
 
   // SPA fallback for /i/LINK_TOKEN, /q/QR_TOKEN, /c/HANDOFF_TICKET (and legacy /r/CODE)
-  if (!path.extname(pathname)) return serveIndex(res, UX_DEFAULT);
+  if (!path.extname(pathname)) return serveIndex(req, res, UX_DEFAULT);
 
   res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
   res.end('Not found');

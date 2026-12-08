@@ -349,3 +349,33 @@ test('X1 pack wired: meta, brotli pack, admin add bumps pack in config_changed',
     await srv.stop();
   }
 });
+
+test('S13 static cache: brotli/gzip, ETag 304, revalidating unversioned, immutable ?v=, per-variant HTML', async () => {
+  const srv = await startServer({ ENV_FILE: '/nonexistent' });
+  const raw = (p, h = {}) => fetch(srv.base + p, { headers: h });
+  try {
+    const br = await raw('/js/app.js', { 'accept-encoding': 'br' });
+    assert.equal(br.headers.get('content-encoding'), 'br');
+    assert.equal(br.headers.get('vary'), 'Accept-Encoding');
+    assert.match(br.headers.get('cache-control'), /max-age=0, must-revalidate/);
+    const etag = br.headers.get('etag');
+    assert.match(etag, /^"[\w-]{16}"$/);
+    const body = await br.text(); // undici decodes br
+    assert(body.length > 1000);
+    const gz = await raw('/styles.css', { 'accept-encoding': 'gzip' });
+    assert.equal(gz.headers.get('content-encoding'), 'gzip');
+    const nm = await raw('/js/app.js', { 'if-none-match': etag });
+    assert.equal(nm.status, 304);
+    const v = await raw('/js/app.js?v=017');
+    assert.match(v.headers.get('cache-control'), /immutable/);
+    const i1 = await (await raw('/v1')).text();
+    const i3 = await (await raw('/v3')).text();
+    assert.match(i1, /data-v="1"/);
+    assert.match(i3, /data-v="3"/);
+    assert.notEqual((await raw('/v1')).headers.get('etag'), (await raw('/v3')).headers.get('etag'));
+    const png = await raw('/icons/icon-192.png', { 'accept-encoding': 'br' });
+    assert.equal(png.headers.get('content-encoding'), null, 'no re-compression of PNG');
+  } finally {
+    await srv.stop();
+  }
+});

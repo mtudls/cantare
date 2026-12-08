@@ -23,3 +23,29 @@ Measured locally on srv001 against isolated server instances. Budgets in `team/B
 | Computed start-anchor error | 0 | 0 | 1 | < 20 ms |
 | Scheduled start fire spread | 0 | 1 | 1 | p95 < 30 ms, max < 100 ms |
 
+## B2 Mobile Client Bench (6× CPU, 360×640 DPR 2) — 2026-12-08T23:26:49Z (`9dc3dfc`, Chromium 159)
+
+| Metric | Measured | Budget | Status |
+|---|---|---|---|
+| Critical shell payload (br / gz) | **40.3 KB br** (46.3 KB gz) | ≤ 30 KB br | OVER |
+| First-load requests (same-origin / 3rd-party) | 13 local / 5 3rd-party | ≤ 4, 0 3rd-party | OVER |
+| Time to first lyric (Slow 3G + 6× CPU, cold) | 1385 ms | ≤ 3000 ms | PASS |
+| **Word-onset error (6× CPU, n=13)** | **p50 10 ms · p95 18 ms · max 18 ms** | **p95 < 30 ms, max < 100 ms** | PASS |
+| Idle rAF ticks while paused (2 s) | 0 ticks | 0 ticks | PASS |
+| Long tasks (>50 ms) / max | 0 tasks (max 0 ms) | < 50 ms | PASS |
+| CLS | 0.2050 | 0 | OVER |
+| JS heap (before → after, Δ) | 2.12 → 2.78 MB (Δ 0.66 MB) | flat ±1 MB | PASS |
+
+
+## S13 static cache (opus) — 2026-12-08, Node v26, local origin
+Cold load of the 9 shell files (`/`, styles.css, app/carols/audio/sync/qr/labels.js, sw.js) with `Accept-Encoding: br, gzip`, measured with curl `size_download`:
+
+| Server | Wire bytes | Requests on reload |
+|---|---:|---|
+| before (9dc3dfc: raw files, `max-age=3600` / `no-store` HTML) | **192,070 B** | full bodies |
+| after (S13: brotli q11 precomputed once, ETag) | **40,860 B** (−78.7 %) | 304, no body |
+
+- Compression runs once per file (mtime-checked) and is reused, so there is no per-request CPU cost.
+- The shell is still over the 30 KB br budget. The rest is lane U's byte work (fonts, CSS, carols.js).
+- **Correctness fix:** unversioned assets now revalidate (`max-age=0, must-revalidate`, ETag). Before, `max-age=3600` let an SW install `cache.addAll` pick up an hour-old `app.js` next to a new `index.html`.
+- `?v=` URLs are `immutable`.
