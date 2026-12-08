@@ -2,6 +2,23 @@
 
 Measured locally on srv001 against isolated server instances. Budgets in `team/BRIEF.md`.
 
+## Best so far (leaderboard)
+
+| Metric | Budget | Best measured | Commit | Date (UTC) | Status |
+|---|---|---|---|---|---|
+| Critical install payload (shell) | ≤ 30 KB br | 40.3 KB br (40.9 KB wire) | `618ff18` | 2026-12-08 | OVER |
+| Time to first lyric (Slow 3G + 6× CPU, cold) | ≤ 3000 ms | **758 ms** | `db25023` | 2026-12-08 | PASS |
+| Requests on first load | ≤ 4, 0 3rd-party | 13 local / **0 3rd-party** | `2cfe9ce` | 2026-12-08 | OVER (local) |
+| Cue (`GET /cue.bin` 304, origin) | ≤ 48 B, p99 < 50 ms | **48 B, 26,588 req/s, p99 3.60 ms** | `db25023` | 2026-12-08 | PASS |
+| Word-onset error (6× CPU, primary metric) | p95 < 30 ms, max < 100 ms | **p50 9 ms · p95 16 ms · max 16 ms** | `db25023` | 2026-12-08 | PASS |
+| Clock-offset error (4 samples, N=200) | < 20 ms | **p50 0 ms · p95 0 ms · max 1 ms** | `6861de3` | 2026-12-08 | PASS |
+| Scheduled start fire spread (N=200 WS) | p95 < 30 ms, max < 100 ms | **p50 0 ms · p95 1 ms · max 1 ms** | `6861de3` | 2026-12-08 | PASS |
+| Idle rAF loop while paused | 0 ticks | **0 ticks** | `9dc3dfc` | 2026-12-08 | PASS |
+| Long tasks (>50 ms) | 0 tasks | **0 tasks (max 0 ms)** | `db25023` | 2026-12-08 | PASS |
+| CLS | 0 | 0.1327 | `db25023` | 2026-12-08 | OVER |
+| JS heap delta (playback loop) | flat ±1 MB | **+0.67 MB (2.13 → 2.80 MB)** | `db25023` | 2026-12-08 | PASS |
+| Joins/s (origin, local) | ≥ 1,667/s, p99 < 50 ms | 2,009/s WS P0 (p99 14.53 ms) | `ace6267` | 2026-12-08 | P0 BASELINE |
+
 ## B1 Server Bench — 2026-12-08T23:23:25Z (`ace6267`, Node v26.13.1)
 
 | Endpoint | Conc | req/s | OK | 503/429 | Err | p50 ms | p95 ms | p99 ms |
@@ -57,3 +74,16 @@ Cold load of the 9 shell files (`/`, styles.css, app/carols/audio/sync/qr/labels
 | `GET /cue.bin` + `If-None-Match` (304) | 26,588 | 1.80 | 3.60 |
 
 With the edge at `s-maxage=1`, the origin sees about one revalidation per PoP per second. Even uncached (grey DNS tonight), one instance serves about 22k polls/s, which is about 22k phones at 1 s polling.
+
+## B2 Mobile Client Bench (post-U13a, 6× CPU, 360×640 DPR 2) — 2026-12-08T23:28:55Z (`db25023`, Chromium 159)
+
+| Metric | Measured | Budget | Status |
+|---|---|---|---|
+| Critical shell payload (br / gz) | **41.0 KB br** (47.1 KB gz) | ≤ 30 KB br | OVER |
+| First-load requests (same-origin / 3rd-party) | 13 local / **0 3rd-party** | ≤ 4, 0 3rd-party | OVER |
+| Time to first lyric (Slow 3G + 6× CPU, cold) | **758 ms** (−45% vs 1385 ms) | ≤ 3000 ms | PASS |
+| **Word-onset error (6× CPU, n=13)** | **p50 9 ms · p95 16 ms · max 16 ms** | **p95 < 30 ms, max < 100 ms** | PASS |
+| Idle rAF ticks while paused (2 s) | 0 ticks | 0 ticks | PASS |
+| Long tasks (>50 ms) / max | 0 tasks (max 0 ms) | < 50 ms | PASS |
+| CLS | 0.1327 (down from 0.2050) | 0 | OVER |
+| JS heap (before → after, Δ) | 2.13 → 2.80 MB (Δ 0.67 MB) | flat ±1 MB | PASS |
