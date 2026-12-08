@@ -166,3 +166,14 @@ That is 8× the 1,667 joins/s target (100k/min) on one instance. Shedding (503 +
 - **Small groups & rehearsal (≤300 singers):** **B (Node WS push)** — sub-5 ms LAN delivery, ~200 ms live Dyrygent taps even at 5% LTE loss, zero polling overhead (1.7 req/min).
 - **Orszak 100k scale:** **A (CDN-cached `/cue.bin` with S14 adaptive `pollHint`: 12.5–15 s near start, 30 s idle/playing + 15–30 s schedule-ahead)**. Start spread stays **≤ 18 ms** and late-join word error stays **≤ 18 ms** even at **20% packet loss + 300 ms jitter** because alignment comes from `f(cue, clock)`, not push arrival. **A (1 s)** fails LTE RRC radio limits (60 req/min pins 100% RRC_CONNECTED). **C (Edge SSE/DO push)** gives fast taps (~200 ms) like WS, but requires stateful edge infrastructure (Cloudflare Paid Workers/DO + reconnect storm handling after 20% LTE drops) while offering **no** start-spread advantage over A+schedule-ahead for Z rytmem.
 
+## R5 Per-Tier (6× & 1× CPU) + Accelerated 20-Min Soak & Orszak RGB — 2026-12-08T23:46:57Z (`8112d7c`, Chromium 159)
+
+| Profile | Tier | Samples | Word-onset p50 / p95 / max | Long tasks | CLS | Budget |
+|---|---|---:|---|---:|---:|---|
+| 6× CPU | `full` | 5 | **2 / 4 / 4 ms** | 0 | 0.0019 | PASS |
+| 6× CPU | `calm` | 5 | **5 / 6 / 6 ms** | 0 | 0.0035 | PASS |
+| 6× CPU | `lite` | 5 | **3 / 5 / 5 ms** | 0 | 0.0035 | PASS |
+| 1× CPU | `full` | 5 | **2 / 6 / 6 ms** | 0 | 0.0035 | PASS |
+
+- **Accelerated 20-min soak (15 carol cycles + 30 seeks + Orszak RGB transition at 6× CPU):** JS heap **1.57 → 1.59 MB (Δ 0.01 MB)** (budget ±1 MB: PASS), long tasks **0**, CLS **0.5977**.
+

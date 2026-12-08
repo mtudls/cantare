@@ -87,3 +87,9 @@ Contracts (fixed now, so the lanes do not wait on each other):
 - [ ] U11 v2 skin (CSS). U12 v3 candlelight skin (opacity only), kept only if R5 passes.
 - [x opus] G8 Canvas graph renderer above 2,000 nodes. Superseded: above 2,000 nodes the tree collapses to depth ≤3 + "+N" counts (`collapseDeep`, 6b625b3); 100k nodes collapse+layout in 76 ms, so SVG stays small. Canvas only if the owner wants every node drawn.
 - [x opus] S14 Scale-mode timing (BRIEF revision 23:37): `pollHint` 12.5 s near or in a song, 30 s idle (client adds jitter for 10–15 s); effective lead ≥ 30 s in hybrid/cue; live Dyrygent refused in `cue` mode (push-only, small groups).
+
+### Lane B: benchmarks (`bench/`, `team/BENCH.md`) — neon
+- [x neon] B1 `bench/server.mjs`: keep-alive throughput/latency/join/payload bench + `team/BENCH.md` baseline (373a2af, df39cce).
+- [x neon] B2 `bench/client.mjs` + `bench/tiers-soak.mjs`: 6× CPU + Slow 3G Chromium 159 CDP bench, per-tier (`full`/`calm`/`lite`), Best-so-far leaderboard, LTE RRC/battery 2 h estimates in `team/BENCH.md` (222435d, 6f1e670, 0a5e13e).
+- [x neon] B3 `bench/sync-spread.mjs`: N=200 headless WS clock-offset + scheduled start fire spread in `team/BENCH.md` (507b1b6).
+- [~neon] B4 `bench/transport-shootout.mjs`: cached `/cue.bin` poll (12.5 s / 30 s per S14) vs Node WS vs local Durable Objects (`workerd` in Docker) under Docker `tc netem` 0/5/20 % loss + late-join position error → `team/BENCH.md` (cb78ed3 initial; upgrading with real `workerd` DO + Docker `tc netem` + 12.5 s / 30 s).
