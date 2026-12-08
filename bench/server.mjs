@@ -328,7 +328,7 @@ async function main() {
             const id = ++seq;
             return JSON.stringify({
               invite: inviteToken,
-              memberToken: `bench-tok-${String(id).padStart(16, '0')}`,
+              memberToken: `bench_token_${String(id).padStart(24, '0')}_cantare`,
               name: `Singer${id}`,
               method: 'link',
             });

@@ -17,7 +17,8 @@ Measured locally on srv001 against isolated server instances. Budgets in `team/B
 | Long tasks (>50 ms) | 0 tasks | **0 tasks (max 0 ms)** | `db25023` | 2026-12-08 | PASS |
 | CLS | 0 | 0.1327 | `db25023` | 2026-12-08 | OVER |
 | JS heap delta (playback loop) | flat ±1 MB | **+0.67 MB (2.13 → 2.80 MB)** | `db25023` | 2026-12-08 | PASS |
-| Joins/s (origin, local) | ≥ 1,667/s, p99 < 50 ms | 2,009/s WS P0 (p99 14.53 ms) | `ace6267` | 2026-12-08 | P0 BASELINE |
+| Joins/s (origin, local) | ≥ 1,667/s, p99 < 50 ms | **18,262/s** (p99 11.58 ms, 0 err) | `bcbee65` | 2026-12-08 | PASS |
+| Heartbeats/s (`POST /api/hb`, local) | ≥ 1,000/s, p99 < 50 ms | **20,034/s** (p99 4.91 ms, 0 err) | `4a78cf0` | 2026-12-08 | PASS |
 
 ## B1 Server Bench — 2026-12-08T23:23:25Z (`ace6267`, Node v26.13.1)
 
