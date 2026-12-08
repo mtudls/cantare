@@ -133,3 +133,4 @@ These replace any looser target written earlier in this brief. Tighten them when
 Order of priority: correctness and the rehearsal build, then sync accuracy, then smoothness.
 
 **Owner (23:27 UTC):** the budgets above are the pass line, and higher budgets are acceptable. Beyond them, push for **max performance just for fun**: once an item passes, try the next measurable win when it is cheap and safe, and record it in BENCH.md. Never let this risk the rehearsal build.
+Keep a **"Best so far" leaderboard** in team/BENCH.md: one row per budget metric with the best measured value, its commit sha and the date. Stretch optimisation starts only after the rehearsal build passes the gate.
