@@ -98,6 +98,8 @@ test('G4 session panel: schedule, lead presets, admin colour check, owner QR, re
   const j = fs.readFileSync('public/js/admin.js', 'utf8');
   assert.match(j, /import\('\.\/admin-session\.js'\)/);
   for (const ep of ['/api/admin/session', '/api/admin/color-check', '/api/admin/owner-ticket', '/api/admin/reclaim']) assert.ok(m.includes(ep), ep);
+  assert.match(m, /id="ss-sync"/);
+  assert.ok(m.includes("syncMode: $('ss-sync').value"));
   for (const ms of [2500, 15000, 45000]) assert.ok(m.includes(`ms: ${ms}`), String(ms));
   assert.match(m, /Odbierz prowadzenie/);
   assert.match(m, /location\.origin/);

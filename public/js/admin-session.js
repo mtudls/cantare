@@ -71,6 +71,13 @@ export function mountSessionAdmin(root, { getAuthHeaders, onUnauthorized } = {})
           ${LEAD_PRESETS.map((p) => `<button type="button" class="ss-btn" data-lead="${p.ms}" aria-pressed="false">${p.label}<small>${p.hint}</small></button>`).join('')}
           <label>Inne (s)<input type="number" id="ss-lead-custom" min="1" max="60" step="0.5" style="width:90px" /></label>
         </div>
+        <label>Synchronizacja telefonów
+          <select id="ss-sync" style="min-height:44px;border-radius:10px;border:1px solid var(--border);background:rgba(0,0,0,0.25);color:var(--text);font:inherit;padding:0 8px">
+            <option value="ws">Na żywo (WebSocket) — mała grupa</option>
+            <option value="hybrid">Mieszany — do 300 telefonów na żywo, reszta sygnał co 1 s</option>
+            <option value="cue">Orszak — wszyscy sygnał co 1 s (CDN)</option>
+          </select>
+        </label>
         <div class="ss-row"><button type="button" class="ss-btn primary" id="ss-save">Zapisz</button></div>
         <div class="ss-msg" id="ss-save-msg" role="status"></div>
       </div>
@@ -153,6 +160,7 @@ export function mountSessionAdmin(root, { getAuthHeaders, onUnauthorized } = {})
     if (document.activeElement !== $('ss-start')) $('ss-start').value = toLocalInput(sch.startAt);
     if (document.activeElement !== $('ss-end')) $('ss-end').value = toLocalInput(sch.endAt);
     if (document.activeElement !== $('ss-lead-custom')) markLead(sch.leadMs);
+    if (sch.syncMode && document.activeElement !== $('ss-sync')) $('ss-sync').value = sch.syncMode;
   }
 
   async function refresh() {
@@ -179,6 +187,7 @@ export function mountSessionAdmin(root, { getAuthHeaders, onUnauthorized } = {})
         startAt: fromLocalInput($('ss-start').value),
         endAt: fromLocalInput($('ss-end').value),
         leadMs,
+        syncMode: $('ss-sync').value,
       });
       render(v);
       say('ss-save-msg', 'Zapisano. Telefony dostały nowy czas.');
