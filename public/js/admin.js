@@ -246,6 +246,11 @@ function connectAdminWs() {
       return;
     }
 
+    if (msg.type === 'admin_session') {
+      window.dispatchEvent(new CustomEvent('cantare:admin-session', { detail: msg }));
+      return;
+    }
+
     if (msg.type === 'admin_graph_update') {
       authView.hidden = true;
       dashView.hidden = false;
@@ -311,6 +316,15 @@ loginForm.addEventListener('submit', async (e) => {
     authErr.hidden = false;
   }
 });
+
+function forceLogin() {
+  localStorage.removeItem(ADMIN_TOKEN_STORAGE);
+  if (ws) ws.close();
+  dashView.hidden = true;
+  authView.hidden = false;
+  authErr.textContent = 'Sesja wygasła. Zaloguj się ponownie.';
+  authErr.hidden = false;
+}
 
 btnLogout.addEventListener('click', () => {
   localStorage.removeItem(ADMIN_TOKEN_STORAGE);
@@ -439,6 +453,13 @@ if (btnResetLogo) {
 const tabButtons = Array.from(document.querySelectorAll('.tab[data-tab]'));
 const tabPages = Array.from(document.querySelectorAll('.tab-page[data-page]'));
 const tabLoaders = {
+  session: () =>
+    import('./admin-session.js').then((m) =>
+      m.mountSessionAdmin(document.getElementById('session-panel'), {
+        getAuthHeaders: (extra = {}) => authHeaders(extra),
+        onUnauthorized: forceLogin,
+      })
+    ),
   carols: () =>
     import('./admin-carols.js').then((m) =>
       m.mountCarolsAdmin(document.getElementById('carols-panel'), { getAuthHeaders: (extra = {}) => authHeaders(extra) })

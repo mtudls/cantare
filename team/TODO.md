@@ -48,9 +48,9 @@ Contracts (fixed now, so the lanes do not wait on each other):
 - [x opus] G1 (grok, reviewed) Admin PIN login screen + token storage + `x-admin-token` on all admin calls. (D18) `indep` (1d0253f)
 - [x opus] G2 (grok, reviewed) `tree-layout.js` (pure function): star, BFS rows 1,3,5…, child below its parent, wrap, trunk. Node test with 1/30/500-wide graphs. (D17) `indep` (bcf4500)
 - [x opus] G3 (6b625b3) Render: edges under the diodes, the „Tylko diody” toggle, the gold visibility ring, the legend below, and depth ≤3 + counts above 2,000 nodes. (D17)
-- [~opus] G4 Session panel: start/end time, lead presets 2.5/15/45 s, the colour-check button, the „Ustaw prowadzącego” QR, and „Odbierz prowadzenie”. (D2, D8, D9)
-- [ ] G5 Labels editor table (key · default · override · reset). (D12)
-- [x opus] G6 Laptop layout grid + an empty `#carols-panel` mount for lane C. Load `admin-carols.js` lazily.
+- [x opus] G4 Session panel: start/end time, lead presets 2.5/15/45 s, the colour-check button, the „Ustaw prowadzącego” QR, and „Odbierz prowadzenie”. (D2, D8, D9)
+- [~opus] G5 Labels editor table (key · default · override · reset). (D12)
+- [x opus] G6 (ace6267) Laptop layout grid + an empty `#carols-panel` mount for lane C. Load `admin-carols.js` lazily.
 
 ### Lane C: carols (`scripts/crawl-koledy.mjs`, `server/seed/`, `server/pack.js`, `public/js/{carol-timing,admin-carols}.js`)
 - [x neon] C1 Crawler (≤2 req/s, resumable, raw pages to `data/koledy-raw/`, drops chord lines). Crawled 263 pages (0 failed) → `server/seed/koledy.json` (258 carols, 5 timed excluded). **Pack size: 303.5 KB raw / 107.0 KB gz / 92.7 KB br.** (D14)
