@@ -82,3 +82,13 @@ test('G3 tree render: diodes toggle, visibility ring, legend below the tree, col
   const l = layoutTree([{ id: 'r', parentId: null }, { id: 'o', parentId: 'gone' }]);
   assert.equal(l.placed.length, 2);
 });
+
+test('G6 laptop tabs; carols panel mounts lazily (admin-carols not imported up front)', () => {
+  const h = fs.readFileSync('public/admin.html', 'utf8');
+  const j = fs.readFileSync('public/js/admin.js', 'utf8');
+  for (const t of ['tree', 'session', 'carols', 'labels']) assert.match(h, new RegExp(`data-tab="${t}"`));
+  assert.match(h, /id="carols-panel"/);
+  assert.match(j, /import\('\.\/admin-carols\.js'\)/);
+  assert.doesNotMatch(j, /^import .*admin-carols/m);
+  assert.doesNotMatch(h, /admin-carols\.js/);
+});

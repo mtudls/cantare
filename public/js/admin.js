@@ -434,3 +434,33 @@ if (btnResetLogo) {
     }
   });
 }
+
+// ==================== Tabs (G6): laptop layout; panels load on first open ====================
+const tabButtons = Array.from(document.querySelectorAll('.tab[data-tab]'));
+const tabPages = Array.from(document.querySelectorAll('.tab-page[data-page]'));
+const tabLoaders = {
+  carols: () =>
+    import('./admin-carols.js').then((m) =>
+      m.mountCarolsAdmin(document.getElementById('carols-panel'), { getAuthHeaders: (extra = {}) => authHeaders(extra) })
+    ),
+};
+const tabLoaded = new Set();
+function showTab(name) {
+  for (const b of tabButtons) b.setAttribute('aria-selected', String(b.dataset.tab === name));
+  for (const p of tabPages) p.hidden = p.dataset.page !== name;
+  if (!tabLoaded.has(name) && tabLoaders[name]) {
+    tabLoaded.add(name);
+    tabLoaders[name]().catch((err) => {
+      tabLoaded.delete(name);
+      console.error(err);
+    });
+  }
+  try {
+    history.replaceState(null, '', `#${name}`);
+  } catch {
+    /* ignore */
+  }
+}
+for (const b of tabButtons) b.addEventListener('click', () => showTab(b.dataset.tab));
+const initialTab = (location.hash || '').slice(1);
+if (tabButtons.some((b) => b.dataset.tab === initialTab)) showTab(initialTab);

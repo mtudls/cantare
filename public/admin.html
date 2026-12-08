@@ -173,6 +173,35 @@
         gap: 8px;
       }
 
+      .tabs {
+        display: flex;
+        gap: 6px;
+        padding: 0 20px 12px;
+      }
+      .tab {
+        min-height: 44px;
+        padding: 0 18px;
+        border-radius: 12px;
+        border: 1px solid var(--border);
+        background: transparent;
+        color: var(--muted);
+        font: inherit;
+        font-size: 0.92rem;
+        cursor: pointer;
+      }
+      .tab[aria-selected='true'] {
+        background: var(--panel);
+        color: var(--gold-bright);
+        border-color: rgba(244, 199, 107, 0.45);
+      }
+      .pane {
+        margin: 0 20px 20px;
+        padding: 18px 20px;
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        min-height: 420px;
+      }
       .stats-grid {
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
@@ -355,6 +384,14 @@
         </div>
       </header>
 
+      <nav class="tabs" role="tablist" aria-label="Sekcje panelu">
+        <button type="button" class="tab" role="tab" data-tab="tree" aria-selected="true">Drzewko</button>
+        <button type="button" class="tab" role="tab" data-tab="session" aria-selected="false">Kolędowanie</button>
+        <button type="button" class="tab" role="tab" data-tab="carols" aria-selected="false">Kolędy</button>
+        <button type="button" class="tab" role="tab" data-tab="labels" aria-selected="false">Etykiety</button>
+      </nav>
+
+      <div class="tab-page" data-page="tree">
       <section class="stats-grid">
         <div class="stat-card">
           <div class="stat-label">Wszystkie węzły</div>
@@ -453,6 +490,17 @@
           </div>
         </aside>
       </section>
+      </div>
+
+      <div class="tab-page" data-page="session" hidden>
+        <section class="pane" id="session-panel" aria-label="Kolędowanie"></section>
+      </div>
+      <div class="tab-page" data-page="carols" hidden>
+        <section class="pane" id="carols-panel" aria-label="Kolędy"></section>
+      </div>
+      <div class="tab-page" data-page="labels" hidden>
+        <section class="pane" id="labels-panel" aria-label="Etykiety"></section>
+      </div>
     </div>
 
     <script type="module" src="/js/admin.js"></script>
