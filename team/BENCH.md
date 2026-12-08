@@ -14,3 +14,12 @@ Measured locally on srv001 against isolated server instances. Budgets in `team/B
 
 **Singer shell payload (current):** 187.5 KB raw · 45.0 KB gzip · **39.2 KB brotli** (budget: ≤ 30 KB br).
 
+## B3 Sync Spread — 2026-12-08T23:23:56Z (`6861de3`, N=200 WS clients)
+
+| Metric | p50 ms | p95 ms | max ms | Budget |
+|---|---:|---:|---:|---|
+| Clock-offset error (4 samples) | 0 | 0 | 1 | < 20 ms |
+| Play cue delivery (WS fan-out) | 3 | 5 | 5 | < 2000 ms |
+| Computed start-anchor error | 0 | 0 | 1 | < 20 ms |
+| Scheduled start fire spread | 0 | 1 | 1 | p95 < 30 ms, max < 100 ms |
+
