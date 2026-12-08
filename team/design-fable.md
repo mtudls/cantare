@@ -3,21 +3,18 @@
 Baseline read: v016 = one Node process, WS rooms in memory, graph in one JSON file. Shell is 195 KB raw
 (index 24, css 35, app 51, carols 46, rest 39), served **uncompressed** by origin; "~80 KB" only holds after brotli.
 It is 23:00 UTC; build is due 03:30. So: **rehearsal path changes transport as little as possible; scale path is additive.**
-
 ## 1. Core idea: one cue, two transports
 Server state shrinks to **one singleton `session`** (replaces `rooms`), persisted to `data/session.json` on change
 (fixes doc §3.3: a Cloud Run restart no longer kills the kolędowanie). It is serialised to one **32-byte binary cue**:
 
 | bytes | field |
 |---|---|
-| 1 | format version |
-| 1 | flags: playing, mode(auto/dyrygent), chords, audioPolicy, colorCheck, live(window open) |
+| 1+1 | format version · flags: playing, mode(auto/dyrygent), chords, audioPolicy, colorCheck, live(window open) |
 | 2 | `seq` (increments on every change; clients ignore older) |
 | 2 | carol number `n` (stable numeric id, not array index) |
 | 6 | `startedAtServerMs` (u48) |
 | 4 | `startBeat` ×100 (i32) |
-| 1+1 | bpm, tempoScale % |
-| 2+2 | manualLine, manualWord (i16) |
+| 1+1+2+2 | bpm, tempoScale %, manualLine, manualWord (i16) |
 | 4 | colorCheckStart (s) · 1 kamertonNonce · 1 poll hint (×0.5 s) · 1 heartbeat hint (×10 s) |
 | 3 | versions: app (u8), pack (u8), config/labels+announcement (u8) |
 
@@ -30,7 +27,6 @@ The doc's 1–8 B example cannot carry Dyrygent taps, tempo and colour check; 32
 - Conductor and admin always get WS (they are 1–3 sockets). `leader_action` handlers stay as they are.
 - Everything not in the cue (labels, announcement text, schedule, carol pack) lives in versioned, immutable JSON:
   `/data/config.<v>.json`, `/data/pack.<v>.json`. A version byte changing in the cue triggers one fetch.
-
 ### Numbers
 - **Sync < 2 s:** poll 1 s ±15 % jitter + edge TTL 1 s → mean 1.0 s, p95 ≈ 1.8 s, worst ≈ 2.0 s + RTT. To make that
   irrelevant, `play` is **scheduled ahead**: lead-in default 2.5 s (admin knob 2.5 / 10 / 30 s per doc §4A), so every phone holds
@@ -40,12 +36,10 @@ The doc's 1–8 B example cannot carry Dyrygent taps, tempo and colour check; 32
   Origin sees one revalidation per edge node per second: budget ≤ 300 req/s, served from a preallocated Buffer.
 - **Poll hint byte** lets the admin switch to "tryb oszczędny" (5 s while a song auto-plays) if towers choke. Default stays 1 s.
 - Polling stops when `document.hidden`, resumes at once on visible. 4 s abort, backoff ×1.5 to 8 s. LED goes grey after 10 s (v016 rule).
-
 ### Clock without WebSocket
 `GET /cdn-cgi/trace` is answered by the Cloudflare edge itself and contains `ts=<epoch>.<ms>`: NTP-style offset with **zero
 origin load**. 4 samples at start, best-RTT wins (same maths as `sync.js` today), 1 resample per 5 min. Fallback when absent
 (local, tests): origin `GET /api/time`, `no-store`. WS clients keep the existing ping/pong.
-
 ## 2. Installs: 100,000 per minute, nobody retries by hand
 An install is (a) the shell and (b) a graph registration. Only (b) needs the origin, and **singing needs neither identity nor (b)**.
 - **Shell:** all static files from edge cache. Origin gets an in-memory file cache with brotli+gzip precomputed at boot
@@ -66,7 +60,6 @@ An install is (a) the shell and (b) a graph registration. Only (b) needs the ori
 - 1,667 joins/s × ~0.1 ms CPU ≈ 17 % of one core. Cloud Run: `max-instances=1` (state is in memory), `min-instances=1`,
   2 vCPU, 1 GiB, concurrency 1000, CPU always allocated (the flush timer must run).
 - Admin graph broadcast is throttled to 1 Hz (today: full O(n·links) recompute on every join and every socket close).
-
 ## 3. Owner changes (§2 of the brief)
 1. **Singers have no buttons.** Singer flow: link → name / "Wejdź anonimowo" → waiting screen → lyrics. Removed for
    followers: lobby, code cells, `follower-dock` buttons, invite pill, ✕, songbook, solo demo. The name tap doubles as the
@@ -108,18 +101,14 @@ An install is (a) the shell and (b) a graph registration. Only (b) needs the ori
 11. **Variants:** `public/v1|v2|v3/index.html` + one skin CSS each, all importing the same `/js/*`. `/` serves the file named
     by `RECOMMENDED_VARIANT` (no redirect, so `start_url` and SW scope are stable). v1 = spec. v2 = larger next-line preview +
     pre-start countdown. v3 decided in review. v2/v3 only after the v1 build has passed its tests.
-12. **Footer** stays (installed · version · synced); "zsynchronizowano" = last cue applied, from either transport.
-
 ## 4. Service worker
 Shell cache `cantare-pwa-017`; never intercept `/cue.bin`, `/cdn-cgi/`, `/api/`, `/admin*`, `/data/*` handled cache-first
-in `cantare-data`. App-version byte in the cue ≠ own → `registration.update()`; **reload is deferred until not playing**
+in `cantare-data`. Footer stays (installed · version · synced = last cue applied, either transport). App-version byte in the cue ≠ own → `registration.update()`; **reload is deferred until not playing**
 (today `controllerchange` reloads mid-song).
-
 ## 5. Budget phones (doc §4B)
 Audit `animationLoop`: word changes are discrete, so drive them with one `setTimeout` to the next word boundary and let CSS
 transitions animate; rAF only during the 3-2-1 and breath arc; nothing runs while paused or hidden. Three recycled line nodes,
 no node creation during playback. Colour check = one opacity/transform layer, not `background-color` on `body`.
-
 ## 6. Cloudflare (README section)
 - `cantare` must be **proxied** (today the doc says DNS-only: with a grey cloud there is no CDN at all). Risk: the Cloud Run
   domain-mapping certificate renewing behind the proxy; SSL mode Full, no forced HTTPS redirect on `/.well-known/*`. Must be verified.
@@ -131,14 +120,12 @@ no node creation during playback. Colour check = one opacity/transform layer, no
   goes on `/api/admin/*`.
 - Bot Fight Mode on Free cannot be skipped by rule and is zone-wide (`mtudls.pl`). It challenges `fetch()` polls, and a
   challenge page breaks SW install. Either off for the zone or Pro (Super BFM + skip rule). Owner decision.
-
 ## 7. Cell-tower risk (not ISP blocking)
 An LTE sector schedules a few hundred *active* users. 100k people stand under a few dozen sectors, so 1 s polling keeps
 thousands of phones per sector in RRC-connected state: uplink scheduling requests and signalling saturate long before
 bandwidth does. Polls then time out in bursts. Hence: schedule-ahead (a phone that got the cue once plays offline), poll
 hint to 5 s, install at home from the invite link before the event, H3/0-RTT, single-packet payloads, and for the conductor
 a non-cellular uplink. 100k installs/min on site is edge-feasible and radio-infeasible; the loader makes it queue gracefully.
-
 ## 8. Tests
 - `npm test`: session singleton + cue encode/decode round-trip, idempotent join, shed → 503 + `Retry-After`, journal
   replay after kill, hand-off + pull-back, PIN login/lockout and that no log line contains the PIN, label override + "pokój"
@@ -148,13 +135,11 @@ a non-cellular uplink. 100k installs/min on site is edge-feasible and radio-infe
   only a ≤200 req/s, 60 s smoke to read the HIT ratio.
 - `tests/perf/`: Playwright via `npx` (not a dependency), CDP 6× CPU throttle: long tasks during a full carol and the
   colour check, heap after 20 min of looped playback.
-
 ## 9. Order (rehearsal first)
 1. Session singleton, no codes, singer screen without buttons, schedule window. 2. PIN. 3. Hand-off. 4. Labels.
 5. Graph tree/diodes/ring + admin colour check. 6. Importer, pack, syllable timing, carol admin. — **rehearsal-ready, WS only.**
 7. `cue.bin` + polling + edge clock. 8. HTTP join/outbox, Map indexes, journal, shedding. 9. Static cache + brotli, loader, SW.
 10. OCR. 11. Load/perf tests, README. 12. v2/v3.
-
 ## 10. Questions for the owner
 - Cloudflare plan, and may Bot Fight Mode be turned off for the whole `mtudls.pl` zone?
 - May singers still see their personal QR and transfer key on the waiting screen (as content, no buttons)?
