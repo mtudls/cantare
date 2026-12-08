@@ -64,7 +64,7 @@ const conductorHeaderActions = $('conductor-header-actions');
 const btnOpenInviteStage = $('btn-open-invite-stage');
 const btnOpenSongbook = $('btn-open-songbook');
 const stageSongTitle = $('stage-song-title');
-const stageSongChevron = $('stage-song-chevron');
+const stageSongTitlePlain = $('stage-song-title-plain');
 const stageVerseLabel = $('stage-verse-label');
 const stageDynamicLabel = $('stage-dynamic-label');
 const btnAudioToggle = $('btn-audio-toggle');
@@ -404,9 +404,8 @@ function renderRoleChrome() {
   followerDock.hidden = holding || isOwner;
   conductorHeaderActions.hidden = !holding;
   btnHandoff.hidden = !(holding && isOwner);
-  stageSongChevron.hidden = !holding;
-  btnOpenSongbook.classList.toggle('readonly', !holding);
-  btnOpenSongbook.disabled = !holding;
+  btnOpenSongbook.hidden = !holding;
+  stageSongTitlePlain.hidden = holding;
   participantCountEl.hidden = !holding;
   participantCountEl.textContent = String(participantCount);
   if (!holding) {
@@ -823,6 +822,7 @@ function dispatchLeaderAction(action, extra = {}) {
 
 function updateStageChrome() {
   stageSongTitle.textContent = currentCarol.title;
+  stageSongTitlePlain.textContent = currentCarol.title;
   playIcon.textContent = roomState.isPlaying ? '⏸' : '▶';
   tempoLabel.textContent = `${Math.round(roomState.tempoScale * 100)}%`;
 

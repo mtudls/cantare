@@ -58,7 +58,14 @@ test('U2: v1 shell has no codes, no lobby, and no singer controls', () => {
   const followerDock = /<footer id="follower-dock"[\s\S]*?<\/footer>/.exec(html)[0];
   assert(!/<button|<input|<a /.test(followerDock), 'singer footer must have no controls');
   assert(/id="conductor-header-actions" hidden/.test(html), 'header actions start hidden');
-  assert(/id="btn-open-songbook"[^>]*disabled/.test(html), 'song title is not tappable by default');
+  assert(/id="btn-open-songbook"[^>]*hidden/.test(html), 'songbook button exists only for the conductor');
+  // Every control on the stage (outside the follower dock) starts hidden: a singer's stage has zero buttons.
+  const stage = /<main id="stage-view"[\s\S]*?<\/main>/.exec(html)[0];
+  const hiddenBlocks = stage
+    .replace(/<div class="header-right" id="conductor-header-actions" hidden>[\s\S]*?<\/div>\s*<\/header>/, '</header>')
+    .replace(/<footer id="reclaim-dock"[\s\S]*?<\/footer>/, '')
+    .replace(/<footer id="leader-dock"[\s\S]*?<\/footer>/, '');
+  for (const m of hiddenBlocks.matchAll(/<(button|input|a)\b[^>]*>/g)) assert(/\bhidden\b/.test(m[0]), `visible control: ${m[0]}`);
   assert(!/color_check/.test(app), 'the client never sends color_check');
 });
 

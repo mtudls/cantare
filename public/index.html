@@ -177,9 +177,11 @@
         </div>
 
         <div class="header-center">
-          <button type="button" id="btn-open-songbook" class="song-title-btn readonly" disabled>
+          <!-- Singers see plain text; only the conductor gets the songbook button -->
+          <div id="stage-song-title-plain" class="song-title-btn readonly">Cicha noc</div>
+          <button type="button" id="btn-open-songbook" class="song-title-btn" hidden>
             <span id="stage-song-title">Cicha noc</span>
-            <span id="stage-song-chevron" class="chevron" aria-hidden="true" hidden>▾</span>
+            <span id="stage-song-chevron" class="chevron" aria-hidden="true">▾</span>
           </button>
           <div class="stage-meta">
             <span id="stage-verse-label"></span>
