@@ -134,3 +134,17 @@ Order of priority: correctness and the rehearsal build, then sync accuracy, then
 
 **Owner (23:27 UTC):** the budgets above are the pass line, and higher budgets are acceptable. Beyond them, push for **max performance just for fun**: once an item passes, try the next measurable win when it is cheap and safe, and record it in BENCH.md. Never let this risk the rehearsal build.
 Keep a **"Best so far" leaderboard** in team/BENCH.md: one row per budget metric with the best measured value, its commit sha and the date. Stretch optimisation starts only after the rehearsal build passes the gate.
+
+## UX smoothness: adaptive quality (owner, 23:29 UTC; decided by the coordinator)
+Mateusz loves the UX and wants it smoother, "smoothness only when the device has capacity. You decide." **Decision: adaptive quality tiers.** Timing is identical in every tier; only the visuals change.
+- **Make smooth cheap first.** Every effect uses only `transform` and `opacity` on pre-rendered layers: the glow layer's opacity, the aura gradient's opacity, scale and lift via transform. A well-built effect is smooth even on modest phones.
+- **Tiers:**
+  - **Full:** glow layer, aura, lift, breath arc, crossfades.
+  - **Calm:** no aura, glow without blur, shorter crossfades.
+  - **Lite:** instant class toggles, no transitions.
+- **Selecting a tier:**
+  - At startup, pick from a ~50 ms micro-probe (rAF cadence plus a tiny JS loop) and `navigator.deviceMemory`/`hardwareConcurrency` where present. These values are read only and never sent or stored.
+  - At runtime, watch long tasks, frame-time p95 and timer lateness at word boundaries. **Drop a tier at once** when timing error or jank rises. **Rise one tier at most once per 60 s** of healthy metrics.
+  - Honour `prefers-reduced-motion` by capping the tier at Lite.
+- **The B2 bench reports per tier:** word-onset error (primary), dropped frames and long tasks. A budget phone at 6× must hold the timing budget in whatever tier it settles on.
+- **Ownership:** lane U (fable) builds this. It is part of the UX that fable owns, so smoothness work never trades away sync.
