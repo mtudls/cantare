@@ -86,7 +86,7 @@ test('carols dataset, timelines, and offline QR SVG integrity', () => {
     assert(tl.flatLines.length > 0);
     assert.equal(tl.totalBeats, c.verses.length * c.verseLengthBeats);
   }
-  const svg = renderQrSvg('https://carmen.mtudls.pl/q/test');
+  const svg = renderQrSvg('https://cantare.mtudls.pl/q/test');
   assert(svg.startsWith('<svg') && svg.includes('<path'));
 });
 

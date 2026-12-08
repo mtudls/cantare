@@ -12,7 +12,7 @@ Strict rules from the doc, repeated here:
 - Use **zero dependencies** and vanilla ES modules. Keep the shell around 80 KB.
 - Use glove-size touch targets.
 - Use only compositor-friendly animations (`transform` and `opacity`). There must be no jank on 5-year-old budget Android phones.
-- Production runs on **GCP Cloud Run**: europe-west1, project `carmen-mtudls`, service `carmen`, with GCS FUSE at `/app/data`. The URLs are carmen.mtudls.pl and later cantare.mtudls.pl. **Do not deploy.** The coordinator deploys only with the owner's OK.
+- Production runs on **GCP Cloud Run**: europe-west1, project `carmen-mtudls`, service `carmen`, with GCS FUSE at `/app/data`. The production domain is **https://cantare.mtudls.pl**. It is live, and carmen.mtudls.pl is legacy. Always build links from `location.origin` and never hardcode a host. Where a host must be named (README, tests, docs), use cantare.mtudls.pl. **Do not deploy.** The coordinator deploys only with the owner's OK.
 
 ## 1. Team and process
 - **The team:** opus (Claude Opus 5.5), fable (Claude Fable 5.2) and neon (Gemini 4 Neon, agy).
