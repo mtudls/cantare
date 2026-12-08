@@ -142,3 +142,27 @@ That is 8× the 1,667 joins/s target (100k/min) on one instance. Shedding (503 +
 | WS push (30–40 s 1 B HB, ≤300 UEs) | ~103 HB + pushes | ~30% (70% `RRC_IDLE`) | N/A (small crowd) | ~35 mA | ~70 mAh | ~340 mAh | **Best for ≤300 / rehearsal** |
 
 **Key takeaway:** Polling faster than `T_inactivity` (10 s) keeps 100% of phones pinned in `RRC_CONNECTED` — 5 s polling saves zero RRC slots compared to 1 s! Moving steady-state polling to **30 s** (with **12.5–15 s** only near scheduled starts, and `lead ≥ 15–30 s` + instant late-join position calculation) drops radio energy by **65–70%** and cuts concurrent RRC-connected UEs by **~3×**.
+## B4 Transport Shoot-Out — 2026-12-08T23:44:46Z (`3901114`, N=60/transport, local origin + 1 s edge cache + SSE proxy)
+
+| Transport | Network | Delivery p50 / p95 | Start spread p95 / max | Late-join p95 | Live tap p50 / p95 | Req/phone/min | B/phone/min |
+|---|---|---:|---:|---:|---:|---:|---:|
+| A: Cue poll 1 s | 0% loss, 0 ms jitter | 944 / 1721 ms | **2 / 2 ms** | **2 ms** | 944 / 1721 ms | 60 | 9900 B |
+| A: Cue poll 10 s | 0% loss, 0 ms jitter | 5122 / 9797 ms | **2 / 2 ms** | **2 ms** | 5122 / 9797 ms | 6 | 990 B |
+| A: Cue poll 15 s | 0% loss, 0 ms jitter | 7302 / 14911 ms | **2 / 2 ms** | **2 ms** | 7302 / 14911 ms | 4 | 660 B |
+| B: Node WS push | 0% loss, 0 ms jitter | 2 / 2 ms | **2 / 2 ms** | **2 ms** | 2 / 2 ms | 1.7 | 720 B |
+| C: Edge SSE push | 0% loss, 0 ms jitter | 5 / 6 ms | **2 / 2 ms** | **2 ms** | 3 / 4 ms | 2 | 850 B |
+| A: Cue poll 1 s | 5% loss, 100–300 ms | 1295 / 2101 ms | **18 / 57 ms** | **17 ms** | 1295 / 2101 ms | 60 | 9900 B |
+| A: Cue poll 10 s | 5% loss, 100–300 ms | 5639 / 10345 ms | **18 / 18 ms** | **18 ms** | 5639 / 10345 ms | 6 | 990 B |
+| A: Cue poll 15 s | 5% loss, 100–300 ms | 7221 / 15744 ms | **18 / 18 ms** | **18 ms** | 7221 / 15744 ms | 4 | 660 B |
+| B: Node WS push | 5% loss, 100–300 ms | 205 / 288 ms | **17 / 18 ms** | **17 ms** | 216 / 508 ms | 1.7 | 720 B |
+| C: Edge SSE push | 5% loss, 100–300 ms | 220 / 302 ms | **18 / 18 ms** | **18 ms** | 196 / 300 ms | 2 | 850 B |
+| A: Cue poll 1 s | 20% loss, 100–300 ms | 1439 / 3107 ms | **616 / 1202 ms** | **18 ms** | 1439 / 3107 ms | 60 | 9900 B |
+| A: Cue poll 10 s | 20% loss, 100–300 ms | 5222 / 12209 ms | **18 / 18 ms** | **18 ms** | 5222 / 12209 ms | 6 | 990 B |
+| A: Cue poll 15 s | 20% loss, 100–300 ms | 9394 / 17169 ms | **17 / 18 ms** | **17 ms** | 9394 / 17169 ms | 4 | 660 B |
+| B: Node WS push | 20% loss, 100–300 ms | 263 / 733 ms | **18 / 18 ms** | **18 ms** | 231 / 636 ms | 1.7 | 720 B |
+| C: Edge SSE push | 20% loss, 100–300 ms | 216 / 601 ms | **17 / 18 ms** | **17 ms** | 195 / 737 ms | 2 | 850 B |
+
+### B4 Recommendation (neon)
+- **Small groups & rehearsal (≤300 singers):** **B (Node WS push)** — sub-5 ms LAN delivery, ~200 ms live Dyrygent taps even at 5% LTE loss, zero polling overhead (1.7 req/min).
+- **Orszak 100k scale:** **A (CDN-cached `/cue.bin` with S14 adaptive `pollHint`: 12.5–15 s near start, 30 s idle/playing + 15–30 s schedule-ahead)**. Start spread stays **≤ 18 ms** and late-join word error stays **≤ 18 ms** even at **20% packet loss + 300 ms jitter** because alignment comes from `f(cue, clock)`, not push arrival. **A (1 s)** fails LTE RRC radio limits (60 req/min pins 100% RRC_CONNECTED). **C (Edge SSE/DO push)** gives fast taps (~200 ms) like WS, but requires stateful edge infrastructure (Cloudflare Paid Workers/DO + reconnect storm handling after 20% LTE drops) while offering **no** start-spread advantage over A+schedule-ahead for Z rytmem.
+
