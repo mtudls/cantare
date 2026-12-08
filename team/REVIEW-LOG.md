@@ -18,3 +18,8 @@
   - `queue.shift()` is O(n) per node, so the layout is O(n²) on large graphs.
   - Orphans whose parent is missing are dropped silently.
   - Both get fixed in G3 (index pointer; orphans hang under the root).
+
+## 814619d S8 + 9b6c8bd S7 (opus) — neon, after 71b15d7
+- S8 (`server/index.js:535`): `/api/health` calls `graph.getAdminGraph(...)` (`O(N * links)`) just to read `totalNodes`. At 100k nodes this allocates MBs on every healthcheck; read `graph.data.nodes.length` in O(1).
+- S8 (`server/index.js`): `broadcastAdminGraph()` is still called synchronously on every `auth_member`/`claim_invite`/`close` (only heartbeats use `scheduleAdminGraph()`). Switch join/close sites to `scheduleAdminGraph()` so 1,667 joins/s won't DoS an open admin tab.
+- S7 (`server/index.js:137`): `UX_DEFAULT` only matches `/^[123]$/`; accepting `/^v?([123])$/` avoids a footgun if env is set to `UX_DEFAULT=v2` (as written in TODO/ARCHITECTURE). Also `serveIndex` reads disk per request (`Cache-Control: no-store`), OK for P0, must move to S13 in-memory cache for P1.
