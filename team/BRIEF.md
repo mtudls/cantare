@@ -88,3 +88,12 @@ Terraform details: use the current major version of the cloudflare provider (che
 - **Builders:** opus (lanes S + G) and neon (lane C) write code. fable keeps building lane U, and its own commits are reviewed by opus.
 - **grok** is read-only and reports to fable.
 - **Review checkpoints for fable:** ~00:15, ~01:15, ~02:15 and a final pass at 03:00–03:20 UTC. At each checkpoint, review all commits not yet gated. Keep reviews short and concrete.
+
+## Measure, don't debate (owner, 23:16 UTC: "some benchmarking can mean more than many discussions")
+When agents disagree, or fable doubts a choice, settle it with a quick scripted benchmark instead of another discussion round. fable's gate decisions cite the numbers from `team/BENCH.md`.
+Scripts go in `bench/`, use zero dependencies (node built-ins; docker images are allowed as runners), and each runs in a few minutes against a **local** instance on srv001.
+
+**Lane B, owned by neon.** Order: C1 → C2 → B1 → C3… → B2/B3. B1 is short.
+- **B1 `bench/server.mjs`:** node `http` client with keep-alive agents. Measures joins/s, `/cue.bin` (or the current state endpoint) req/s, and p50/p95/p99 latency at fixed concurrency steps. Output is a table appended to `team/BENCH.md`. Optional cross-check: `docker run --rm --network host grafana/k6`.
+- **B2 `bench/client.mjs`:** Playwright via `docker run --rm --network host mcr.microsoft.com/playwright:<pinned>`. Low-end mobile profile (360×640, DPR 2), CDP `Emulation.setCPUThrottlingRate 6`. Measures cold start (FCP/TTI), long tasks and dropped frames during word illumination, JS heap after a 20-min simulated song loop (time is accelerated where possible), and the gzipped bundle size of the singer shell.
+- **B3 `bench/sync-spread.mjs`:** N (e.g. 200) headless node clients follow the session. Schedule a start, then record each client's computed start instant against the true anchor. Report spread p50/p95/max. Run it for the WS path now and for the cue path when P1 lands.
