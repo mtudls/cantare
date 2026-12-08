@@ -61,3 +61,13 @@ Then **opus** writes `team/ARCHITECTURE.md`, merging the strongest ideas, with a
 - Minimal size and latency. Use no framework unless it is justified by the numbers. Keep the singer bundle tiny (target < 60 KB gzipped, excluding carol data, which loads lazily per carol or as one cached JSON).
 - The app is in Polish. Support dark mode, since people sing outdoors at night. Use large type, keep the screen awake with Wake Lock, and work offline after the first load.
 - Every waiting/degraded state has a clear Polish message. Nothing silently fails.
+
+## Owner concern added at 22:45 UTC: persistent connections and ISPs
+Mateusz: "keeping 100000 connections might be heavy. Wouldn't other form be better?" He also asked whether ISPs would block a huge sync burst.
+**Evaluate this direction first** (accept it or reject it with numbers in your design):
+- **Singers use no WebSocket.** Phones poll a tiny state JSON (~1/s, with jitter), and Cloudflare edge-caches it for about 1 s. Set origin `Cache-Control: public, s-maxage=1, max-age=0`. Check how Cloudflare honours sub-minute origin TTLs on the free plan versus the Cache Rules edge-TTL minimums. Use a clean cache key (no query noise) and collapsed forwarding, so the origin sees about 1 req/s per PoP rather than per phone.
+- The state holds the song, line/position, server timestamp and tempo. Clients render from a **synced clock**, not from when a message arrives. A conductor move is scheduled with a small lead time ("line N starts at T+1.5 s"), so every phone flips at the same instant despite polling delay. The end-to-end time must stay under 2 s.
+- Only the conductor and admin use a write path.
+- The clock offset comes from Date headers or a cached `/time` endpoint.
+- **Cloudflare security layer:** Bot Fight Mode and Super Bot Fight Mode must not challenge the PWA or sync endpoints, and a JS challenge or interstitial must never break install or the Service Worker. Also cover WAF and rate-limit rules, DDoS heuristics, the WebSocket limits of the plan, and cache rules. Document the required Cloudflare settings in the README.
+- **The real 100k risk is the local cell network, not the ISP.** All carol texts are downloaded at install, sync payloads are a few bytes, and phones keep in time on their own clock even after missing polls.
