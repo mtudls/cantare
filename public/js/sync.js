@@ -106,6 +106,15 @@ export class SyncClient {
 
   _queueVisibilityByte() {
     clearTimeout(this._visTimer);
+    if (typeof document !== 'undefined' && document.hidden) {
+      // Hidden: send now. Mobile browsers throttle or freeze timers in the background, so a
+      // debounced "0" may never leave and /admin would keep the ring for a phone in a pocket.
+      if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+        this._lastVisSentAt = Date.now();
+        this.ws.send('0');
+      }
+      return;
+    }
     const wait = Math.max(0, 2000 - (Date.now() - this._lastVisSentAt));
     this._visTimer = setTimeout(() => {
       if (this.ws && this.ws.readyState === WebSocket.OPEN) {
