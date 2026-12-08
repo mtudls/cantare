@@ -43,6 +43,14 @@ test('admin PIN login, token, ADMIN_KEY fallback, lockout, no secret in logs', a
     await srv.restart();
     assert.equal((await fetch(`${srv.base}/api/admin/graph`, { headers: { 'x-admin-token': token } })).status, 200);
 
+    // The PIN is valid only at /api/admin/login (lockout). Header, query and WS accept ADMIN_KEY only.
+    assert.equal((await fetch(`${srv.base}/api/admin/graph`, { headers: { 'x-admin-key': PIN } })).status, 401);
+    assert.equal((await fetch(`${srv.base}/api/admin/graph?key=${encodeURIComponent(PIN)}`)).status, 401);
+    const ws2 = await srv.openWs();
+    ws2.sendJson({ type: 'admin_subscribe', adminKey: PIN });
+    await ws2.nextMsg((m) => m.type === 'admin_error');
+    ws2.close();
+
     const logs = srv.logs();
     assert(!logs.includes(PIN), 'PIN leaked to logs');
     assert(!logs.includes(KEY), 'ADMIN_KEY leaked to logs');

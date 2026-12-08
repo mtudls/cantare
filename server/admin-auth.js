@@ -24,12 +24,17 @@ function safeEqual(a, b) {
   return crypto.timingSafeEqual(ha, hb);
 }
 
-/** True when s equals ADMIN_PIN or ADMIN_KEY (whichever are set). */
-export function matchesSecret(s) {
+/** PIN or ADMIN_KEY. Used ONLY by login(), which enforces the lockout. */
+function matchesLoginSecret(s) {
   if (typeof s !== 'string' || !s) return false;
   const p = safeEqual(s, pin());
   const k = safeEqual(s, key());
   return Boolean((pin() && p) || (key() && k));
+}
+
+/** ADMIN_KEY only (long script key). The PIN is never accepted outside POST /api/admin/login. */
+export function matchesKey(s) {
+  return Boolean(key() && typeof s === 'string' && s && safeEqual(s, key()));
 }
 
 export function issueToken(now = Date.now()) {
@@ -62,7 +67,7 @@ export function login(secret, now = Date.now()) {
   if (!adminEnabled()) return { status: 503, body: { ok: false, error: 'ADMIN_DISABLED' } };
   const locked = lockRemainingMs(now);
   if (locked > 0) return { status: 429, body: { ok: false, error: 'LOCKED', retryAfterSec: Math.ceil(locked / 1000) } };
-  if (!matchesSecret(secret)) {
+  if (!matchesLoginSecret(secret)) {
     failures.push(now);
     return { status: 401, body: { ok: false, error: 'BAD_PIN' } };
   }
@@ -70,18 +75,15 @@ export function login(secret, now = Date.now()) {
   return { status: 200, body: { ok: true, ...issueToken(now) } };
 }
 
-/** HTTP: x-admin-token (from login) or x-admin-key / ?key= matching ADMIN_KEY or ADMIN_PIN. */
+/** HTTP: x-admin-token (from login), or x-admin-key / ?key= matching ADMIN_KEY (never the PIN). */
 export function isAdminRequest(req, urlObj) {
   if (verifyToken(req.headers['x-admin-token'])) return true;
-  if (matchesSecret(req.headers['x-admin-key'])) return true;
-  // Query string only accepts ADMIN_KEY (never the PIN: URLs end up in access logs).
-  const q = urlObj?.searchParams?.get('key') || '';
-  return Boolean(key() && q && safeEqual(q, key()));
+  return matchesKey(req.headers['x-admin-key']) || matchesKey(urlObj?.searchParams?.get('key') || '');
 }
 
 /** WS admin_subscribe payload: {adminToken} or {adminKey}. */
 export function isAdminMessage(msg) {
-  return verifyToken(msg?.adminToken || msg?.token) || matchesSecret(msg?.adminKey);
+  return verifyToken(msg?.adminToken || msg?.token) || matchesKey(msg?.adminKey);
 }
 
 function readBody(req, max = 4096) {
