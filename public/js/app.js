@@ -746,8 +746,14 @@ function applyConfig(cfg) {
 function loadConfig() {
   fetch('/api/config', { cache: 'no-store' })
     .then((r) => (r.ok ? r.json() : null))
-    .then(applyConfig)
-    .catch(() => {});
+    .then((cfg) => {
+      if (!cfg) throw new Error('no config');
+      applyConfig(cfg);
+    })
+    .catch(() => {
+      // Offline or congested: the pack this phone already holds is found through the cached pack meta.
+      if (packVer === null) loadPack();
+    });
 }
 
 // ==================== STATE APPLICATION & DISPATCH ====================
