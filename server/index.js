@@ -1,0 +1,1008 @@
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { LiteWebSocketServer, WS_OPEN } from './ws-lite.js';
+import { InviteGraphStore, sanitizeLabel } from './invite-graph.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const PUBLIC_DIR = path.resolve(__dirname, '../public');
+
+const PORT = Number(process.env.PORT) || 3100;
+const HOST = process.env.HOST || '0.0.0.0';
+const ADMIN_KEY = process.env.ADMIN_KEY || 'carmen-admin';
+
+const graph = new InviteGraphStore();
+
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.ico': 'image/x-icon',
+  '.txt': 'text/plain; charset=utf-8',
+};
+
+// Easy-to-read room code alphabet (no 0/O, 1/I/L)
+const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const ROOM_TTL_MS = 4 * 60 * 60 * 1000; // 4 hours
+
+/** @type {Map<string, any>} */
+const rooms = new Map();
+
+/** @type {Map<string, Set<any>>} memberId -> Set<ws> */
+const memberSockets = new Map();
+
+/** @type {Set<any>} */
+const adminSockets = new Set();
+
+function getOnlineMemberIds() {
+  const online = new Set();
+  for (const [id, set] of memberSockets.entries()) {
+    for (const sock of set) {
+      if (sock.readyState === WS_OPEN) {
+        online.add(id);
+        break;
+      }
+    }
+  }
+  return online;
+}
+
+function sendJson(ws, payload) {
+  if (ws && ws.readyState === WS_OPEN) {
+    ws.send(JSON.stringify(payload));
+  }
+}
+
+function findActiveRoomForMember(memberId) {
+  const set = memberSockets.get(memberId);
+  if (!set) return null;
+  for (const sock of set) {
+    if (sock.readyState === WS_OPEN && sock._roomCode && rooms.has(sock._roomCode)) {
+      return sock._roomCode;
+    }
+  }
+  return null;
+}
+
+function findActiveRoomForMemberOrAncestor(memberId) {
+  let cursor = graph.findById(memberId);
+  const visited = new Set();
+  while (cursor && !visited.has(cursor.id)) {
+    visited.add(cursor.id);
+    const code = findActiveRoomForMember(cursor.id);
+    if (code) return code;
+    cursor = cursor.parentId ? graph.findById(cursor.parentId) : null;
+  }
+  return null;
+}
+
+function sendToMember(memberId, payload) {
+  const set = memberSockets.get(memberId);
+  if (!set) return false;
+  let sent = false;
+  for (const sock of set) {
+    if (sock.readyState === WS_OPEN) {
+      sendJson(sock, payload);
+      sent = true;
+    }
+  }
+  return sent;
+}
+
+function broadcastAdminGraph() {
+  if (adminSockets.size === 0) return;
+  const payload = {
+    type: 'admin_graph_update',
+    graph: graph.getAdminGraph(getOnlineMemberIds()),
+  };
+  for (const ws of adminSockets) {
+    sendJson(ws, payload);
+  }
+}
+
+function bindMemberSocket(ws, memberId) {
+  if (ws._memberId && ws._memberId !== memberId) {
+    unbindMemberSocket(ws);
+  }
+  ws._memberId = memberId;
+  if (!memberSockets.has(memberId)) {
+    memberSockets.set(memberId, new Set());
+  }
+  memberSockets.get(memberId).add(ws);
+}
+
+function unbindMemberSocket(ws) {
+  const memberId = ws._memberId;
+  if (!memberId) return;
+  ws._memberId = null;
+  const set = memberSockets.get(memberId);
+  if (set) {
+    set.delete(ws);
+    if (set.size === 0) memberSockets.delete(memberId);
+  }
+}
+
+function serveFile(res, filePath) {
+  fs.readFile(filePath, (err, content) => {
+    if (err) {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('Not found');
+      return;
+    }
+
+    const ext = path.extname(filePath).toLowerCase();
+    const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+    const headers = {
+      'Content-Type': contentType,
+      'X-Content-Type-Options': 'nosniff',
+    };
+
+    if (filePath.endsWith('sw.js') || filePath.endsWith('.html')) {
+      headers['Cache-Control'] = 'no-cache, no-store, must-revalidate';
+    } else if (ext === '.webmanifest') {
+      headers['Cache-Control'] = 'no-cache';
+    } else {
+      headers['Cache-Control'] = 'public, max-age=3600';
+    }
+
+    res.writeHead(200, headers);
+    res.end(content);
+  });
+}
+
+function isAdminAuthorized(req, urlObj) {
+  const headerKey = req.headers['x-admin-key'];
+  const queryKey = urlObj.searchParams.get('key');
+  return headerKey === ADMIN_KEY || queryKey === ADMIN_KEY;
+}
+
+const DATA_DIR = path.resolve(process.cwd(), 'data');
+const LOGO_META_FILE = path.join(DATA_DIR, 'logo-meta.json');
+const LOGO_512_FILE = path.join(DATA_DIR, 'logo-512.png');
+const LOGO_192_FILE = path.join(DATA_DIR, 'logo-192.png');
+const ANNOUNCEMENT_FILE = path.join(DATA_DIR, 'announcement.json');
+const ICON_SIZES = [48, 72, 96, 128, 144, 180, 192, 256, 384, 512];
+
+function getAnnouncement() {
+  try {
+    if (fs.existsSync(ANNOUNCEMENT_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(ANNOUNCEMENT_FILE, 'utf8'));
+      return { text: String(parsed.text || ''), updatedAt: parsed.updatedAt || null };
+    }
+  } catch {
+    // ignore
+  }
+  return { text: '', updatedAt: null };
+}
+
+function saveAnnouncement(text) {
+  const clean = String(text || '').trim().replace(/\s+/g, ' ').slice(0, 220);
+  const data = { text: clean, updatedAt: clean ? new Date().toISOString() : null };
+  if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+  fs.writeFileSync(ANNOUNCEMENT_FILE, JSON.stringify(data), 'utf8');
+  return data;
+}
+
+function broadcastAnnouncement(ann) {
+  const payload = JSON.stringify({ type: 'announcement', ...ann });
+  for (const ws of wss.clients) {
+    if (ws.readyState === WS_OPEN) ws.send(payload);
+  }
+}
+
+function getLogoMeta() {
+  try {
+    if (fs.existsSync(LOGO_META_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(LOGO_META_FILE, 'utf8'));
+      return { custom: Boolean(parsed.custom), version: Number(parsed.version) || 1 };
+    }
+  } catch {
+    // ignore
+  }
+  return { custom: fs.existsSync(LOGO_512_FILE), version: 1 };
+}
+
+function saveLogoMeta(meta) {
+  if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+  fs.writeFileSync(LOGO_META_FILE, JSON.stringify(meta), 'utf8');
+}
+
+function readJsonBody(req, maxBytes = 2 * 1024 * 1024) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let total = 0;
+    req.on('data', (c) => {
+      total += c.length;
+      if (total > maxBytes) {
+        reject(new Error('PAYLOAD_TOO_LARGE'));
+        req.destroy();
+        return;
+      }
+      chunks.push(c);
+    });
+    req.on('end', () => {
+      try {
+        resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+      } catch {
+        reject(new Error('INVALID_JSON'));
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+function buildManifestJson() {
+  const meta = getLogoMeta();
+  const v = meta.version;
+  const icons = [];
+  for (const sz of ICON_SIZES) {
+    icons.push({
+      src: `/api/logo/${sz}.png?v=${v}`,
+      sizes: `${sz}x${sz}`,
+      type: 'image/png',
+      purpose: 'any',
+    });
+  }
+  icons.push(
+    {
+      src: `/api/logo/192.png?v=${v}`,
+      sizes: '192x192',
+      type: 'image/png',
+      purpose: 'maskable',
+    },
+    {
+      src: `/api/logo/512.png?v=${v}`,
+      sizes: '512x512',
+      type: 'image/png',
+      purpose: 'maskable',
+    },
+    {
+      src: '/icons/badge-monochrome.png',
+      sizes: '96x96',
+      type: 'image/png',
+      purpose: 'monochrome',
+    }
+  );
+  if (!meta.custom) {
+    icons.push({
+      src: `/icons/icon.svg?v=${v}`,
+      sizes: 'any',
+      type: 'image/svg+xml',
+      purpose: 'any',
+    });
+  }
+
+  return {
+    id: '/',
+    name: 'Cantare — śpiewniki na żywo',
+    short_name: 'Cantare',
+    description: 'Zsynchronizowane wspólne kolędowanie na żywo z ekspresyjnym tekstem i podkładem.',
+    start_url: '/',
+    scope: '/',
+    display: 'standalone',
+    orientation: 'portrait-primary',
+    background_color: '#0b0e14',
+    theme_color: '#0b0e14',
+    lang: 'pl',
+    icons,
+  };
+}
+
+const server = http.createServer((req, res) => {
+  const urlObj = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+  const pathname = decodeURIComponent(urlObj.pathname);
+
+  if (pathname === '/api/health') {
+    const g = graph.getAdminGraph(getOnlineMemberIds());
+    res.writeHead(200, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+    });
+    res.end(
+      JSON.stringify({
+        ok: true,
+        rooms: rooms.size,
+        members: g.summary.totalNodes,
+        uptimeSec: Math.round(process.uptime()),
+        serverTime: Date.now(),
+      })
+    );
+    return;
+  }
+
+  if (pathname === '/manifest.webmanifest') {
+    res.writeHead(200, {
+      'Content-Type': 'application/manifest+json; charset=utf-8',
+      'Cache-Control': 'no-cache, no-store, must-revalidate',
+    });
+    res.end(JSON.stringify(buildManifestJson(), null, 2));
+    return;
+  }
+
+  if (pathname === '/api/logo/meta') {
+    res.writeHead(200, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+    });
+    res.end(JSON.stringify({ ok: true, ...getLogoMeta() }));
+    return;
+  }
+
+  const logoMatch = /^\/api\/logo\/(\d+)\.png$/.exec(pathname);
+  if (logoMatch || pathname === '/api/logo') {
+    const requestedSize = logoMatch ? Number(logoMatch[1]) : 192;
+    const meta = getLogoMeta();
+    if (meta.custom && fs.existsSync(LOGO_512_FILE)) {
+      const target = requestedSize <= 192 && fs.existsSync(LOGO_192_FILE) ? LOGO_192_FILE : LOGO_512_FILE;
+      res.writeHead(200, {
+        'Content-Type': 'image/png',
+        'Cache-Control': 'no-cache',
+      });
+      res.end(fs.readFileSync(target));
+      return;
+    }
+    const nearest = ICON_SIZES.includes(requestedSize) ? requestedSize : 192;
+    serveFile(res, path.join(PUBLIC_DIR, 'icons', `icon-${nearest}.png`));
+    return;
+  }
+
+  if (pathname === '/api/admin/logo' && req.method === 'POST') {
+    if (!isAdminAuthorized(req, urlObj)) {
+      res.writeHead(401, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ ok: false, error: 'UNAUTHORIZED' }));
+      return;
+    }
+    readJsonBody(req)
+      .then((body) => {
+        const b512 = String(body.png512 || '').replace(/^data:image\/png;base64,/, '');
+        const b192 = String(body.png192 || b512).replace(/^data:image\/png;base64,/, '');
+        if (!b512) throw new Error('EMPTY_LOGO');
+        if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+        fs.writeFileSync(LOGO_512_FILE, Buffer.from(b512, 'base64'));
+        fs.writeFileSync(LOGO_192_FILE, Buffer.from(b192, 'base64'));
+        const prev = getLogoMeta();
+        const next = { custom: true, version: prev.version + 1 };
+        saveLogoMeta(next);
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ ok: true, ...next }));
+      })
+      .catch((err) => {
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ ok: false, error: err.message }));
+      });
+    return;
+  }
+
+  if (pathname === '/api/admin/logo' && req.method === 'DELETE') {
+    if (!isAdminAuthorized(req, urlObj)) {
+      res.writeHead(401, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ ok: false, error: 'UNAUTHORIZED' }));
+      return;
+    }
+    try {
+      if (fs.existsSync(LOGO_512_FILE)) fs.unlinkSync(LOGO_512_FILE);
+      if (fs.existsSync(LOGO_192_FILE)) fs.unlinkSync(LOGO_192_FILE);
+    } catch {
+      // ignore
+    }
+    const prev = getLogoMeta();
+    const next = { custom: false, version: prev.version + 1 };
+    saveLogoMeta(next);
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify({ ok: true, ...next }));
+    return;
+  }
+
+  if (pathname === '/api/admin/announcement' && req.method === 'POST') {
+    if (!isAdminAuthorized(req, urlObj)) {
+      res.writeHead(401, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ ok: false, error: 'UNAUTHORIZED' }));
+      return;
+    }
+    readJsonBody(req, 64 * 1024)
+      .then((body) => {
+        const ann = saveAnnouncement(body.text || '');
+        broadcastAnnouncement(ann);
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ ok: true, ...ann }));
+      })
+      .catch((err) => {
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ ok: false, error: err.message }));
+      });
+    return;
+  }
+
+  if (pathname === '/api/admin/graph') {
+    if (!isAdminAuthorized(req, urlObj)) {
+      res.writeHead(401, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ ok: false, error: 'UNAUTHORIZED' }));
+      return;
+    }
+    const root = graph.getRoot();
+    res.writeHead(200, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+    });
+    res.end(
+      JSON.stringify({
+        ok: true,
+        graph: graph.getAdminGraph(getOnlineMemberIds()),
+        rootMemberToken: root.memberToken,
+      })
+    );
+    return;
+  }
+
+  if (pathname === '/admin' || pathname === '/admin/') {
+    serveFile(res, path.join(PUBLIC_DIR, 'admin.html'));
+    return;
+  }
+
+  // Static file resolution with traversal protection
+  const normalized = path.normalize(pathname === '/' ? '/index.html' : pathname);
+  const candidate = path.resolve(PUBLIC_DIR, `.${normalized}`);
+
+  if (candidate.startsWith(PUBLIC_DIR) && fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+    serveFile(res, candidate);
+    return;
+  }
+
+  // SPA fallback for /r/CODE, /i/LINK_TOKEN, /q/QR_TOKEN
+  if (!path.extname(pathname)) {
+    serveFile(res, path.join(PUBLIC_DIR, 'index.html'));
+    return;
+  }
+
+  res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+  res.end('Not found');
+});
+
+const wss = new LiteWebSocketServer({ server, path: '/ws' });
+
+function generateRoomCode() {
+  for (let attempt = 0; attempt < 50; attempt += 1) {
+    let code = '';
+    const bytes = crypto.randomBytes(4);
+    for (let i = 0; i < 4; i += 1) {
+      code += CODE_ALPHABET[bytes[i] % CODE_ALPHABET.length];
+    }
+    if (!rooms.has(code)) return code;
+  }
+  return crypto.randomBytes(3).toString('hex').toUpperCase();
+}
+
+function createInitialState() {
+  return {
+    songId: 'cicha-noc',
+    mode: 'auto', // 'auto' | 'conductor'
+    isPlaying: false,
+    startBeat: 0,
+    startedAtServerMs: 0,
+    bpm: 112,
+    tempoScale: 1.0,
+    manualLineIndex: 0,
+    manualWordIndex: -1,
+    showChords: false,
+    audioPolicy: 'all', // 'all' | 'leader-only'
+    kamertonNonce: 0,
+    kamertonAtServerMs: 0,
+    colorCheckStartMs: 0,
+    colorCheckStepMs: 3000,
+    colorCheckUntilMs: 0,
+  };
+}
+
+function getParticipantCount(room) {
+  let count = room.followers.size;
+  if (room.leaderWs && room.leaderWs.readyState === WS_OPEN) {
+    count += 1;
+  }
+  return count;
+}
+
+function broadcastToRoom(room, payload) {
+  const msg = JSON.stringify(payload);
+  if (room.leaderWs && room.leaderWs.readyState === WS_OPEN) {
+    room.leaderWs.send(msg);
+  }
+  for (const follower of room.followers) {
+    if (follower.readyState === WS_OPEN) {
+      follower.send(msg);
+    }
+  }
+}
+
+function broadcastPresence(room) {
+  broadcastToRoom(room, {
+    type: 'presence',
+    participantCount: getParticipantCount(room),
+    leaderConnected: Boolean(room.leaderWs && room.leaderWs.readyState === WS_OPEN),
+  });
+}
+
+function computeCurrentBeat(state, nowMs) {
+  if (!state.isPlaying) return state.startBeat;
+  const elapsedSec = Math.max(0, (nowMs - state.startedAtServerMs) / 1000);
+  const beatsPerSec = (state.bpm * state.tempoScale) / 60;
+  return state.startBeat + elapsedSec * beatsPerSec;
+}
+
+function detachClientFromRoom(ws) {
+  const code = ws._roomCode;
+  if (!code) return;
+  const room = rooms.get(code);
+  ws._roomCode = null;
+  ws._role = null;
+  if (!room) return;
+
+  if (room.leaderWs === ws) {
+    room.leaderWs = null;
+  } else {
+    room.followers.delete(ws);
+  }
+  room.lastActivity = Date.now();
+  broadcastPresence(room);
+}
+
+wss.on('connection', (ws) => {
+  ws.isAlive = true;
+  ws._roomCode = null;
+  ws._role = null;
+  ws._memberId = null;
+
+  const currentAnn = getAnnouncement();
+  if (currentAnn.text) {
+    sendJson(ws, { type: 'announcement', ...currentAnn });
+  }
+
+  ws.on('pong', () => {
+    ws.isAlive = true;
+  });
+
+  ws.on('message', (raw) => {
+    // 1-byte minimal heartbeat ("1" -> "1") for 100k-scale jittered keepalive
+    if (raw.length === 1 && raw[0] === 0x31) {
+      ws.isAlive = true;
+      ws.send('1');
+      return;
+    }
+
+    let msg;
+    try {
+      msg = JSON.parse(raw.toString('utf8'));
+    } catch {
+      return;
+    }
+
+    const now = Date.now();
+
+    if (msg.type === 'ping') {
+      sendJson(ws, { type: 'pong', t0: msg.t0, serverTime: now });
+      return;
+    }
+
+    // ==================== ADMIN GRAPH LIVE SUBSCRIPTION ====================
+    if (msg.type === 'admin_subscribe') {
+      if (msg.adminKey !== ADMIN_KEY) {
+        sendJson(ws, { type: 'admin_error', message: 'Nieprawidłowe hasło administratora.' });
+        return;
+      }
+      adminSockets.add(ws);
+      const root = graph.getRoot();
+      sendJson(ws, {
+        type: 'admin_graph_update',
+        graph: graph.getAdminGraph(getOnlineMemberIds()),
+        rootMemberToken: root.memberToken,
+        announcement: getAnnouncement(),
+      });
+      return;
+    }
+
+    // ==================== INVITE CHAIN AUTH & NAME/ANON LOGIN ====================
+    if (msg.type === 'auth_member') {
+      const node = graph.findByMemberToken(msg.memberToken);
+      if (!node) {
+        sendJson(ws, { type: 'member_unauthed' });
+        return;
+      }
+      bindMemberSocket(ws, node.id);
+      const activeRoomCode = node.parentId ? findActiveRoomForMemberOrAncestor(node.parentId) : null;
+      sendJson(ws, {
+        type: 'member_authed',
+        profile: graph.getMemberProfile(node),
+        activeRoomCode,
+      });
+      broadcastAdminGraph();
+      return;
+    }
+
+    if (msg.type === 'recover_account') {
+      const node = graph.findByTransferCode(msg.transferCode);
+      if (!node) {
+        sendJson(ws, {
+          type: 'invite_invalid',
+          message: 'Nieprawidłowy 12-znakowy kod konta.',
+        });
+        return;
+      }
+      bindMemberSocket(ws, node.id);
+      sendJson(ws, {
+        type: 'invite_admitted',
+        memberToken: node.memberToken,
+        profile: graph.getMemberProfile(node),
+        via: 'transfer',
+      });
+      broadcastAdminGraph();
+      return;
+    }
+
+    if (msg.type === 'create_invite_link') {
+      if (!ws._memberId) {
+        sendJson(ws, { type: 'error', code: 'NOT_ADMITTED', message: 'Brak dostępu.' });
+        return;
+      }
+      const created = graph.createCustomLink(ws._memberId, msg.label);
+      const node = graph.findById(ws._memberId);
+      sendToMember(ws._memberId, {
+        type: 'member_profile',
+        profile: graph.getMemberProfile(node),
+        createdLink: created,
+        notice: `Utworzono link „${created.label}”.`,
+      });
+      broadcastAdminGraph();
+      return;
+    }
+
+    if (msg.type === 'delete_invite_link') {
+      if (!ws._memberId || !msg.token) return;
+      graph.deleteCustomLink(ws._memberId, msg.token);
+      const node = graph.findById(ws._memberId);
+      sendToMember(ws._memberId, {
+        type: 'member_profile',
+        profile: graph.getMemberProfile(node),
+        notice: 'Usunięto link zaproszenia.',
+      });
+      broadcastAdminGraph();
+      return;
+    }
+
+    if (msg.type === 'check_invite_token') {
+      const resolved = graph.resolveInviteToken(msg.token);
+      if (!resolved) {
+        sendJson(ws, {
+          type: 'invite_invalid',
+          message: 'Ten link logowania jest nieprawidłowy.',
+        });
+        return;
+      }
+      sendJson(ws, {
+        type: 'invite_ready',
+        token: msg.token,
+        inviterName: resolved.inviter.name || 'Anonim',
+        label: resolved.link?.label || null,
+      });
+      return;
+    }
+
+    if (msg.type === 'claim_invite') {
+      const resolved = graph.resolveInviteToken(msg.token);
+      if (!resolved) {
+        sendJson(ws, {
+          type: 'invite_invalid',
+          message: 'Ten link logowania jest nieprawidłowy.',
+        });
+        return;
+      }
+
+      const isAnon = Boolean(msg.anonymous);
+      const cleanName = sanitizeLabel(msg.name, 40);
+      if (!isAnon && !cleanName) {
+        sendJson(ws, {
+          type: 'error',
+          code: 'NAME_REQUIRED',
+          message: 'Podaj swoje imię albo wejdź anonimowo.',
+        });
+        return;
+      }
+
+      const method = msg.method === 'qr' ? 'qr' : 'link';
+      const child = graph.admitChild(resolved.inviter.id, method, cleanName, isAnon, resolved.link);
+      bindMemberSocket(ws, child.id);
+
+      const activeRoomCode = findActiveRoomForMemberOrAncestor(resolved.inviter.id);
+      sendJson(ws, {
+        type: 'invite_admitted',
+        memberToken: child.memberToken,
+        profile: graph.getMemberProfile(child),
+        via: method,
+        activeRoomCode,
+      });
+
+      const refreshedInviter = graph.findById(resolved.inviter.id);
+      sendToMember(resolved.inviter.id, {
+        type: 'member_joined_notice',
+        childId: child.id,
+        childName: child.name,
+        linkLabel: resolved.link?.label || null,
+        method,
+        profile: graph.getMemberProfile(refreshedInviter),
+      });
+      broadcastAdminGraph();
+      return;
+    }
+
+    // ==================== CAROL ROOM SYNC ====================
+    if (msg.type === 'create_room') {
+      detachClientFromRoom(ws);
+      const code = generateRoomCode();
+      const leaderToken = crypto.randomBytes(16).toString('hex');
+      const room = {
+        code,
+        leaderToken,
+        createdAt: now,
+        lastActivity: now,
+        state: createInitialState(),
+        leaderWs: ws,
+        followers: new Set(),
+      };
+      rooms.set(code, room);
+      ws._roomCode = code;
+      ws._role = 'leader';
+
+      sendJson(ws, {
+        type: 'room_joined',
+        role: 'leader',
+        code,
+        leaderToken,
+        state: room.state,
+        participantCount: getParticipantCount(room),
+        leaderConnected: true,
+        serverTime: now,
+      });
+      return;
+    }
+
+    if (msg.type === 'join_room') {
+      const code = String(msg.code || '')
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z0-9]/g, '');
+
+      if (!code || !rooms.has(code)) {
+        sendJson(ws, {
+          type: 'error',
+          code: 'ROOM_NOT_FOUND',
+          message: 'Nie znaleziono kolędowania o takim kodzie. Sprawdź kod u prowadzącego.',
+        });
+        return;
+      }
+
+      detachClientFromRoom(ws);
+      const room = rooms.get(code);
+      room.lastActivity = now;
+
+      const isReclaimingLeader =
+        typeof msg.leaderToken === 'string' &&
+        msg.leaderToken.length > 0 &&
+        msg.leaderToken === room.leaderToken;
+
+      if (isReclaimingLeader) {
+        if (room.leaderWs && room.leaderWs !== ws) {
+          sendJson(room.leaderWs, {
+            type: 'error',
+            code: 'LEADER_TAKEN_OVER',
+            message: 'Prowadzenie przejęto na innym urządzeniu.',
+          });
+          room.leaderWs._role = 'follower';
+          room.followers.add(room.leaderWs);
+        }
+        room.leaderWs = ws;
+        ws._role = 'leader';
+      } else {
+        room.followers.add(ws);
+        ws._role = 'follower';
+      }
+
+      ws._roomCode = code;
+
+      sendJson(ws, {
+        type: 'room_joined',
+        role: ws._role,
+        code,
+        leaderToken: isReclaimingLeader ? room.leaderToken : undefined,
+        state: room.state,
+        participantCount: getParticipantCount(room),
+        leaderConnected: Boolean(room.leaderWs && room.leaderWs.readyState === WS_OPEN),
+        serverTime: now,
+      });
+      broadcastPresence(room);
+      return;
+    }
+
+    if (msg.type === 'leave_room') {
+      detachClientFromRoom(ws);
+      return;
+    }
+
+    if (msg.type === 'leader_action') {
+      const code = ws._roomCode;
+      if (!code) return;
+      const room = rooms.get(code);
+      if (!room || room.leaderWs !== ws) {
+        sendJson(ws, {
+          type: 'error',
+          code: 'NOT_LEADER',
+          message: 'Tylko prowadzący może sterować śpiewnikiem.',
+        });
+        return;
+      }
+
+      room.lastActivity = now;
+      const s = room.state;
+      const action = msg.action;
+
+      switch (action) {
+        case 'select_song': {
+          if (typeof msg.songId === 'string') {
+            s.songId = msg.songId;
+            if (typeof msg.bpm === 'number' && msg.bpm >= 40 && msg.bpm <= 200) {
+              s.bpm = msg.bpm;
+            }
+            s.isPlaying = false;
+            s.startBeat = 0;
+            s.startedAtServerMs = now;
+            s.manualLineIndex = 0;
+            s.manualWordIndex = -1;
+          }
+          break;
+        }
+        case 'play': {
+          const leadInMs = typeof msg.leadInMs === 'number' ? Math.max(0, Math.min(4000, msg.leadInMs)) : 350;
+          const fromBeat = typeof msg.beat === 'number' ? Math.max(-8, msg.beat) : s.startBeat;
+          s.mode = 'auto';
+          s.isPlaying = true;
+          s.startBeat = fromBeat;
+          s.startedAtServerMs = now + leadInMs;
+          break;
+        }
+        case 'pause': {
+          s.startBeat = Math.max(0, computeCurrentBeat(s, now));
+          s.isPlaying = false;
+          s.startedAtServerMs = now;
+          break;
+        }
+        case 'seek': {
+          const targetBeat = typeof msg.beat === 'number' ? Math.max(-4, msg.beat) : 0;
+          s.startBeat = targetBeat;
+          s.startedAtServerMs = s.isPlaying ? now + 180 : now;
+          if (typeof msg.manualLineIndex === 'number') {
+            s.manualLineIndex = Math.max(0, Math.floor(msg.manualLineIndex));
+            s.manualWordIndex = -1;
+          }
+          break;
+        }
+        case 'set_tempo': {
+          const nextScale = Number(msg.tempoScale);
+          if (Number.isFinite(nextScale)) {
+            const clamped = Math.max(0.75, Math.min(1.25, Math.round(nextScale * 100) / 100));
+            if (s.isPlaying) {
+              s.startBeat = computeCurrentBeat(s, now);
+              s.startedAtServerMs = now;
+            }
+            s.tempoScale = clamped;
+          }
+          break;
+        }
+        case 'set_mode': {
+          const nextMode = msg.mode === 'conductor' ? 'conductor' : 'auto';
+          if (s.isPlaying && nextMode === 'conductor') {
+            s.startBeat = Math.max(0, computeCurrentBeat(s, now));
+            s.isPlaying = false;
+          }
+          s.mode = nextMode;
+          if (typeof msg.manualLineIndex === 'number') {
+            s.manualLineIndex = Math.max(0, Math.floor(msg.manualLineIndex));
+            s.manualWordIndex = -1;
+          }
+          break;
+        }
+        case 'conductor_step': {
+          s.mode = 'conductor';
+          s.isPlaying = false;
+          if (typeof msg.lineIndex === 'number') {
+            s.manualLineIndex = Math.max(0, Math.floor(msg.lineIndex));
+          }
+          if (typeof msg.wordIndex === 'number') {
+            s.manualWordIndex = Math.floor(msg.wordIndex);
+          } else {
+            s.manualWordIndex = -1;
+          }
+          break;
+        }
+        case 'set_options': {
+          if (typeof msg.showChords === 'boolean') s.showChords = msg.showChords;
+          if (msg.audioPolicy === 'all' || msg.audioPolicy === 'leader-only') {
+            s.audioPolicy = msg.audioPolicy;
+          }
+          break;
+        }
+        case 'kamerton': {
+          s.kamertonNonce += 1;
+          s.kamertonAtServerMs = now + 120;
+          break;
+        }
+        case 'color_check': {
+          const stepMs = 3000;
+          const startAt = now + 300;
+          s.colorCheckStartMs = startAt;
+          s.colorCheckStepMs = stepMs;
+          s.colorCheckUntilMs = startAt + stepMs * 3;
+          break;
+        }
+        case 'stop_color_check': {
+          s.colorCheckUntilMs = 0;
+          break;
+        }
+        default:
+          return;
+      }
+
+      broadcastToRoom(room, {
+        type: 'state_sync',
+        state: s,
+        serverTime: now,
+      });
+    }
+  });
+
+  ws.on('close', () => {
+    detachClientFromRoom(ws);
+    adminSockets.delete(ws);
+
+    const hadMember = Boolean(ws._memberId);
+    unbindMemberSocket(ws);
+
+    if (hadMember) {
+      broadcastAdminGraph();
+    }
+  });
+});
+
+// Keep-alive & stale room cleanup
+const heartbeatInterval = setInterval(() => {
+  for (const ws of wss.clients) {
+    if (!ws.isAlive) {
+      ws.terminate();
+      continue;
+    }
+    ws.isAlive = false;
+    ws.ping();
+  }
+
+  const now = Date.now();
+  for (const [code, room] of rooms.entries()) {
+    if (getParticipantCount(room) === 0 && now - room.lastActivity > ROOM_TTL_MS) {
+      rooms.delete(code);
+    }
+  }
+}, 25000);
+
+wss.on('close', () => {
+  clearInterval(heartbeatInterval);
+});
+
+server.listen(PORT, HOST, () => {
+  const root = graph.getRoot();
+  console.log(`Cantare live songbook listening on http://${HOST}:${PORT}`);
+  console.log(`Admin tree dashboard: http://${HOST}:${PORT}/admin (ADMIN_KEY=${ADMIN_KEY})`);
+  console.log(`Root node: ${root.id} (QR: /q/${root.qrToken})`);
+});

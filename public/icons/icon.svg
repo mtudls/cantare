@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="68%">
+      <stop offset="0%" stop-color="#221c18"/>
+      <stop offset="60%" stop-color="#11141c"/>
+      <stop offset="100%" stop-color="#090c12"/>
+    </radialGradient>
+    <radialGradient id="halo" cx="50%" cy="42%" r="36%">
+      <stop offset="0%" stop-color="#ffd98a" stop-opacity="0.45"/>
+      <stop offset="55%" stop-color="#e89a45" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#e89a45" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="star" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fff4d6"/>
+      <stop offset="55%" stop-color="#f5c667"/>
+      <stop offset="100%" stop-color="#d98936"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <circle cx="256" cy="224" r="176" fill="url(#halo)"/>
+  <!-- Eight-point Bethlehem star + candlelight resonance -->
+  <path d="M256 96 L278 202 L384 224 L278 246 L256 352 L234 246 L128 224 L234 202 Z" fill="url(#star)"/>
+  <path d="M256 154 L268 212 L326 224 L268 236 L256 294 L244 236 L186 224 L244 212 Z" fill="#fff9ea" opacity="0.85"/>
+  <!-- Subtle sound/breath arc below -->
+  <path d="M156 382 Q256 422 356 382" fill="none" stroke="#f5c667" stroke-width="10" stroke-linecap="round" opacity="0.72"/>
+  <path d="M196 412 Q256 436 316 412" fill="none" stroke="#f5c667" stroke-width="6" stroke-linecap="round" opacity="0.42"/>
+</svg>

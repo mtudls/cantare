@@ -1,0 +1,15 @@
+{
+  "name": "carmen",
+  "version": "1.0.0",
+  "description": "Carmen — śpiewniki na żywo. Zsynchronizowane kolędowanie jako PWA.",
+  "type": "module",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "test": "node --test tests/regression.test.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

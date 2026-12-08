@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Cantare Admin — Drzewko zaproszeń</title>
+    <meta name="theme-color" content="#0b0e14" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/api/logo/48.png" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Inter:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg: #0b0e14;
+        --panel: #131823;
+        --border: rgba(244, 199, 107, 0.16);
+        --text: #f6f1e7;
+        --muted: rgba(246, 241, 231, 0.58);
+        --gold: #f4c76b;
+        --gold-bright: #fff4d6;
+        --emerald: #6ee7b7;
+      }
+      * { box-sizing: border-box; }
+      html, body {
+        margin: 0;
+        padding: 0;
+        min-height: 100%;
+        background: var(--bg);
+        color: var(--text);
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      }
+      [hidden] { display: none !important; }
+
+      .auth-wrap {
+        min-height: 100dvh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+      }
+      .auth-card {
+        width: 100%;
+        max-width: 380px;
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 22px;
+        padding: 26px 22px;
+        text-align: center;
+      }
+      .auth-card h1 {
+        margin: 0 0 6px;
+        font-family: 'Cormorant Garamond', Georgia, serif;
+        font-size: 2.1rem;
+        color: var(--gold-bright);
+      }
+      .auth-card p {
+        margin: 0 0 18px;
+        font-size: 0.86rem;
+        color: var(--muted);
+      }
+      .input {
+        width: 100%;
+        height: 46px;
+        border-radius: 12px;
+        border: 1px solid var(--border);
+        background: #0b0e14;
+        color: var(--text);
+        padding: 0 14px;
+        font-size: 0.95rem;
+        margin-bottom: 12px;
+      }
+      .btn {
+        height: 44px;
+        padding: 0 16px;
+        border-radius: 12px;
+        border: none;
+        font-family: inherit;
+        font-size: 0.88rem;
+        font-weight: 600;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        text-decoration: none;
+      }
+      .btn-gold {
+        background: linear-gradient(135deg, #f6d17c, #e59c47);
+        color: #16120c;
+      }
+      .btn-ghost {
+        background: rgba(246, 241, 231, 0.06);
+        color: var(--text);
+        border: 1px solid rgba(246, 241, 231, 0.14);
+      }
+      .err {
+        color: #ff9b85;
+        font-size: 0.84rem;
+        margin: 10px 0 0;
+      }
+
+      /* Dashboard Layout */
+      .dash {
+        display: flex;
+        flex-direction: column;
+        min-height: 100dvh;
+      }
+      .topbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 14px 20px;
+        border-bottom: 1px solid var(--border);
+        background: rgba(19, 24, 35, 0.85);
+        backdrop-filter: blur(12px);
+      }
+      .topbar-title {
+        display: flex;
+        align-items: baseline;
+        gap: 10px;
+      }
+      .topbar-title h1 {
+        margin: 0;
+        font-family: 'Cormorant Garamond', Georgia, serif;
+        font-size: 1.7rem;
+        color: var(--gold-bright);
+      }
+      .live-pill {
+        font-size: 0.74rem;
+        color: var(--emerald);
+        background: rgba(110, 231, 183, 0.14);
+        padding: 4px 11px;
+        border-radius: 999px;
+        transition: color 0.5s ease, background 0.5s ease, box-shadow 0.5s ease;
+      }
+      .live-pill.pulsing {
+        animation: livePulse 1.4s ease-in-out infinite;
+      }
+      .live-pill.activity {
+        animation: activityPulse 0.9s ease-out 1;
+      }
+      .live-pill.offline {
+        color: #fbbf24;
+        background: rgba(251, 191, 36, 0.15);
+      }
+      @keyframes livePulse {
+        0%, 100% { opacity: 0.55; box-shadow: 0 0 0 0 rgba(110, 231, 183, 0.35); }
+        50% { opacity: 1; box-shadow: 0 0 12px 2px rgba(110, 231, 183, 0.28); }
+      }
+      @keyframes activityPulse {
+        0% { box-shadow: 0 0 0 0 rgba(244, 199, 107, 0.55); }
+        100% { box-shadow: 0 0 0 14px rgba(244, 199, 107, 0); }
+      }
+      .node-online-dot {
+        transition: opacity 0.6s ease;
+      }
+      .topbar-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+        gap: 10px;
+        padding: 14px 20px;
+      }
+      .stat-card {
+        background: var(--panel);
+        border: 1px solid rgba(246, 241, 231, 0.08);
+        border-radius: 14px;
+        padding: 12px 14px;
+      }
+      .stat-label {
+        font-size: 0.74rem;
+        color: var(--muted);
+      }
+      .stat-val {
+        margin-top: 4px;
+        font-size: 1.5rem;
+        font-weight: 600;
+        color: var(--gold-bright);
+      }
+
+      .workspace {
+        flex: 1;
+        display: grid;
+        grid-template-columns: 1fr 310px;
+        gap: 14px;
+        padding: 0 20px 20px;
+        min-height: 460px;
+      }
+      @media (max-width: 860px) {
+        .workspace {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .tree-panel {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        overflow: auto;
+        position: relative;
+        min-height: 420px;
+      }
+      .legend {
+        position: sticky;
+        top: 0;
+        left: 0;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+        padding: 10px 14px;
+        background: rgba(19, 24, 35, 0.92);
+        border-bottom: 1px solid rgba(246, 241, 231, 0.06);
+        font-size: 0.76rem;
+        color: var(--muted);
+        z-index: 2;
+      }
+      .legend-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .line-sample {
+        width: 20px;
+        height: 2px;
+        display: inline-block;
+      }
+      .line-link { background: var(--gold); }
+      .line-qr { border-top: 2px dashed var(--emerald); }
+
+      #tree-svg {
+        display: block;
+        min-width: 100%;
+      }
+      .node-group { cursor: pointer; }
+      .node-group:hover circle.node-ring { stroke-width: 3; }
+
+      .inspector {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        padding: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .inspector h2 {
+        margin: 0;
+        font-family: 'Cormorant Garamond', Georgia, serif;
+        font-size: 1.45rem;
+        color: var(--gold-bright);
+      }
+      .kv {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        font-size: 0.83rem;
+        padding: 6px 0;
+        border-bottom: 1px solid rgba(246, 241, 231, 0.06);
+      }
+      .kv span:first-child { color: var(--muted); }
+      .kv span:last-child { color: var(--text); font-weight: 500; text-align: right; }
+      .privacy-note {
+        margin-top: auto;
+        font-size: 0.74rem;
+        color: var(--muted);
+        line-height: 1.45;
+        padding-top: 10px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="auth-view" class="auth-wrap">
+      <div class="auth-card">
+        <h1>Cantare Admin</h1>
+        <p>Graf połączeń i łańcuszek zaproszeń (bez danych osobowych)</p>
+        <form id="admin-login-form">
+          <input
+            type="password"
+            id="admin-key-input"
+            class="input"
+            placeholder="Hasło administratora (ADMIN_KEY)"
+            autocomplete="current-password"
+            required
+          />
+          <button type="submit" class="btn btn-gold" style="width: 100%;">
+            Otwórz drzewko
+          </button>
+        </form>
+        <p id="auth-err" class="err" hidden></p>
+      </div>
+    </div>
+
+    <div id="dash-view" class="dash" hidden>
+      <header class="topbar">
+        <div class="topbar-title">
+          <h1>Drzewko zaproszeń Cantare</h1>
+          <span id="live-status" class="live-pill">● Na żywo</span>
+        </div>
+        <div class="topbar-actions">
+          <a id="btn-enter-root" href="/" class="btn btn-gold">
+            ✦ Wejdź jako Założyciel (N-0001)
+          </a>
+          <button type="button" id="btn-logout" class="btn btn-ghost">Wyloguj</button>
+        </div>
+      </header>
+
+      <section class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">Wszystkie węzły</div>
+          <div class="stat-val" id="s-total">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Online teraz</div>
+          <div class="stat-val" id="s-online">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Głębokość drzewa</div>
+          <div class="stat-val" id="s-depth">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Przez link</div>
+          <div class="stat-val" id="s-link">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Przez kod QR</div>
+          <div class="stat-val" id="s-qr">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Anonimowo</div>
+          <div class="stat-val" id="s-anon">0</div>
+        </div>
+      </section>
+
+      <section class="workspace">
+        <div class="tree-panel">
+          <div class="legend">
+            <span class="legend-item"><i class="line-sample line-link"></i> Link zaproszenia</span>
+            <span class="legend-item"><i class="line-sample line-qr"></i> Kod QR</span>
+            <span class="legend-item">🟢 Online</span>
+          </div>
+          <svg id="tree-svg" height="420"></svg>
+        </div>
+
+        <aside class="inspector">
+          <h2 id="insp-title">Wybierz węzeł</h2>
+          <div id="insp-body">
+            <p style="font-size: 0.84rem; color: var(--muted);">
+              Kliknij dowolne kółko na drzewku, aby zobaczyć dane węzła.
+            </p>
+          </div>
+
+          <div style="border-top: 1px solid rgba(246,241,231,0.08); padding-top: 12px; margin-top: 6px;">
+            <h2 style="font-size: 1.2rem; margin-bottom: 8px;">Komunikat dla kolędników</h2>
+            <form id="admin-announcement-form" style="display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px;">
+              <input
+                type="text"
+                id="admin-announcement-input"
+                class="input"
+                aria-label="Treść komunikatu dla kolędników"
+                placeholder="Np. Za 5 minut zaczynamy Cichą noc…"
+                maxlength="220"
+                style="height: 38px; font-size: 0.84rem; margin-bottom: 0;"
+              />
+              <div style="display: flex; gap: 6px;">
+                <button type="submit" class="btn btn-gold" style="height: 34px; flex: 1; font-size: 0.8rem;">
+                  Wyświetl
+                </button>
+                <button type="button" id="btn-clear-announcement" class="btn btn-ghost" style="height: 34px; font-size: 0.78rem;">
+                  Wyczyść
+                </button>
+              </div>
+            </form>
+            <div id="admin-announcement-status" style="font-size: 0.75rem; color: var(--muted);"></div>
+          </div>
+
+          <div style="border-top: 1px solid rgba(246,241,231,0.08); padding-top: 12px; margin-top: 6px;">
+            <h2 style="font-size: 1.2rem; margin-bottom: 8px;">Logo aplikacji (PWA)</h2>
+            <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 10px;">
+              <img id="admin-logo-preview" src="/api/logo/192.png" alt="Logo" style="width: 56px; height: 56px; border-radius: 12px; background: #0b0e14; border: 1px solid var(--border); object-fit: contain;" />
+              <div style="display: flex; flex-direction: column; gap: 6px; flex: 1;">
+                <label class="btn btn-gold" style="height: 36px; font-size: 0.8rem; cursor: pointer;">
+                  Zmień logo…
+                  <input type="file" id="admin-logo-file" accept="image/*" hidden />
+                </label>
+                <button type="button" id="btn-reset-logo" class="btn btn-ghost" style="height: 32px; font-size: 0.76rem;">
+                  Przywróć domyślne
+                </button>
+              </div>
+            </div>
+            <div id="admin-logo-status" style="font-size: 0.76rem; color: var(--muted);"></div>
+          </div>
+
+          <div class="privacy-note">
+            Baza przechowuje wyłącznie strukturę grafu oraz wpisane imiona (lub „Anonim”) i etykiety linków — bez żadnych danych o urządzeniu, przeglądarce czy adresie IP.
+            <div style="margin-top: 8px; opacity: 0.6; font-family: monospace;">v016</div>
+          </div>
+        </aside>
+      </section>
+    </div>
+
+    <script type="module" src="/js/admin.js"></script>
+  </body>
+</html>

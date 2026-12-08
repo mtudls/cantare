@@ -1,0 +1,545 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+    <title>Cantare — śpiewniki na żywo</title>
+    <meta
+      name="description"
+      content="Zsynchronizowane wspólne kolędowanie na żywo. Jeden prowadzący, dowolna liczba uczestników, ekspresyjny tekst w jednym rytmie."
+    />
+    <meta name="theme-color" content="#0b0e14" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Cantare" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/api/logo/48.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/api/logo/192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/api/logo/180.png" />
+    <link rel="apple-touch-icon" sizes="192x192" href="/api/logo/192.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&family=Inter:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <!-- Ambient candlelit aura that breathes with musical dynamics -->
+    <div id="ambient-aura" class="ambient-aura" aria-hidden="true"></div>
+
+    <!-- ==================== INVITE GATE VIEW ==================== -->
+    <main id="gate-view" class="view lobby-view" hidden>
+      <div class="lobby-inner">
+        <header class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <img class="brand-logo-img" data-brand-logo src="/api/logo/192.png" alt="" width="56" height="56" />
+          </div>
+          <h1>Cantare</h1>
+          <p class="brand-sub">śpiewniki na żywo</p>
+        </header>
+
+        <!-- Locked state -->
+        <section id="gate-locked" class="lobby-card">
+          <h2>Wstęp przez link zaproszenia</h2>
+          <p class="lobby-hint">
+            Otwórz <strong>link zaproszenia</strong> lub zeskanuj <strong>kod QR</strong> od osoby ze środka.
+          </p>
+
+          <button type="button" id="btn-toggle-transfer" class="btn btn-ghost btn-sm" style="margin-top: 8px;">
+            Mam klucz konta (12 liter)
+          </button>
+
+          <form id="transfer-form" autocomplete="off" hidden style="margin-top: 12px;">
+            <input
+              type="text"
+              id="transfer-code-input"
+              class="text-input"
+              aria-label="12-literowy klucz konta"
+              placeholder="XXXX-XXXX-XXXX"
+              maxlength="16"
+              style="text-transform: uppercase; text-align: center; letter-spacing: 0.1em;"
+            />
+            <button type="submit" class="btn btn-primary">
+              Otwórz konto
+            </button>
+          </form>
+        </section>
+
+        <!-- Name / Anonymous entry when arriving via link or QR -->
+        <section id="gate-name" class="lobby-card" hidden>
+          <div id="gate-invite-badge" class="approval-badge" hidden>✦ Zaproszenie</div>
+          <h2>Wejdź do śpiewnika</h2>
+          <p id="gate-inviter-hint" class="lobby-hint">
+            Podaj swoje imię albo wejdź anonimowo.
+          </p>
+          <form id="gate-name-form" autocomplete="off">
+            <input
+              type="text"
+              id="gate-name-input"
+              class="text-input"
+              aria-label="Twoje imię"
+              placeholder="Twoje imię (np. Ania)"
+              maxlength="40"
+            />
+            <button type="submit" id="btn-gate-enter" class="btn btn-gold">
+              Wejdź do Cantare
+            </button>
+          </form>
+          <button type="button" id="btn-gate-anon" class="btn btn-ghost" style="margin-top: 10px;">
+            Wejdź anonimowo
+          </button>
+        </section>
+
+        <!-- Loading / checking state -->
+        <section id="gate-waiting" class="lobby-card" hidden>
+          <div class="waiting-pulse" aria-hidden="true">✦</div>
+          <h2 id="gate-waiting-title">Łączę…</h2>
+          <p id="gate-waiting-text" class="lobby-hint">Sprawdzam link zaproszenia…</p>
+        </section>
+
+        <!-- Error / Rejected state -->
+        <section id="gate-error" class="lobby-card" hidden>
+          <h2>Nie udało się wejść</h2>
+          <p id="gate-error-text" class="lobby-error"></p>
+          <button type="button" id="btn-gate-home" class="btn btn-ghost" style="margin-top: 16px;">
+            Wróć
+          </button>
+        </section>
+
+        <footer class="lobby-footer">
+          <div class="desktop-qr-card" data-desktop-qr hidden>
+            <div class="desktop-qr-svg" data-desktop-qr-svg></div>
+            <p class="desktop-qr-caption">Zeskanuj telefonem, aby otworzyć Cantare mobilnie</p>
+          </div>
+          <a href="/admin" class="admin-subtle-link">Panel administratora (drzewko)</a>
+          <div class="status-strip" aria-label="Status wersji i synchronizacji">
+            <div class="status-col status-col-left">
+              <span class="status-val" data-app-age>teraz</span>
+              <span class="status-lbl">zainstalowano</span>
+            </div>
+            <div class="status-col status-col-center">
+              <span class="status-val" data-version-label>v016</span>
+              <span class="status-lbl">wersja</span>
+            </div>
+            <div class="status-col status-col-right">
+              <span class="status-val"><span class="hb-dot" data-hb-dot aria-hidden="true"></span><span data-sync-age>—</span></span>
+              <span class="status-lbl">zsynchronizowano</span>
+            </div>
+          </div>
+        </footer>
+      </div>
+    </main>
+
+    <!-- ==================== LOBBY VIEW ==================== -->
+    <main id="lobby-view" class="view lobby-view" hidden>
+      <div class="lobby-inner">
+        <div class="announcement-banner" data-announcement-banner hidden role="status" aria-live="polite">
+          <span class="announcement-star" aria-hidden="true">✦</span>
+          <span class="announcement-text" data-announcement-text></span>
+        </div>
+
+        <div class="member-bar">
+          <span class="member-pill" id="member-node-badge">✦ N-0001</span>
+          <button type="button" id="btn-open-invite-lobby" class="invite-pill-btn">
+            ✦ Zaproś osobę <span id="invite-count-badge" class="invite-count">0</span>
+          </button>
+        </div>
+
+        <header class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <img class="brand-logo-img" data-brand-logo src="/api/logo/192.png" alt="" width="56" height="56" />
+          </div>
+          <h1>Cantare</h1>
+          <p class="brand-sub">śpiewniki na żywo</p>
+        </header>
+
+        <section class="lobby-card">
+          <h2>Dołącz do kolędowania</h2>
+          <p class="lobby-hint">Wpisz 4-znakowy kod z ekranu prowadzącego</p>
+
+          <form id="join-form" class="code-form" autocomplete="off">
+            <div class="code-cells" id="code-cells" role="group" aria-label="Kod kolędowania">
+              <input type="text" inputmode="text" autocapitalize="characters" autocorrect="off" spellcheck="false" autocomplete="one-time-code" class="code-cell" aria-label="Znak 1" />
+              <input type="text" inputmode="text" autocapitalize="characters" autocorrect="off" spellcheck="false" class="code-cell" aria-label="Znak 2" />
+              <input type="text" inputmode="text" autocapitalize="characters" autocorrect="off" spellcheck="false" class="code-cell" aria-label="Znak 3" />
+              <input type="text" inputmode="text" autocapitalize="characters" autocorrect="off" spellcheck="false" class="code-cell" aria-label="Znak 4" />
+            </div>
+            <button type="submit" id="btn-join" class="btn btn-primary" disabled>
+              Dołącz do śpiewu
+            </button>
+          </form>
+
+          <p id="lobby-error" class="lobby-error" role="alert" hidden></p>
+        </section>
+
+        <div class="lobby-divider"><span>lub</span></div>
+
+        <section class="lobby-actions">
+          <button type="button" id="btn-create-room" class="btn btn-gold">
+            <span class="btn-icon" aria-hidden="true">✦</span>
+            Prowadź kolędowanie
+          </button>
+          <button type="button" id="btn-solo-demo" class="btn btn-ghost">
+            Podgląd solo
+          </button>
+        </section>
+
+        <footer class="lobby-footer">
+          <button type="button" id="btn-install-pwa" class="install-pill" hidden>
+            ↓ Zainstaluj aplikację na telefonie
+          </button>
+          <div class="desktop-qr-card" data-desktop-qr hidden>
+            <div class="desktop-qr-svg" data-desktop-qr-svg></div>
+            <p class="desktop-qr-caption">Zeskanuj telefonem, aby otworzyć Cantare mobilnie</p>
+          </div>
+          <p class="lobby-note">
+            Ekran wszystkich uczestników pulsuje światłem i dynamiką w jednym rytmie.
+          </p>
+          <div class="status-strip" aria-label="Status wersji i synchronizacji">
+            <div class="status-col status-col-left">
+              <span class="status-val" data-app-age>teraz</span>
+              <span class="status-lbl">zainstalowano</span>
+            </div>
+            <div class="status-col status-col-center">
+              <span class="status-val" data-version-label>v016</span>
+              <span class="status-lbl">wersja</span>
+            </div>
+            <div class="status-col status-col-right">
+              <span class="status-val"><span class="hb-dot" data-hb-dot aria-hidden="true"></span><span data-sync-age>—</span></span>
+              <span class="status-lbl">zsynchronizowano</span>
+            </div>
+          </div>
+        </footer>
+      </div>
+    </main>
+
+    <!-- ==================== STAGE VIEW ==================== -->
+    <main id="stage-view" class="view stage-view" hidden>
+      <!-- Top Bar -->
+      <header class="stage-header">
+        <div class="header-left">
+          <button type="button" id="btn-room-badge" class="room-badge" title="Pokaż kod kolędowania i QR">
+            <span class="live-dot" id="live-dot"></span>
+            <span id="room-code-text">----</span>
+            <span class="participant-pill" id="participant-count">1</span>
+          </button>
+        </div>
+
+        <div class="header-center">
+          <button type="button" id="btn-open-songbook" class="song-title-btn">
+            <span id="stage-song-title">Cicha noc</span>
+            <span id="stage-song-chevron" class="chevron" aria-hidden="true">▾</span>
+          </button>
+          <div class="stage-meta">
+            <span id="stage-verse-label">Zwrotka 1 / 3</span>
+            <span class="meta-sep">·</span>
+            <span id="stage-dynamic-label" class="dynamic-pill">pp · szeptem</span>
+          </div>
+        </div>
+
+        <div class="header-right">
+          <button
+            type="button"
+            id="btn-open-invite-stage"
+            class="icon-btn"
+            aria-label="Zaproś osobę do aplikacji"
+            title="Zaproś osobę (link / QR)"
+          >
+            ✦
+          </button>
+          <button
+            type="button"
+            id="btn-audio-toggle"
+            class="icon-btn"
+            aria-label="Przełącz podkład muzyczny"
+            title="Podkład muzyczny"
+          >
+            <span id="audio-icon">🔇</span>
+          </button>
+          <button
+            type="button"
+            id="btn-leave-room"
+            class="icon-btn"
+            aria-label="Opuść kolędowanie"
+            title="Wyjdź"
+          >
+            ✕
+          </button>
+        </div>
+      </header>
+
+      <!-- Subtle top progress hair-line -->
+      <div class="progress-track" aria-hidden="true">
+        <div id="progress-fill" class="progress-fill"></div>
+      </div>
+
+      <!-- Calm, festive in-app announcement strip (never a popup) -->
+      <div class="announcement-banner announcement-stage" data-announcement-banner hidden role="status" aria-live="polite">
+        <span class="announcement-star" aria-hidden="true">✦</span>
+        <span class="announcement-text" data-announcement-text></span>
+      </div>
+
+      <!-- Main Expressive Lyric Canvas -->
+      <section id="lyric-stage" class="lyric-stage" aria-live="polite">
+        <div class="breath-bar" id="breath-bar" aria-hidden="true">
+          <div class="breath-filament" id="breath-filament"></div>
+          <span class="breath-cue" id="breath-cue">weź oddech</span>
+        </div>
+
+        <div id="countdown-overlay" class="countdown-overlay" hidden>
+          <div class="countdown-ring">
+            <span id="countdown-number">3</span>
+          </div>
+          <p class="countdown-label">Weź oddech · zaczynamy razem</p>
+        </div>
+
+        <div class="lyric-stack" id="lyric-stack">
+          <div id="line-prev" class="lyric-line lyric-prev"></div>
+
+          <div id="line-active-wrap" class="lyric-active-wrap">
+            <div id="active-chord" class="chord-badge" hidden></div>
+            <div id="line-active" class="lyric-line lyric-active"></div>
+          </div>
+
+          <div id="line-next" class="lyric-line lyric-next"></div>
+        </div>
+
+        <div class="expression-meter" id="expression-meter" aria-hidden="true">
+          <span class="em-dot" data-level="pp"></span>
+          <span class="em-dot" data-level="p"></span>
+          <span class="em-dot" data-level="mp"></span>
+          <span class="em-dot" data-level="mf"></span>
+          <span class="em-dot" data-level="f"></span>
+          <span class="em-dot" data-level="ff"></span>
+        </div>
+      </section>
+
+      <!-- Follower Footer -->
+      <footer id="follower-dock" class="follower-dock" hidden>
+        <div class="sync-status" id="follower-sync-status">
+          <span class="sync-dot"></span>
+          <span id="follower-sync-text">Zsynchronizowano z prowadzącym</span>
+        </div>
+        <div class="follower-actions">
+          <button type="button" id="btn-follower-audio" class="chip-btn">
+            🔇 Podkład wył.
+          </button>
+          <button type="button" id="btn-follower-chords" class="chip-btn">
+            Chwyty
+          </button>
+        </div>
+        <div class="status-strip status-strip-stage" aria-label="Status wersji i synchronizacji">
+          <div class="status-col status-col-left">
+            <span class="status-val" data-app-age>teraz</span>
+            <span class="status-lbl">zainstalowano</span>
+          </div>
+          <div class="status-col status-col-center">
+            <span class="status-val" data-version-label>v016</span>
+            <span class="status-lbl">wersja</span>
+          </div>
+          <div class="status-col status-col-right">
+            <span class="status-val"><span class="hb-dot" data-hb-dot aria-hidden="true"></span><span data-sync-age>—</span></span>
+            <span class="status-lbl">zsynchronizowano</span>
+          </div>
+        </div>
+      </footer>
+
+      <!-- Leader Control Dock -->
+      <footer id="leader-dock" class="leader-dock" hidden>
+        <div class="leader-top-row">
+          <div class="mode-switch" role="tablist" aria-label="Tryb prowadzenia">
+            <button type="button" id="mode-auto" class="mode-btn active" role="tab" aria-selected="true">
+              Z rytmem
+            </button>
+            <button type="button" id="mode-conductor" class="mode-btn" role="tab" aria-selected="false">
+              Dyrygent
+            </button>
+          </div>
+
+          <div class="verse-pills" id="verse-pills" aria-label="Zwrotki"></div>
+
+          <button type="button" id="btn-color-check" class="chip-btn" title="Test synchronizacji kolorami Orszaku (3×3s)">
+            🎨 Orszak
+          </button>
+
+          <button type="button" id="btn-kamerton" class="chip-btn chip-gold" title="Zagraj dźwięk startowy wszystkim">
+            ♪ Ton
+          </button>
+        </div>
+
+        <div id="controls-auto" class="leader-main-row">
+          <button type="button" id="btn-restart" class="ctrl-btn" title="Od początku" aria-label="Od początku">
+            ⏮
+          </button>
+
+          <button type="button" id="btn-play-pause" class="play-btn" aria-label="Odtwórz lub wstrzymaj">
+            <span id="play-icon">▶</span>
+          </button>
+
+          <div class="tempo-control" aria-label="Tempo">
+            <button type="button" id="btn-tempo-down" class="tempo-btn" aria-label="Wolniej">−</button>
+            <span id="tempo-label" class="tempo-label">100%</span>
+            <button type="button" id="btn-tempo-up" class="tempo-btn" aria-label="Szybciej">+</button>
+          </div>
+        </div>
+
+        <div id="controls-conductor" class="leader-conductor-row" hidden>
+          <button type="button" id="btn-cond-prev" class="ctrl-btn" aria-label="Poprzedni wers">
+            ←
+          </button>
+          <button type="button" id="btn-cond-next" class="conductor-tap-btn">
+            <span>Następny wers</span>
+            <small>Stuknij w rytmie śpiewu</small>
+          </button>
+        </div>
+
+        <div class="status-strip status-strip-stage" aria-label="Status wersji i synchronizacji">
+          <div class="status-col status-col-left">
+            <span class="status-val" data-app-age>teraz</span>
+            <span class="status-lbl">zainstalowano</span>
+          </div>
+          <div class="status-col status-col-center">
+            <span class="status-val" data-version-label>v016</span>
+            <span class="status-lbl">wersja</span>
+          </div>
+          <div class="status-col status-col-right">
+            <span class="status-val"><span class="hb-dot" data-hb-dot aria-hidden="true"></span><span data-sync-age>—</span></span>
+            <span class="status-lbl">zsynchronizowano</span>
+          </div>
+        </div>
+      </footer>
+    </main>
+
+    <!-- ==================== SONGBOOK DRAWER ==================== -->
+    <div id="songbook-modal" class="modal-backdrop" hidden>
+      <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="songbook-heading">
+        <div class="modal-header">
+          <h3 id="songbook-heading">Śpiewnik kolęd</h3>
+          <button type="button" id="btn-close-songbook" class="icon-btn" aria-label="Zamknij">✕</button>
+        </div>
+
+        <div id="song-list" class="song-list"></div>
+
+        <div class="drawer-options">
+          <label class="toggle-row">
+            <span>Pokaż chwyty gitarowe</span>
+            <input type="checkbox" id="opt-chords" />
+          </label>
+          <label class="toggle-row" id="opt-audio-policy-row">
+            <span>Podkład muzyczny dostępny dla wszystkich</span>
+            <input type="checkbox" id="opt-audio-all" checked />
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== ROOM SHARE / QR MODAL ==================== -->
+    <div id="share-modal" class="modal-backdrop" hidden>
+      <div class="modal-sheet modal-center" role="dialog" aria-modal="true" aria-labelledby="share-heading">
+        <div class="modal-header">
+          <h3 id="share-heading">Kod kolędowania</h3>
+          <button type="button" id="btn-close-share" class="icon-btn" aria-label="Zamknij">✕</button>
+        </div>
+
+        <div class="share-code-big" id="share-code-big">----</div>
+        <p class="share-sub">Zeskanuj aparatem lub wpisz kod w aplikacji</p>
+
+        <div class="qr-box" id="qr-box"></div>
+
+        <div class="share-actions">
+          <button type="button" id="btn-copy-link" class="btn btn-gold">
+            Kopiuj link kolędowania
+          </button>
+          <button type="button" id="btn-native-share" class="btn btn-ghost" hidden>
+            Udostępnij…
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== INVITE CHAIN MODAL (UNLIMITED LABELED LINKS + QR) ==================== -->
+    <div id="invite-modal" class="modal-backdrop" hidden>
+      <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="invite-heading">
+        <div class="modal-header">
+          <h3 id="invite-heading">Udostępnij zaproszenie</h3>
+          <button type="button" id="btn-close-invite" class="icon-btn" aria-label="Zamknij">✕</button>
+        </div>
+
+        <p class="invite-stats-line" id="invite-stats-line">
+          Twój węzeł: <strong>Założyciel</strong> · Wpuszczono: <strong>0</strong> os.
+        </p>
+
+        <!-- Unlimited labeled link creator -->
+        <div class="invite-section">
+          <div class="invite-section-head">
+            <h4>Utwórz link z opisem</h4>
+            <span class="status-tag status-emerald">Bez limitu</span>
+          </div>
+          <p class="invite-desc">
+            Nadaj linkowi własną nazwę lub krótki opis (np. „Rodzina”, „Ania”, „Orszak”). Każdy, kto otrzyma link, wejdzie podając imię lub anonimowo.
+          </p>
+
+          <form id="create-link-form" class="create-link-row" autocomplete="off">
+            <input
+              type="text"
+              id="invite-label-input"
+              class="text-input text-input-compact"
+              aria-label="Opis linku zaproszenia"
+              placeholder="Opis linku (np. Rodzina, Chór…)"
+              maxlength="60"
+            />
+            <button type="submit" id="btn-generate-link" class="btn btn-gold btn-compact">
+              + Link
+            </button>
+          </form>
+
+          <div id="invite-links-list" class="invite-links-list"></div>
+        </div>
+
+        <!-- Always-available personal QR section -->
+        <div class="invite-section" style="text-align: center;">
+          <div class="invite-section-head">
+            <h4>Twój stały kod QR</h4>
+            <span class="status-tag status-emerald">Zawsze aktywny</span>
+          </div>
+          <p class="invite-desc" style="text-align: left;">
+            Zeskanowanie kodu otwiera ekran wejścia pod Twoim węzłem w drzewku.
+          </p>
+          <div class="qr-box qr-box-sm" id="personal-qr-box"></div>
+        </div>
+
+        <!-- 12-letter account transfer key (compact) -->
+        <div class="invite-section">
+          <div class="invite-section-head">
+            <h4>Klucz konta</h4>
+            <span class="status-tag">12 liter</span>
+          </div>
+          <div class="create-link-row" style="margin-bottom: 0;">
+            <div class="invite-url-box" id="transfer-code-display" style="margin-bottom: 0; flex: 1; text-align: center; font-weight: 600; letter-spacing: 0.1em;">
+              ---- ---- ----
+            </div>
+            <button type="button" id="btn-copy-transfer-code" class="btn btn-primary btn-compact">
+              Kopiuj
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Full-screen Orszak Trzech Króli Visual Sync Check Overlay -->
+    <div id="orszak-overlay" class="orszak-overlay" hidden>
+      <div class="orszak-label" id="orszak-label">Orszak Czerwony</div>
+      <div class="orszak-sub">Test synchronizacji · pokaż ekran do sceny</div>
+    </div>
+
+    <!-- Toast notification -->
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+    <script type="module" src="/js/app.js"></script>
+  </body>
+</html>
