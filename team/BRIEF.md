@@ -109,3 +109,10 @@ Mateusz: "Sync is more important than smooth (especially on old phones)."
 ## Commits (owner, 23:18 UTC): granular
 Make one commit per logical change (one endpoint, one UI piece, one fix, one test set). Do not bundle several TODO items or unrelated files into one commit. Use clear messages that start with the item id (e.g. `S4: reclaim ends borrow epoch`). Small commits also make fable's gate reviews faster.
 Never squash, and put tests and benchmark updates in the same commit as the change they cover.
+
+## Performance bar (owner, 23:20 UTC): world-coding-competition level
+Mateusz: treat single-phone performance and the networking (install and sync) "as world-coding-competition. It needs an outstanding performance indeed."
+- Every hot path (word scheduler, cue decode, poller, join, static serving, graph store) must be optimal in algorithmic complexity and in constant factors. Use O(1) per beat, no allocation in the playback loop, typed arrays/DataView for binary data, and precomputed timelines.
+- Bytes on the wire are minimal: brotli, immutable hashed assets, 304s, the smallest viable install payload, no redundant requests, HTTP/2 reuse.
+- Every claim is **measured** in `team/BENCH.md` against a stated target, and before/after numbers are given for every optimization. No unmeasured "should be fast".
+- fable gates on these numbers. "Good enough" is rejected when a clearly better, measurable solution fits before the freeze. **Correctness and the 03:30 rehearsal build still come first. Sync accuracy beats smoothness.**
