@@ -15,7 +15,7 @@ Strict rules from the doc, repeated here:
 - Production runs on **GCP Cloud Run**: europe-west1, project `carmen-mtudls`, service `carmen`, with GCS FUSE at `/app/data`. The production domain is **https://cantare.mtudls.pl**. It is live, and carmen.mtudls.pl is legacy. Always build links from `location.origin` and never hardcode a host. Where a host must be named (README, tests, docs), use cantare.mtudls.pl. **Do not deploy.** The coordinator deploys only with the owner's OK.
 
 ## 1. Team and process
-- **The team:** opus (Claude Opus 5.5), fable (Claude Fable 5.2), neon (Gemini 4 Neon, agy) and grok (Grok 4.7). All four design and review together.
+- **The team:** opus (Claude Opus 5.5), fable (Claude Fable 5.2), neon (Gemini 4 Neon, agy) and grok (Grok 4.7). All four designed together. **Owner rule (23:15 UTC): grok never writes code.** It only reports inconsistencies, read-only, in team/INCONSISTENCIES.md. Lane G belongs to opus.
 - **Budget:** the owner needs his model quotas tomorrow. Be frugal: one design round and one review round, short outputs, scripted tests (k6/node) rather than agent-driven tests, and no swarms.
 - **The coordinator:** a fourth Claude outside herdr. It runs the phases, pushes and reports to the owner, Mateusz.
 - **No private task areas.** All three of you design, review and build the whole system together. You coordinate through the files in `team/`.
