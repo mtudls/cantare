@@ -132,7 +132,11 @@ function renderGraph(graph) {
   const { nodes, collapsed, hidden } = collapseDeep(graph.nodes, { maxNodes: 2000, maxDepth: 3 });
   const diodes = diodesOnly || nodes.length > 160;
   const r = diodes ? 5 : 20;
-  const layout = layoutTree(nodes, diodes ? { xGap: 22, yGap: 30, pad: 30 } : { xGap: 64, yGap: 78, pad: 56 });
+  const roomy = nodes.length < 400;
+  const layout = layoutTree(
+    nodes,
+    diodes ? { xGap: roomy ? 34 : 22, yGap: roomy ? 44 : 30, pad: 30 } : { xGap: 64, yGap: 78, pad: 56 }
+  );
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const pos = new Map(layout.placed.map((p) => [p.id, p]));
   const { width, height, trunk } = layout;

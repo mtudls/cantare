@@ -65,7 +65,14 @@ export function layoutTree(nodes, { xGap = 36, yGap = 56, pad = 48 } = {}) {
   const width = pad * 2 + Math.max(1, maxCount - 1) * xGap;
   const placed = [];
 
+  // Fewer crossings: order each row by its parents' x (parents always sit in earlier rows, already placed).
+  const xOf = new Map();
+  const orderOf = new Map();
   rows.forEach((row, r) => {
+    row.forEach((n, i) => orderOf.set(n.id, i));
+    if (r > 0) {
+      row.sort((a, b) => (xOf.get(a.parentId) ?? 0) - (xOf.get(b.parentId) ?? 0) || orderOf.get(a.id) - orderOf.get(b.id));
+    }
     const y = pad + r * yGap;
     const cap = rowCap(r);
     const rowWidth = Math.max(0, cap - 1) * xGap;
@@ -73,6 +80,7 @@ export function layoutTree(nodes, { xGap = 36, yGap = 56, pad = 48 } = {}) {
     const start = (width - rowWidth) / 2 + (rowWidth - used) / 2;
     row.forEach((node, i) => {
       const x = row.length === 1 ? width / 2 : start + i * xGap;
+      xOf.set(node.id, x);
       placed.push({ id: node.id, parentId: node.parentId, x, y, row: r });
     });
   });
