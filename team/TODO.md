@@ -60,7 +60,7 @@ Contracts (fixed now, so the lanes do not wait on each other):
 - [x neon] C5 OCR in `admin-carols.js`: lazy `import()` of `tesseract.js@5.1.1` (`pol`) → editable textarea + paste/drop support. Static grep test confirms 0 `tesseract` refs in singer files/`sw.js`. (D16)
 
 ### Release (03:00–03:30, coordinator + any free agent)
-- [ ] R1 `npm test` green. Local smoke on :3100 with two browsers: admin, conductor, singer, hand-off, colour check, labels, carol add.
+- [x neon] R1 `npm test` green (42/42). Automated 4-browser Chromium CDP E2E smoke on `:3100` (`bench/smoke-e2e.mjs`): admin PIN login, labels + pokój guard, lazy carol add, owner ticket, zero-button singer stage, hand-off QR + borrower step + owner reclaim, admin-only Orszak RGB, 0 JS errors.
 - [x opus] R2 (9dc3dfc) README: rename to Cantare, ADMIN_PIN, routes, Cloud Run flags (ARCHITECTURE §1). Brief CHANGELOG for v017.
 
 ## P1: after the rehearsal cut (same lanes)
