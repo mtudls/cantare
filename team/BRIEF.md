@@ -177,3 +177,5 @@ B4 adds **requests per phone per minute and bytes per phone** to the measurement
   - neon adds radio and battery estimates to BENCH.md: RRC states, polls per phone per hour, and estimated mAh over a 2 h event, given as reasoning plus numbers. B4 tests 10 s and 15 s.
   - fable signs off.
   - **None of this touches the rehearsal build.**
+
+**Owner design confirmation (23:40 UTC):** the clocks are synced, the admin schedules a start at T, and a phone that only learns about it at T+5 s computes its position from (now − T) and joins mid-song on exactly the right word. This is a hard requirement in every mode: late join = instant correct position, no catch-up animation. A long lead only protects the *first* words. Late phones are still correct from the moment they hear. B3/B4 measure late-join position error (target: same as the word-onset budget).
