@@ -1,9 +1,6 @@
 import { CAROLS, buildSongTimeline } from './carols.js';
-import { CarolAudioEngine } from './audio.js';
 import { SyncClient } from './sync.js';
-import { renderQrSvg } from './qr.js';
 import { t, applyLabels, setLabelOverrides } from './labels.js';
-import { synthesizeTimedCarol } from './carol-timing.js';
 import { beatAt, lineIndexAt } from './playhead.js';
 
 const APP_VERSION = '017';
@@ -142,7 +139,59 @@ function renderAnnouncement(text) {
 }
 
 // ==================== APP STATE ====================
-const audio = new CarolAudioEngine();
+// Not on the path to the first lyric: the synth, the QR generator and the text-carol timer load on demand.
+// `audio` starts as a silent stand-in with the same surface and is swapped for the real engine once loaded.
+let audio = {
+  enabled: false,
+  wanted: false,
+  ensureContext() {
+    loadAudio();
+    return null;
+  },
+  setEnabled(flag) {
+    this.wanted = Boolean(flag);
+    this.enabled = this.wanted;
+    if (flag) loadAudio();
+  },
+  resetSchedule() {},
+  playKamerton() {},
+  syncPlayhead() {},
+};
+let audioLoading = null;
+function loadAudio() {
+  if (!audioLoading) {
+    audioLoading = import('./audio.js')
+      .then((m) => {
+        const engine = new m.CarolAudioEngine();
+        engine.setEnabled(audio.wanted);
+        audio = engine;
+        updateStageChrome();
+        startLoop();
+      })
+      .catch(() => {
+        audioLoading = null; // offline blip: the next gesture tries again
+      });
+  }
+  return audioLoading;
+}
+
+let qrModule = null;
+/** Draw a QR code into el (the generator is fetched the first time one is needed). */
+function fillQr(el, url, label) {
+  const draw = (m) => {
+    el.innerHTML = m.renderQrSvg(url, label ? { ...QR_COLORS, label } : QR_COLORS);
+  };
+  if (qrModule) draw(qrModule);
+  else
+    import('./qr.js')
+      .then((m) => {
+        qrModule = m;
+        draw(m);
+      })
+      .catch(() => {});
+}
+
+let synthesizeTimedCarol = null; // from carol-timing.js, loaded together with the pack
 
 let memberProfile = null;
 let pendingInviteToken = null;
@@ -209,8 +258,9 @@ async function loadPack(meta) {
   try {
     const m = meta && meta.url ? meta : await (await fetch('/data/pack-meta.json')).json();
     if (!m || !m.url || m.ver === packVer) return;
-    const list = await (await fetch(m.url)).json();
+    const [list, timing] = await Promise.all([fetch(m.url).then((r) => r.json()), import('./carol-timing.js')]);
     if (!Array.isArray(list)) return;
+    synthesizeTimedCarol = timing.synthesizeTimedCarol;
     const builtIn = new Set(CAROLS.map((c) => c.id));
     const extra = [];
     for (const raw of list) {
@@ -300,11 +350,15 @@ function isLiveNow() {
 }
 
 // Silent audio unlock: the name tap (or any later bare tap on the screen) is the only gesture a singer makes.
+let audioChosenByUser = false; // the conductor's own toggle always wins over automatic enabling
 function unlockAudio() {
-  audio.ensureContext();
-  if (!audio.enabled) audio.setEnabled(true);
+  if (!audio.enabled && !audioChosenByUser) audio.setEnabled(true);
+  const ctx = audio.ensureContext();
+  if (ctx && ctx.state === 'running') document.removeEventListener('pointerdown', unlockAudio);
 }
-document.addEventListener('pointerdown', unlockAudio, { once: true, passive: true });
+// The synth may still be loading at the first tap, and a context can only start inside a gesture,
+// so every tap retries until it runs. (Singers hear it only when the conductor allows audio for all.)
+document.addEventListener('pointerdown', unlockAudio, { passive: true });
 
 // ==================== VIEWS ====================
 function showOnly(view) {
@@ -372,6 +426,7 @@ function refreshView() {
   } else {
     if (waitView.hidden) {
       showOnly(waitView);
+      updateMemberUi(memberProfile);
       stopAudioPump();
       audio.resetSchedule();
       requestWakeLock();
@@ -435,8 +490,9 @@ function updateMemberUi(profile) {
 
   const qrUrl = `${window.location.origin}/q/${profile.qrToken}`;
   if (profile.qrToken) {
-    waitQrBox.innerHTML = renderQrSvg(qrUrl, { ...QR_COLORS, label: t('wait.qr.aria') });
-    personalQrBox.innerHTML = renderQrSvg(qrUrl, { ...QR_COLORS, label: t('wait.qr.aria') });
+    // Drawn only where it is looked at: the waiting screen, or the conductor's invite sheet.
+    if (!waitView.hidden) fillQr(waitQrBox, qrUrl, t('wait.qr.aria'));
+    if (!inviteModal.hidden) fillQr(personalQrBox, qrUrl, t('wait.qr.aria'));
     waitInvite.hidden = false;
   }
   if (profile.transferCode) {
@@ -592,7 +648,7 @@ function applySession(msg) {
 
 function unlockAudioIfPossible() {
   // No gesture here; the context resumes on the conductor's first press.
-  if (!audio.enabled) audio.setEnabled(true);
+  if (!audio.enabled && !audioChosenByUser) audio.setEnabled(true);
 }
 
 const sync = new SyncClient({
@@ -678,7 +734,7 @@ const sync = new SyncClient({
   },
   onHandoffTicket(msg) {
     const url = `${window.location.origin}/c/${msg.ticket}`;
-    handoffQrBox.innerHTML = renderQrSvg(url, { ...QR_COLORS, label: t('handoff.qr.aria') });
+    fillQr(handoffQrBox, url, t('handoff.qr.aria'));
     handoffExpiresAt = Number(msg.expiresAt) || sync.getServerNow() + 120000;
     renderHandoffExpiry();
     handoffModal.hidden = false;
@@ -1472,8 +1528,8 @@ function closeOnBackdrop(modal) {
 
 btnOpenInviteStage.addEventListener('click', () => {
   if (!memberProfile || !holding) return;
-  updateMemberUi(memberProfile);
   inviteModal.hidden = false;
+  updateMemberUi(memberProfile);
 });
 btnCloseInvite.addEventListener('click', () => {
   inviteModal.hidden = true;
@@ -1514,8 +1570,9 @@ optAudioAll.addEventListener('change', () => {
 });
 
 btnAudioToggle.addEventListener('click', () => {
-  audio.ensureContext();
+  audioChosenByUser = true;
   audio.setEnabled(!audio.enabled);
+  audio.ensureContext();
   updateStageChrome();
   showToast(t(audio.enabled ? 'stage.audio.on' : 'stage.audio.off'));
 });
@@ -1714,10 +1771,10 @@ function setupDesktopQr() {
     });
     return;
   }
-  const svg = renderQrSvg(window.location.href, { fg: '#11141c', bg: '#f6f1e7' });
+  const href = window.location.href;
   qrCards.forEach((c) => {
     const box = c.querySelector('[data-desktop-qr-svg]');
-    if (box) box.innerHTML = svg;
+    if (box) fillQr(box, href);
     c.hidden = false;
   });
 }
@@ -1743,6 +1800,8 @@ function bootstrap() {
   setInterval(everySecond, 1000);
   loadConfig();
   sync.connect();
+  // Fetched after the first lyric is on screen, so the first tap finds the synth ready (a context must start inside a gesture).
+  setTimeout(loadAudio, 2500);
 
   const params = new URLSearchParams(window.location.search);
   const path = window.location.pathname;

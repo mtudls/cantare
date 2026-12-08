@@ -78,7 +78,7 @@ test('U5: service worker v017 — shell list exists on disk, live paths bypassed
   const shell = /const SHELL = \[([\s\S]*?)\];/.exec(sw)[1].match(/'[^']+'/g).map((s) => s.slice(1, -1));
   for (const f of shell) assert(fs.existsSync(path.join(PUB, f)), `${f} missing`);
   // every module the app imports is precached, so a warm start needs no network
-  for (const m of app.matchAll(/from '\.\/([\w-]+\.js)'/g)) assert(shell.includes(`/js/${m[1]}`), `${m[1]} not precached`);
+  for (const m of app.matchAll(/(?:from |import\()'\.\/([\w-]+\.js)'/g)) assert(shell.includes(`/js/${m[1]}`), `${m[1]} not precached`);
   for (const p of ['/cue.bin', '/cdn-cgi/', '/api/', '/ws', '/admin']) assert(sw.includes(`'${p}'`), `${p} not bypassed`);
   assert(sw.includes("'cantare-data'"));
   assert(!/tesseract/i.test(sw + app + html), 'OCR must never reach the singer shell');
@@ -121,4 +121,10 @@ test('U14: quality tiers change visuals only', () => {
   assert(!/tierIdx|data-tier|TIERS/.test(timing), 'timing path must not depend on the tier');
   // device hints are read, never stored or sent
   assert(!/(deviceMemory|hardwareConcurrency)[^;]*(localStorage|fetch|send)/.test(app));
+});
+
+test('U13b: the synth, the QR generator and the text-carol timer are not on the path to the first lyric', () => {
+  const statics = [...app.matchAll(/^import .* from '\.\/([\w-]+\.js)';$/gm)].map((m) => m[1]).sort();
+  assert.deepEqual(statics, ['carols.js', 'labels.js', 'playhead.js', 'sync.js']);
+  for (const lazy of ['audio.js', 'qr.js', 'carol-timing.js']) assert(app.includes(`import('./${lazy}')`), lazy);
 });

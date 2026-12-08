@@ -78,7 +78,7 @@ Contracts (fixed now, so the lanes do not wait on each other):
 - [x neon] R3 README: Cloudflare section (Option A + cert-renewal check, BFM off, cache/rewrite/config/DDoS rules, CGNAT) + cell-tower risk & mitigations. `indep`
 - [x neon] R4 k6 scripts `tests/load/{cue,join,hb}.js` (docker `grafana/k6`, abort at >1% err / p95 >500 ms). Verified `cue.js` locally at 3,000 req/s: 0% err, p95 0.22 ms. `indep`
 - [x fable] U13a Budget "0 third-party": system font stacks in the singer shell, Google Fonts links removed (this commit). B2 said 5 third-party requests.
-- [~fable] U13b Budget "shell ≤30 KB br": qr.js, audio.js and carol-timing.js load on demand (dynamic import), not on the path to the first lyric.
+- [x fable] U13b Budget "shell ≤30 KB br": qr.js, audio.js and carol-timing.js load on demand (dynamic import), not on the path to the first lyric. (this commit)
 - [~fable] U13c Budget "≤4 requests": one-document shell (CSS and one bundled module inlined into the page). Needs an X item in lane S to serve it.
 - [~fable] U13d Budget "CLS 0": find and remove the 0.205 shift B2 measured.
 - [x fable] U14 Adaptive quality tiers Full / Calm / Lite (owner, 23:30). Startup probe plus runtime metrics pick the tier; drop at once, rise at most once per 60 s; every effect compositor-only (`transform`, `opacity`); word timing identical in all tiers. Exposes `data-tier` on `<html>` and `window.__cantareTier` for B2. Gate: B2 word-onset p95 < 30 ms in each tier at 6× CPU. Replaces the one-way lite switch from U2. (this commit)
