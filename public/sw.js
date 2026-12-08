@@ -1,5 +1,5 @@
 // Cantare service worker (v017).
-// Shell: precached, served cache-first (warm start needs no network). A new sw.js version replaces it as a whole.
+// Shell: precached per version and served only from that cache (warm start needs no network; no version skew).
 // Carol pack: /data/pack.<ver>.json is immutable; kept in its own cache that survives shell updates.
 // Never touched: /cue.bin, /cdn-cgi/, /api/, /ws, /admin (live or private).
 const VERSION = '017';
@@ -45,18 +45,13 @@ function isOk(res) {
   return res && res.ok && res.type === 'basic';
 }
 
-// Shell page: cached copy at once, refreshed in the background for the next start.
+// Shell page: always the copy installed with this version, so the HTML and its scripts can never
+// come from different releases. A new release arrives as a new sw.js, which installs a whole new shell.
 async function shellPage(req, key) {
   const cache = await caches.open(SHELL_CACHE);
-  const cached = await cache.match(key);
-  const fresh = fetch(req)
-    .then((res) => {
-      if (isOk(res)) cache.put(key, res.clone());
-      return res;
-    })
-    .catch(() => null);
+  const cached = (await cache.match(key)) || (await cache.match('/index.html'));
   if (cached) return cached;
-  return (await fresh) || (await cache.match('/index.html')) || Response.error();
+  return fetch(req);
 }
 
 async function cacheFirst(req, cacheName, onStore) {
@@ -71,16 +66,32 @@ async function cacheFirst(req, cacheName, onStore) {
   return res;
 }
 
-// Offline start must still find the pack: last good meta is the fallback.
-async function networkFirst(req, cacheName) {
+// Offline or on a saturated cell the last good meta answers after 3 s instead of hanging for 30+.
+async function networkFirst(req, cacheName, timeoutMs = 3000) {
   const cache = await caches.open(cacheName);
-  try {
-    const res = await fetch(req);
+  const cached = await cache.match(req);
+  const fresh = fetch(req).then((res) => {
     if (isOk(res)) cache.put(req, res.clone());
     return res;
-  } catch {
-    return (await cache.match(req)) || Response.error();
+  });
+  if (!cached) return fresh;
+  fresh.catch(() => {});
+  const late = new Promise((resolve) => setTimeout(() => resolve(cached), timeoutMs));
+  return Promise.race([fresh.catch(() => cached), late]);
+}
+
+// No network and no stored meta: describe the pack file this phone already holds.
+async function packMetaFromCache() {
+  const cache = await caches.open(DATA_CACHE);
+  for (const k of await cache.keys()) {
+    const m = /^\/data\/pack\.(.+)\.json$/.exec(new URL(k.url).pathname);
+    if (m) {
+      return new Response(JSON.stringify({ ver: m[1], url: `/data/pack.${m[1]}.json` }), {
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
   }
+  return Response.error();
 }
 
 // Keep only the newest pack file.
@@ -106,7 +117,7 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (path === '/data/pack-meta.json') {
-    event.respondWith(networkFirst(req, DATA_CACHE));
+    event.respondWith(networkFirst(req, DATA_CACHE).catch(packMetaFromCache));
     return;
   }
   if (path.startsWith('/data/')) {
