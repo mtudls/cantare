@@ -70,3 +70,6 @@ Strict rules from the doc, repeated here:
 
 ## 3. Environment
 srv001 has Node v26 (mise) and Docker. It has no gcloud and no tesseract binary. Run the local test server on port 3100.
+
+## Owner decision (23:08 UTC): Cloudflare
+Option **A**: proxy the existing cantare.mtudls.pl record (orange) with SSL **Full (strict)**, but only after verifying that the Google-managed certificate still renews behind the proxy. **Do not switch it tonight.** Design for it. Write exact step-by-step README instructions plus that verification check, including Bot Fight Mode OFF on the free plan, cache rules and Tiered Cache.
