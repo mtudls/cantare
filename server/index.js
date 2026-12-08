@@ -306,6 +306,22 @@ function rebuildCarolNumbers() {
 }
 rebuildCarolNumbers();
 
+// ==================== Scale-mode timing (S14, BRIEF revision 23:37) ====================
+// Scale mode = syncMode 'hybrid' or 'cue' (phones poll). LTE radios idle only after ~10 s of silence,
+// so pollers wait 10-15 s (hint 12.5 s, client adds jitter), 30 s when nothing is about to start.
+// Every scheduled start must be >= 2 x interval + margin ahead: at least 30 s.
+const isScaleMode = () => session.isScaleMode();
+const effectiveLeadMs = () => session.effectiveLeadMs();
+
+/** pollHint byte (x0.5 s). WS mode: 1 s (only fallback pollers). Scale: 12.5 s near/in a song, else 30 s. */
+function pollHintFor(now = Date.now()) {
+  if (!isScaleMode()) return 2;
+  const s = liveRoom.state;
+  const soon = (t) => t && t > now - 1000 && t - now < 60000;
+  const busy = s.isPlaying || soon(s.startedAtServerMs) || soon(s.colorCheckStartMs) || soon(s.kamertonAtServerMs);
+  return busy ? 25 : 60;
+}
+
 /** The 48-byte cue (S9, D1) for the current session state. */
 function currentCue(now = Date.now()) {
   const d = session.data;
@@ -316,6 +332,7 @@ function currentCue(now = Date.now()) {
     live: session.isLive(now),
     now,
     vers: { appVer: d.appVer, packVer: d.packVer, configVer: d.configVer },
+    pollHint: pollHintFor(now),
     hbHint: Math.round(presence.intervalSec(presence.onlineCount(now) + getWsOnlineCount()) / 10),
   });
 }
@@ -908,7 +925,7 @@ const server = http.createServer((req, res) => {
           s.colorCheckUntilMs = 0;
         } else {
           const stepMs = 3000;
-          s.colorCheckStartMs = now + Math.max(300, session.data.leadMs);
+          s.colorCheckStartMs = now + Math.max(300, effectiveLeadMs());
           s.colorCheckStepMs = stepMs;
           s.colorCheckUntilMs = s.colorCheckStartMs + stepMs * 3;
         }
@@ -1440,7 +1457,16 @@ wss.on('connection', (ws) => {
       const s = room.state;
       const action = msg.action;
       // Schedule-ahead (D2): the session uses the admin lead time for play, kamerton and colour check.
-      const sessionLeadMs = room.isSession ? session.data.leadMs : 0;
+      const sessionLeadMs = room.isSession ? effectiveLeadMs() : 0;
+      // Live Dyrygent taps are push-only, for small groups: in full cue mode the conductor schedules.
+      if (room.isSession && session.data.syncMode === 'cue' && (action === 'conductor_step' || (action === 'set_mode' && msg.mode === 'conductor'))) {
+        sendJson(ws, {
+          type: 'error',
+          code: 'DYRYGENT_SMALL_ONLY',
+          message: 'Tryb Dyrygent działa tylko na żywo w małej grupie. Przy Orszaku użyj „Z rytmem”.',
+        });
+        return;
+      }
 
       switch (action) {
         case 'select_song': {

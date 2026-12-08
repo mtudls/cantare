@@ -596,3 +596,35 @@ test('S10 syncMode: ws default, hybrid caps singer sockets at WS_MAX (use_cue), 
     await srv.stop();
   }
 });
+
+test('S14 scale mode: pollHint 30 s idle / 12.5 s near a start, lead >= 30 s, Dyrygent refused in cue mode; ws mode unchanged', async () => {
+  const { decodeCue } = await import('../public/js/cue.js');
+  const srv = await startServer({ ADMIN_KEY: KEY, ENV_FILE: '/nonexistent' });
+  const H = { 'x-admin-key': KEY };
+  const cue = async () => decodeCue(new Uint8Array(await (await fetch(`${srv.base}/cue.bin`)).arrayBuffer()));
+  try {
+    assert.equal((await cue()).pollMs, 1000, 'ws mode');
+    const s = await json(await post(srv.base, '/api/admin/session', { syncMode: 'cue', leadMs: 2500 }, H));
+    assert.equal(s.schedule.effectiveLeadMs, 30000);
+    assert.equal((await cue()).pollMs, 30000, 'idle in scale mode');
+    const admin = await srv.openWs();
+    admin.sendJson({ type: 'admin_subscribe', adminKey: KEY });
+    const { rootMemberToken } = await admin.nextMsg((m) => m.type === 'admin_graph_update');
+    const ot = await json(await post(srv.base, '/api/admin/owner-ticket', {}, H));
+    const o = await srv.openWs();
+    o.sendJson({ type: 'auth_member', memberToken: rootMemberToken });
+    await o.nextMsg((m) => m.type === 'member_authed');
+    o.sendJson({ type: 'handoff_claim', ticket: ot.ticket });
+    await o.nextMsg((m) => m.type === 'session_joined' && m.ownerToken);
+    o.sendJson({ type: 'leader_action', action: 'play', beat: 0 });
+    const p = await o.nextMsg((m) => m.type === 'state_sync' && m.state.isPlaying);
+    assert(p.state.startedAtServerMs - p.serverTime >= 30000, 'scale-mode lead >= 30 s');
+    assert.equal((await cue()).pollMs, 12500, 'near/in a song');
+    o.sendJson({ type: 'leader_action', action: 'set_mode', mode: 'conductor' });
+    assert.equal((await o.nextMsg((m) => m.type === 'error')).code, 'DYRYGENT_SMALL_ONLY');
+    admin.close();
+    o.close();
+  } finally {
+    await srv.stop();
+  }
+});

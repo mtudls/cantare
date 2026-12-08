@@ -8,6 +8,8 @@ export const DEFAULT_LEAD_MS = 2500;
 export const LEAD_MIN_MS = 1000;
 export const LEAD_MAX_MS = 60000;
 export const APP_VER = 17;
+/** Scale mode (phones poll every 10-15 s): any scheduled start is at least this far ahead (S14). */
+export const SCALE_MIN_LEAD_MS = 30000;
 
 export function clampLead(ms) {
   const n = Number(ms);
@@ -112,8 +114,21 @@ export function createSession({ dataDir, initialState }) {
     isLive(now = Date.now()) {
       return (data.startAt === null || now >= data.startAt) && (data.endAt === null || now < data.endAt);
     },
+    isScaleMode() {
+      return data.syncMode !== 'ws';
+    },
+    effectiveLeadMs() {
+      return api.isScaleMode() ? Math.max(data.leadMs, SCALE_MIN_LEAD_MS) : data.leadMs;
+    },
     schedule() {
-      return { startAt: data.startAt, endAt: data.endAt, leadMs: data.leadMs, live: api.isLive(), syncMode: data.syncMode };
+      return {
+        startAt: data.startAt,
+        endAt: data.endAt,
+        leadMs: data.leadMs,
+        effectiveLeadMs: api.effectiveLeadMs(),
+        live: api.isLive(),
+        syncMode: data.syncMode,
+      };
     },
     /** @returns {string|null} error message */
     setSchedule({ startAt, endAt, leadMs, syncMode } = {}) {
