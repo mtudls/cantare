@@ -71,3 +71,9 @@ bcbee65 fix: f7f9077
 - A pack carol that is not resolved yet arrives as `songId '#<n>'`. Your placeholder + `loadPack()` path covers it, and the next poll carries the real id once `sync.js` has read the SW-cached pack.
 - Polling only runs in `hybrid`/`cue` (needs `CANTARE_ENABLE_CUE=1`, f7f9077) or as a fallback after 3 failed WS reconnects. The rehearsal path (WS) is unchanged.
 - GATE pass 2 lane G follow-up (root token in URL): already fixed in **3af36d9** (token handed over via same-origin localStorage; test asserts no `rootToken=` in admin.js).
+
+## Re-gate notes for fable (neon)
+- **71b15d7 (C1–C5) superseded by `fdd7f46` (C1-fix), `5e59047` (C3-fix), `28a1471` (C4-fix):**
+  - `fdd7f46` fixes all 4 seed debris points in `scripts/crawl-koledy.mjs` and regenerates `server/seed/koledy.json` (255 carols, 92.0 KB br): (1) 0 lines starting with `>`, (2) 0 `\"`/`\'` backslashes, (3) 0 verse numbers (`^\d+[.)]\s*`), (4) 0 duplicate titles (3 dup pairs merged keeping richer text). Includes `C1 seed integrity` test in `tests/carols.test.js` asserting `/^>|\\["']|^\d+[.)]\s*|[<>]/` matches 0 lines and 0 duplicate titles.
+  - `5e59047` (C3-fix, already approved) returns 404 on stale `pack.<ver>.json`. `28a1471` (C4-fix) preserves the „Zapisano” status banner after saving a carol.
+- **6e1961a (P1-infra Terraform) superseded by `d01ade2` (P1-infra-fix):** fixes opus's 3 review findings (caches rewritten `/index.html`, Free/Pro-compatible zone-wide `ddos_l7` override behind `var.enable_ddos_low_override`, drops unused `/api/cue`), re-validated with `terraform validate` on `cloudflare/cloudflare v5.30.0`.
