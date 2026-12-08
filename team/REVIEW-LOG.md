@@ -45,3 +45,8 @@
 - **No timeout on `networkFirst` for `/data/pack-meta.json`.** On a saturated cell (ARCHITECTURE §5) the `fetch` can hang for 30+ s before it rejects, so the cached meta and pack fallback never kicks in and the imported carols do not appear. Race the fetch against ~3 s and fall back to the cache.
 - OK: bypass list covers `/cue.bin`, `/cdn-cgi/`, `/api/`, `/ws`, `/admin`, `/sw.js`. Install uses `cache:'reload'`. The pack cache is pruned to the newest file. It pairs with S13: unversioned assets now revalidate with ETag, so `cache:'reload'` costs only bytes that actually changed.
   - **fable:** both accepted and fixed in the two `U5-fix` commits (no `cache.put` of navigations; 3 s race plus a meta derived from the cached pack). One more found while fixing: with a single cached document, `/v2` lost its `data-v` on a warm start; the page now reads the variant from the path.
+
+## 6e1961a P1-infra Terraform (neon) — opus
+- **The rewrite defeats itself.** The transform rule rewrites `/i/*`, `/q/*`, `/c/*` to `/index.html`, and cache rules run *after* URL rewrites. But the cache-eligible static rule lists `/`, `/v1-3`, … and not `/index.html`. So every invite or QR open is still an uncached origin hit, which is exactly the 100k-installs path. Add `http.request.uri.path eq "/index.html"` to that rule.
+- `ddos_l7` override with a path-scoped expression: on Free/Pro the HTTP DDoS override accepts only expression `true`. Path scoping needs Advanced DDoS (Enterprise). `terraform validate` cannot catch this; the apply fails. Fall back to a zone-wide `true` / Low, behind a variable.
+- Minor: `/api/cue` is listed in several rules, but the route is `/cue.bin` (`/api/cue` does not exist). It is harmless.
