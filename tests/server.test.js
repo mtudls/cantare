@@ -273,7 +273,7 @@ test('labels: /api/config, admin edit, pokój guard, config_changed, persisted',
 });
 
 test('variants /v1 /v2 /v3, / serves UX_DEFAULT, SPA paths incl. /c/<ticket>', async () => {
-  const srv = await startServer({ ENV_FILE: '/nonexistent', UX_DEFAULT: '2' });
+  const srv = await startServer({ ENV_FILE: '/nonexistent', UX_DEFAULT: 'v2' });
   try {
     const v = async (p) => {
       const r = await fetch(srv.base + p, { redirect: 'manual' });

@@ -159,7 +159,7 @@ function unbindMemberSocket(ws) {
   }
 }
 
-const UX_DEFAULT = /^[123]$/.test(process.env.UX_DEFAULT || '') ? process.env.UX_DEFAULT : '1';
+const UX_DEFAULT = (/^v?([123])$/i.exec(process.env.UX_DEFAULT || '') || [null, '1'])[1]; // accepts 2 or v2
 
 function serveIndex(res, variant) {
   fs.readFile(path.join(PUBLIC_DIR, 'index.html'), 'utf8', (err, html) => {
