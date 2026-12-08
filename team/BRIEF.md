@@ -71,3 +71,20 @@ Mateusz: "keeping 100000 connections might be heavy. Wouldn't other form be bett
 - The clock offset comes from Date headers or a cached `/time` endpoint.
 - **Cloudflare security layer:** Bot Fight Mode and Super Bot Fight Mode must not challenge the PWA or sync endpoints, and a JS challenge or interstitial must never break install or the Service Worker. Also cover WAF and rate-limit rules, DDoS heuristics, the WebSocket limits of the plan, and cache rules. Document the required Cloudflare settings in the README.
 - **The real 100k risk is the local cell network, not the ISP.** All carol texts are downloaded at install, sync payloads are a few bytes, and phones keep in time on their own clock even after missing polls.
+
+## CORRECTION (23:50 UTC): the existing app is the baseline. Read this before the sections above.
+No separate requirements document exists anywhere: not in the repo, not on GitHub (no issues, PRs or wiki), not in the worktree, not in transcripts. **The requirements are the behaviour of v016 itself plus the owner's numbered changes.** Where the sections above conflict with this list, this list wins.
+Features in v016 (`public/`, `server/`, `tests/regression.test.js`):
+- **Invite tree (the "graph").** Access is by invite link only. The admin creates the root; each member can create unlimited invite links. People join by link or QR, giving a name or joining anonymously ("Anonim"). `server/invite-graph.js` stores who invited whom, with depth, in `data/invite-graph.json`. The **admin graph (`/admin`, tree-svg)** shows this invite tree with online status. **Requirement 5 applies to THIS graph:** the diodes are members, the paths are the invite edges, and the Christmas-tree layout, visibility ring and legend-below all apply here.
+- **Account transfer** to another phone with a 12-letter code (XXXX-XXXX-XXXX).
+- **Zero tracking.** A 1-byte heartbeat gives online presence.
+- **Rooms with 4-letter codes, a leader who creates the room, and followers.** Requirement 4 removes codes and choosing: there is one fixed session. Requirement 1 makes the admin's conductor the leader, and singers get no buttons.
+- **Two leading modes:** "Z rytmem" (beat clock with NTP-style ping/pong sync, tempo 75–125%, play/pause/seek/restart) and "Dyrygent" (manual step line by line, or tap a word). Verse pills select verses.
+- **Lyrics light effect "Dyrygent Światłem".** Each word lights on its beat, with glow, scale and lift following the dynamics (pp…ff) and the melody contour. There is a breath bar and a 3-2-1 countdown, and an optional chord display.
+- **Audio:** a Web Audio synth backing track with real melodies and chords, plus "Kamerton" (the starting pitch).
+- **Color check (`color_check`)** is the phone sync test. Requirement 6: only the admin can run it.
+- **Admin panel:** login with key (now `ADMIN_PIN`), stats (total, online, depth, link/QR/anon counts), the invite-tree graph with an inspector, **announcement** broadcast, and **logo** upload/reset. Requirement 3 adds editable labels everywhere.
+- **PWA:** manifest, service worker, offline use, Wake Lock, install button, and an offline QR generator (`public/js/qr.js`).
+- **Five carols with hand-made beat timelines** (`public/js/carols.js`: words with start/dur/dyn/pitch). Carols imported from koledy.eu (requirement 9) have text only. They must still look good, for example with even timing per syllable or word, or the conductor tapping lines. They must not break the existing timed five.
+- Dockerfile and Cloud Run setup. No dependencies.
+**The rebuild must keep all of the above unless a numbered owner requirement simplifies it.** Requirement 1 (no buttons for singers) means the follower dock's audio/chords toggles go, or become admin-controlled.
