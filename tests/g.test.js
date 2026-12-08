@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { layoutTree } from '../public/js/tree-layout.js';
 
 const html = fs.readFileSync('public/admin.html', 'utf8');
 const js = fs.readFileSync('public/js/admin.js', 'utf8');
@@ -17,4 +18,45 @@ test('G1 admin login exchanges a PIN for a token and does not store the PIN', ()
   assert.doesNotMatch(js, /carmen_admin_key_v1/);
   assert.doesNotMatch(js, /localStorage\.setItem\(\s*ADMIN_TOKEN_STORAGE\s*,\s*pin\s*\)/);
   assert.doesNotMatch(`${html}\n${js}`, /pok[oó]j/i);
+});
+
+function wide(n) {
+  const nodes = [{ id: 'root', parentId: null }];
+  for (let i = 0; i < n; i += 1) nodes.push({ id: `c${String(i).padStart(4, '0')}`, parentId: 'root' });
+  return nodes;
+}
+
+function assertTree(nodes) {
+  const layout = layoutTree(nodes);
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const pos = new Map(layout.placed.map((p) => [p.id, p]));
+  assert.equal(layout.placed.length, nodes.length);
+  assert.ok(layout.trunk.y > Math.max(...layout.placed.map((p) => p.y)));
+  for (const row of layout.rows) assert.ok(row.length <= 2 * layout.rows.indexOf(row) + 1);
+  for (const n of nodes) {
+    if (n.parentId == null) continue;
+    const child = pos.get(n.id);
+    const parent = pos.get(n.parentId);
+    assert.ok(parent, `parent placed for ${n.id}`);
+    assert.ok(child.y > parent.y);
+    assert.notEqual(child.row, parent.row);
+    assert.ok(byId.has(n.parentId));
+  }
+  return layout;
+}
+
+test('G2 one node is the star, with a trunk below', () => {
+  const layout = assertTree([{ id: 'root', parentId: null }]);
+  assert.equal(layout.rows.length, 1);
+  assert.equal(layout.placed[0].row, 0);
+  assert.equal(layout.placed[0].x, layout.width / 2);
+});
+
+test('G2 a 30-wide and a 500-wide graph keep children below the parent', () => {
+  const a = assertTree(wide(30));
+  assert.ok(a.rows[0].length === 1);
+  assert.ok(a.rows.slice(1).reduce((s, r) => s + r.length, 0) === 30);
+  const b = assertTree(wide(500));
+  assert.equal(b.placed.length, 501);
+  assert.ok(b.rows.length < 40);
 });

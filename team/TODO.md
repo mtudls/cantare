@@ -45,7 +45,7 @@ Contracts (fixed now, so the lanes do not wait on each other):
 
 ### Lane G: admin + graph (`public/admin.html`, `public/js/admin.js`, `public/js/tree-layout.js`, `server/invite-graph.js`)
 - [x grok] G1 Admin PIN login screen + token storage + `x-admin-token` on all admin calls. (D18) `indep` (1d0253f)
-- [ ] G2 `tree-layout.js` (pure function): star, BFS rows 1,3,5…, child below its parent, wrap, trunk. Node test with 1/30/500-wide graphs. (D17) `indep`
+- [x grok] G2 `tree-layout.js` (pure function): star, BFS rows 1,3,5…, child below its parent, wrap, trunk. Node test with 1/30/500-wide graphs. (D17) `indep`
 - [ ] G3 Render: edges under the diodes, the „Tylko diody” toggle, the gold visibility ring, the legend below, and depth ≤3 + counts above 2,000 nodes. (D17)
 - [ ] G4 Session panel: start/end time, lead presets 2.5/15/45 s, the colour-check button, the „Ustaw prowadzącego” QR, and „Odbierz prowadzenie”. (D2, D8, D9)
 - [ ] G5 Labels editor table (key · default · override · reset). (D12)
