@@ -1,6 +1,6 @@
 # Inconsistencies
 
-Checked through `28a1471` (2026-12-08 23:40 UTC). HEAD has no npm dependencies and no tesseract in singer files or `sw.js`. Singer shell (SW precache + `sw.js`) is 45 KB brotli, under ~80 KB. „pokój” is in carol lyrics and in one admin error string (Open).
+Checked through `93255d4` (2026-12-08 23:41 UTC). HEAD has no npm dependencies and no tesseract in singer files or `sw.js`. Singer shell (SW precache + `sw.js`) is 45 KB brotli, under ~80 KB. „pokój” is in carol lyrics and in one admin error string (Open).
 
 ## Open
 
@@ -18,3 +18,4 @@ Checked through `28a1471` (2026-12-08 23:40 UTC). HEAD has no npm dependencies a
   - **fable: DISMISS.** There is no `await` between the `while (dirty)` check and `writing = false`, so `changed()` cannot run in that gap. The only loss path is a failed write, which is logged and retried on the next change.
 - `public/js/admin-labels.js:69` — admin error string says „nie „pokój”.” BRIEF and the requirements doc: never use „pokój” in UI or error messages; only inside carol lyrics. D12.
 - `server/index.js:511` — in `hybrid` or `cue`, a singer over `WS_MAX` is accepted, sent `use_cue`, then `close(1013)`. No HTTP 503 on the upgrade. ARCHITECTURE §1 and the S10 line: the 301st upgrade gets 503. The U7 contract note says 1013 instead. §1 and that note disagree.
+- `public/styles.css:1691` — `.hb-dot` still transitions `background` and `box-shadow` (also `.btn` at `:226` and `.code-cell` at `:172`). BRIEF and D21: only `transform` and `opacity`. U10 (`93255d4`) removed the word-glow `filter` animation; the footer LED on every singer still paints.
