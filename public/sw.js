@@ -17,6 +17,7 @@ const SHELL = [
   '/js/qr.js',
   '/js/labels.js',
   '/js/carol-timing.js',
+  '/js/playhead.js',
 ];
 const VARIANTS = ['/v1', '/v2', '/v3'];
 const BYPASS = ['/cue.bin', '/cdn-cgi/', '/api/', '/ws', '/admin', '/manifest.webmanifest', '/sw.js'];

@@ -4,6 +4,7 @@ import { SyncClient } from './sync.js';
 import { renderQrSvg } from './qr.js';
 import { t, applyLabels, setLabelOverrides } from './labels.js';
 import { synthesizeTimedCarol } from './carol-timing.js';
+import { beatAt, lineIndexAt } from './playhead.js';
 
 const APP_VERSION = '017';
 const VERSION_TS_KEY = 'carmen_ver_installed_at_v1';
@@ -281,10 +282,7 @@ function getEffectiveNowMs() {
 }
 
 function computeCurrentBeat() {
-  if (!roomState.isPlaying) return roomState.startBeat;
-  const elapsedSec = (getEffectiveNowMs() - roomState.startedAtServerMs) / 1000;
-  const beatsPerSec = (roomState.bpm * roomState.tempoScale) / 60;
-  return roomState.startBeat + elapsedSec * beatsPerSec;
+  return beatAt(roomState, getEffectiveNowMs());
 }
 
 function isColorCheckActive(nowMs) {
@@ -382,12 +380,20 @@ function refreshView() {
   }
 }
 
+const lyricStack = $('lyric-stack');
+/** Arriving mid-song (late join, reopen, screen back on): the right word, faded in softly. No countdown replay. */
+function softIn() {
+  if (!roomState.isPlaying || tierIdx === 0 || typeof lyricStack.animate !== 'function') return;
+  lyricStack.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 450, easing: 'ease-out' });
+}
+
 function enterStage() {
   showOnly(stageView);
   renderedLineIndex = -999;
   renderRoleChrome();
   requestWakeLock();
   startLoop();
+  softIn();
 }
 
 /** Singers: lyrics and the status footer, no controls. Conductor: the dock. Owner without the baton: one button. */
@@ -552,8 +558,10 @@ function resyncNow() {
   audio.resetSchedule();
   if (memberProfile) {
     requestWakeLock();
+    const wasOnStage = !stageView.hidden;
     refreshView();
     startLoop();
+    if (wasOnStage) softIn();
   }
   if (packVer === null) loadPack();
 }
@@ -1007,12 +1015,7 @@ function updateExpressionAtmosphere(dyn) {
 }
 
 function findLineIndexForBeat(beat) {
-  const lines = timeline.flatLines;
-  if (!lines.length) return 0;
-  for (let i = 0; i < lines.length; i += 1) {
-    if (beat < lines[i].endBeat) return i;
-  }
-  return lines.length - 1;
+  return lineIndexAt(timeline, beat);
 }
 
 function setChord(line) {
@@ -1067,9 +1070,7 @@ function renderAuto(nowMs) {
   const lines = timeline.flatLines;
   const playing = roomState.isPlaying;
   const beatsPerMs = (roomState.bpm * roomState.tempoScale) / 60000;
-  const rawBeat = playing
-    ? roomState.startBeat + (nowMs - roomState.startedAtServerMs) * beatsPerMs
-    : roomState.startBeat;
+  const rawBeat = beatAt(roomState, nowMs);
   const beat = rawBeat + (playing ? EARLY_MS * beatsPerMs : 0);
   const totalBeats = timeline.totalBeats;
   let nextBeat = Infinity;

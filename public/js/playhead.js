@@ -1,0 +1,41 @@
+// Cantare — the one place where "which word is it now?" is answered.
+// Position always comes from the anchor in the shared state plus the synced clock:
+//   beat = startBeat + (now - startedAtServerMs) * bpm * tempoScale / 60000
+// First join, reconnect, screen-on, reopen and every scheduled tick use exactly this, so a phone that
+// arrives late lands on the same word as everyone else. Nothing is accumulated between calls.
+
+/** @returns {number} current beat (negative during the 3-2-1 lead-in) */
+export function beatAt(state, nowMs) {
+  if (!state.isPlaying) return state.startBeat;
+  return state.startBeat + ((nowMs - state.startedAtServerMs) * state.bpm * state.tempoScale) / 60000;
+}
+
+export function lineIndexAt(timeline, beat) {
+  const lines = timeline.flatLines;
+  for (let i = 0; i < lines.length; i += 1) {
+    if (beat < lines[i].endBeat) return i;
+  }
+  return Math.max(0, lines.length - 1);
+}
+
+/**
+ * Where the song is at nowMs.
+ * @returns {{beat:number, lineIdx:number, wordIdx:number, countdown:boolean}}
+ *   wordIdx is -1 between words; countdown is true only before beat 0 of a playing song.
+ */
+export function locate(timeline, state, nowMs, leadBeats = 0) {
+  const beat = beatAt(state, nowMs) + (state.isPlaying ? leadBeats : 0);
+  const clamped = Math.max(0, Math.min(timeline.totalBeats, beat));
+  const lineIdx = lineIndexAt(timeline, clamped);
+  const line = timeline.flatLines[lineIdx];
+  let wordIdx = -1;
+  if (line && state.isPlaying) {
+    for (let i = 0; i < line.words.length; i += 1) {
+      if (beat >= line.words[i].absStart && beat < line.words[i].absEnd) {
+        wordIdx = i;
+        break;
+      }
+    }
+  }
+  return { beat, lineIdx, wordIdx, countdown: Boolean(state.isPlaying && beat < 0) };
+}
