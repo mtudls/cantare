@@ -265,6 +265,9 @@ export class SyncClient {
         case 'config_changed':
           this.handlers.onConfigChanged?.(msg);
           break;
+        case 'schedule':
+          if (msg.schedule) this.handlers.onConfigChanged?.(msg.schedule);
+          break;
         case 'room_joined':
           this.roomCode = msg.code;
           this.role = msg.role;
