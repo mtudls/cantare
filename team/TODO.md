@@ -61,7 +61,7 @@ Contracts (fixed now, so the lanes do not wait on each other):
 
 ### Release (03:00–03:30, coordinator + any free agent)
 - [ ] R1 `npm test` green. Local smoke on :3100 with two browsers: admin, conductor, singer, hand-off, colour check, labels, carol add.
-- [ ] R2 README: rename to Cantare, ADMIN_PIN, routes, Cloud Run flags (ARCHITECTURE §1). Brief CHANGELOG for v017.
+- [x opus] R2 README: rename to Cantare, ADMIN_PIN, routes, Cloud Run flags (ARCHITECTURE §1). Brief CHANGELOG for v017.
 
 ## P1: after the rehearsal cut (same lanes)
 - [ ] S9 `/cue.bin` encoder in `session.js` (48 B, ETag, headers D1) + `/api/time`. Round-trip test with `public/js/cue.js`. (D1, §3)
