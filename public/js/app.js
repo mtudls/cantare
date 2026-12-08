@@ -3,6 +3,7 @@ import { CarolAudioEngine } from './audio.js';
 import { SyncClient } from './sync.js';
 import { renderQrSvg } from './qr.js';
 import { t, applyLabels, setLabelOverrides } from './labels.js';
+import { synthesizeTimedCarol } from './carol-timing.js';
 
 const APP_VERSION = '017';
 const VERSION_TS_KEY = 'carmen_ver_installed_at_v1';
@@ -179,8 +180,58 @@ let roomState = {
 
 // Carol catalogue: the 5 hand-timed carols ship in the shell; the pack (text-only carols) is merged in later.
 let allCarols = CAROLS.slice();
+const timedCache = new Map(); // text-only carols get their word timing on first use, not at load
 function findCarol(id) {
-  return allCarols.find((c) => c.id === id) || null;
+  const c = allCarols.find((x) => x.id === id);
+  if (!c) return null;
+  if (!c.textOnly) return c;
+  let timed = timedCache.get(id);
+  if (!timed) {
+    timed = synthesizeTimedCarol(c.raw);
+    timed.textOnly = true;
+    timedCache.set(id, timed);
+  }
+  return timed;
+}
+
+// Shown for the moment between "conductor picked a carol" and "this phone has the pack": never the wrong lyrics.
+function placeholderCarol(id) {
+  return { id, title: '…', key: '', meter: '', bpm: 96, verseLengthBeats: 8, verses: [], pending: true };
+}
+
+let packVer = null;
+let packLoading = false;
+async function loadPack(meta) {
+  if (packLoading) return;
+  packLoading = true;
+  try {
+    const m = meta && meta.url ? meta : await (await fetch('/data/pack-meta.json')).json();
+    if (!m || !m.url || m.ver === packVer) return;
+    const list = await (await fetch(m.url)).json();
+    if (!Array.isArray(list)) return;
+    const builtIn = new Set(CAROLS.map((c) => c.id));
+    const extra = [];
+    for (const raw of list) {
+      if (!raw || !raw.id || builtIn.has(raw.id) || !Array.isArray(raw.verses)) continue;
+      extra.push({ id: raw.id, title: String(raw.title || raw.id), verses: raw.verses, bpm: raw.bpm || 96, textOnly: true, raw });
+    }
+    extra.sort((a, b) => a.title.localeCompare(b.title, 'pl'));
+    allCarols = CAROLS.concat(extra);
+    timedCache.clear();
+    packVer = m.ver;
+    // The conductor may already be on a carol from the pack (or one that was just edited).
+    if (currentCarol.pending || currentCarol.textOnly) {
+      const carol = findCarol(roomState.songId);
+      if (carol) setCurrentCarol(carol);
+      updateStageChrome();
+      startLoop();
+    }
+    renderSongbookList();
+  } catch {
+    // offline or congested: the 5 built-in carols still work; retried on the next config change or resync
+  } finally {
+    packLoading = false;
+  }
 }
 
 let currentCarol = findCarol(roomState.songId) || CAROLS[0];
@@ -502,6 +553,7 @@ function resyncNow() {
     refreshView();
     startLoop();
   }
+  if (packVer === null) loadPack();
 }
 
 document.addEventListener('visibilitychange', () => {
@@ -686,6 +738,8 @@ function applyConfig(cfg) {
   for (const k of ['startAt', 'endAt', 'leadMs']) {
     if (k in cfg) schedule[k] = cfg[k];
   }
+  // The pack is not needed to show the first lyric, so it waits until the shell has settled.
+  if (cfg.pack && cfg.pack.ver !== packVer) setTimeout(() => loadPack(cfg.pack), currentCarol.pending ? 0 : 1500);
   refreshView();
 }
 
@@ -701,6 +755,10 @@ function setCurrentCarol(carol) {
   currentCarol = carol;
   timeline = buildSongTimeline(currentCarol);
   renderedLineIndex = -999;
+  if (!timeline.flatLines.length) {
+    stageVerseLabel.textContent = '';
+    stageDynamicLabel.textContent = '';
+  }
   audio.resetSchedule();
   renderSongbookList();
   renderVersePills();
@@ -715,7 +773,12 @@ function applyIncomingState(nextState) {
 
   if (roomState.songId !== prevSongId || currentCarol.id !== roomState.songId) {
     const carol = findCarol(roomState.songId);
-    if (carol && carol !== currentCarol) setCurrentCarol(carol);
+    if (carol) {
+      if (carol !== currentCarol) setCurrentCarol(carol);
+    } else {
+      setCurrentCarol(placeholderCarol(roomState.songId));
+      loadPack();
+    }
   }
 
   if (roomState.startBeat !== prevStartBeat || roomState.isPlaying !== prevPlaying) {
@@ -823,6 +886,8 @@ function renderSongbookList() {
     item.addEventListener('click', () => {
       audio.ensureContext();
       dispatchLeaderAction('select_song', { songId: carol.id, bpm: carol.bpm });
+      // Text-only carols have estimated timing, so they open in Dyrygent (tap per line); Z rytmem stays available.
+      if (carol.textOnly) dispatchLeaderAction('set_mode', { mode: 'conductor', manualLineIndex: 0 });
       songbookModal.hidden = true;
     });
     frag.appendChild(item);
@@ -1014,7 +1079,7 @@ function animationLoop(nowPerf) {
       const currentBeat = computeCurrentBeat();
       const totalBeats = timeline.totalBeats;
 
-      if (roomState.isPlaying && currentBeat >= totalBeats + 0.5 && isController()) {
+      if (roomState.isPlaying && currentBeat >= totalBeats + 0.5 && isController() && !currentCarol.pending) {
         dispatchLeaderAction('pause');
       }
 
