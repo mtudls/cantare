@@ -53,7 +53,7 @@ Contracts (fixed now, so the lanes do not wait on each other):
 - [x opus] G6 (ace6267) Laptop layout grid + an empty `#carols-panel` mount for lane C. Load `admin-carols.js` lazily.
 
 ### Lane C: carols (`scripts/crawl-koledy.mjs`, `server/seed/`, `server/pack.js`, `public/js/{carol-timing,admin-carols}.js`)
-- [x neon] C1 Crawler (≤2 req/s, resumable, raw pages to `data/koledy-raw/`, drops chord lines). Crawled 263 pages (0 failed) → `server/seed/koledy.json` (258 carols, 5 timed excluded). **Pack size: 303.5 KB raw / 107.0 KB gz / 92.7 KB br.** (D14)
+- [x neon] C1 Crawler (≤2 req/s, resumable, raw pages to `data/koledy-raw/`, drops chord lines, strips debris/verse numbers, dedupes titles). Crawled 263 pages (0 failed) → `server/seed/koledy.json` (255 carols, 5 timed excluded). **Pack size: 298.9 KB raw / 106.0 KB gz / 92.0 KB br.** (D14)
 - [x neon] C2 `carol-timing.js` syllable timing (`synthesizeTimedCarol`, `countPolishSyllables`, `timeLine`) → `w()` shape; 5 timed carols untouched; vowel-less fallback. Tests in `tests/carols.test.js`. (D15)
 - [x neon] C3 `pack.js` (`createPackStore({ dataDir, isAdmin, onChanged })` → `.handle(req,res,urlObj)`): seed + custom − tombstones, stable `n`, immutable `pack.<ver>.json` + `pack-meta.json` + admin CRUD. Ready for X1. (D13)
 - [x neon] C4 `admin-carols.js` (`mountCarolsAdmin(el, { getAuthHeaders, onChanged })`, auto-mounts `#carols-panel`): laptop list/search/hide/delete/restore/add/edit. Ready for G6. (D13)

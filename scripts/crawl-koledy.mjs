@@ -168,7 +168,15 @@ export function parseCarolHtml(html, fallbackTitle = '') {
   for (const chunk of rawChunks) {
     const lines = chunk
       .split('\n')
-      .map((l) => l.replace(/[ \t]+/g, ' ').trim())
+      .map((l) =>
+        l
+          .replace(/\\(["'])/g, '$1') // unescape PHP-escaped quotes (\" -> ")
+          .replace(/[ \t]+/g, ' ')
+          .trim()
+          .replace(/^>+\s*/, '') // strip stray leading > from malformed <br>> tags
+          .replace(/^\d+[.)]\s*/, '') // strip leading verse numbers ("1. ", "2.", "3) ")
+          .trim()
+      )
       .filter((l) => l.length > 0 && !isChordOnlyLine(l));
 
     if (lines.length === 0) continue;
@@ -240,8 +248,7 @@ async function main() {
   let fetched = 0;
   let cached = 0;
   let failed = 0;
-  const parsed = [];
-  const usedIds = new Set();
+  const bySlug = new Map();
 
   for (let i = 0; i < links.length; i += 1) {
     const item = links[i];
@@ -277,16 +284,24 @@ async function main() {
       continue;
     }
 
-    // Ensure unique id
-    let uid = carol.id || `koleda-${item.siteId}`;
-    if (usedIds.has(uid)) uid = `${uid}-${item.siteId}`;
-    usedIds.add(uid);
+    const uid = carol.id || `koleda-${item.siteId}`;
     carol.id = uid;
 
-    parsed.push(carol);
+    // Deduplicate identical titles/slugs: keep the version with more verses (tie-break: more text)
+    const prev = bySlug.get(uid);
+    if (prev) {
+      const prevLen = prev.verses.reduce((s, v) => s + v.join('').length, 0);
+      const currLen = carol.verses.reduce((s, v) => s + v.join('').length, 0);
+      if (carol.verses.length > prev.verses.length || (carol.verses.length === prev.verses.length && currLen > prevLen)) {
+        bySlug.set(uid, carol);
+      }
+    } else {
+      bySlug.set(uid, carol);
+    }
   }
 
   // Sort alphabetically by Polish title and assign stable numeric ids starting at 100
+  const parsed = Array.from(bySlug.values());
   parsed.sort((a, b) => a.title.localeCompare(b.title, 'pl'));
   const output = parsed.map((c, idx) => ({
     n: 100 + idx,

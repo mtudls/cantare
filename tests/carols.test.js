@@ -249,3 +249,25 @@ test('C5: OCR normalization and zero tesseract references in singer files or sw.
   const adminCarolsSrc = fs.readFileSync(path.join(ROOT, 'public/js/admin-carols.js'), 'utf8');
   assert.equal(/\bpok[oó]j/i.test(adminCarolsSrc), false, 'Found forbidden word in admin-carols.js');
 });
+
+test('C1 seed integrity: no parser debris (>, \\", verse numbers, HTML) and no duplicate titles', () => {
+  const seed = JSON.parse(fs.readFileSync(path.join(ROOT, 'server/seed/koledy.json'), 'utf8'));
+  assert(seed.length >= 250, `Expected >=250 seed carols, got ${seed.length}`);
+  const seenTitles = new Set();
+  const seenIds = new Set();
+  const debrisRe = /^>|\\["']|^\d+[.)]\s*|[<>]/;
+
+  for (const c of seed) {
+    assert(!seenIds.has(c.id), `Duplicate carol id: ${c.id}`);
+    seenIds.add(c.id);
+    const normTitle = slugifyPl(c.title);
+    assert(!seenTitles.has(normTitle), `Duplicate carol title: ${c.title}`);
+    seenTitles.add(normTitle);
+    assert(Array.isArray(c.verses) && c.verses.length > 0, `Empty verses: ${c.id}`);
+    for (const v of c.verses) {
+      for (const line of v) {
+        assert.equal(debrisRe.test(line), false, `Parser debris in ${c.id}: ${line}`);
+      }
+    }
+  }
+});
