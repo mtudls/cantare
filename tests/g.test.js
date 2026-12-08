@@ -103,3 +103,14 @@ test('G4 session panel: schedule, lead presets, admin colour check, owner QR, re
   assert.match(m, /location\.origin/);
   assert.doesNotMatch(m, /pok[oó]j/i);
 });
+
+test('G5 labels editor covers every default label key, guards pokój, lazy', async () => {
+  const m = fs.readFileSync('public/js/admin-labels.js', 'utf8');
+  const j = fs.readFileSync('public/js/admin.js', 'utf8');
+  assert.match(j, /import\('\.\/admin-labels\.js'\)/);
+  assert.match(m, /Object\.keys\(DEFAULT_LABELS\)/);
+  assert.match(m, /\/api\/admin\/labels/);
+  assert.match(m, /pok\[oó\]j/);
+  const { DEFAULT_LABELS } = await import('../public/js/labels.js');
+  assert.ok(Object.keys(DEFAULT_LABELS).length > 20);
+});

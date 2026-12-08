@@ -453,6 +453,13 @@ if (btnResetLogo) {
 const tabButtons = Array.from(document.querySelectorAll('.tab[data-tab]'));
 const tabPages = Array.from(document.querySelectorAll('.tab-page[data-page]'));
 const tabLoaders = {
+  labels: () =>
+    import('./admin-labels.js').then((m) =>
+      m.mountLabelsAdmin(document.getElementById('labels-panel'), {
+        getAuthHeaders: (extra = {}) => authHeaders(extra),
+        onUnauthorized: forceLogin,
+      })
+    ),
   session: () =>
     import('./admin-session.js').then((m) =>
       m.mountSessionAdmin(document.getElementById('session-panel'), {
