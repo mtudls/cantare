@@ -231,3 +231,35 @@ test('admin-only colour check and schedule endpoint', async () => {
     await srv.stop();
   }
 });
+
+test('labels: /api/config, admin edit, pokój guard, config_changed, persisted', async () => {
+  const srv = await startServer({ ADMIN_KEY: KEY, ENV_FILE: '/nonexistent' });
+  const H = { 'x-admin-key': KEY };
+  try {
+    const c0 = await json(await fetch(`${srv.base}/api/config`));
+    assert.deepEqual(c0.labels, {});
+    assert.equal(c0.leadMs, 2500);
+    const ws = await srv.openWs();
+    assert.equal((await post(srv.base, '/api/admin/labels', { labels: { 'role.conductor': 'x' } })).status, 401);
+    const bad = await post(srv.base, '/api/admin/labels', { labels: { 'role.conductor': 'Wejdź do pokoju' } }, H);
+    assert.equal(bad.status, 400);
+    assert.equal((await json(bad)).error, 'FORBIDDEN_WORD');
+    assert.equal((await post(srv.base, '/api/admin/labels', { labels: { 'bad key!': 'x' } }, H)).status, 400);
+    const ok = await json(await post(srv.base, '/api/admin/labels', { labels: { 'role.conductor': 'Prowadzący kolędowanie' } }, H));
+    assert.equal(ok.labels['role.conductor'], 'Prowadzący kolędowanie');
+    const ch = await ws.nextMsg((m) => m.type === 'config_changed');
+    assert.equal(ch.labels['role.conductor'], 'Prowadzący kolędowanie');
+    assert.equal(ch.configVer, c0.configVer + 1);
+    await post(srv.base, '/api/admin/announcement', { text: 'Za 5 minut' }, H);
+    const ch2 = await ws.nextMsg((m) => m.type === 'config_changed' && m.announcement.text === 'Za 5 minut');
+    assert(ch2.configVer > ch.configVer);
+    ws.close();
+    await srv.restart();
+    const c1 = await json(await fetch(`${srv.base}/api/config`));
+    assert.equal(c1.labels['role.conductor'], 'Prowadzący kolędowanie');
+    await post(srv.base, '/api/admin/labels', { labels: { 'role.conductor': null } }, H);
+    assert.deepEqual((await json(await fetch(`${srv.base}/api/config`))).labels, {});
+  } finally {
+    await srv.stop();
+  }
+});

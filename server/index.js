@@ -9,6 +9,7 @@ import { InviteGraphStore, sanitizeLabel } from './invite-graph.js';
 import * as adminAuth from './admin-auth.js';
 import { createSession, SESSION_CODE } from './session.js';
 import { createTickets, newSecret } from './handoff.js';
+import { createLabels } from './labels.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -190,6 +191,30 @@ const liveRoom = {
 rooms.set(SESSION_CODE, liveRoom);
 
 const tickets = createTickets();
+const labels = createLabels(DATA_DIR);
+
+/** Everything a client needs that is not in the cue (D12): labels, announcement, schedule. */
+function buildConfig() {
+  const sch = session.schedule();
+  return {
+    labels: labels.get(),
+    announcement: getAnnouncement(),
+    startAt: sch.startAt,
+    endAt: sch.endAt,
+    leadMs: sch.leadMs,
+    live: sch.live,
+    configVer: session.data.configVer,
+    serverTime: Date.now(),
+  };
+}
+
+/** Bump configVer and push the full config to every socket (P0 transport; P1 adds it to the cue). */
+function configChanged() {
+  session.data.configVer = (session.data.configVer + 1) & 0xff;
+  session.changed();
+  const payload = JSON.stringify({ type: 'config_changed', ...buildConfig() });
+  for (const w of wss.clients) if (w.readyState === WS_OPEN) w.send(payload);
+}
 
 function activeRoomCodeIsSession(node) {
   return !(node.parentId && findActiveRoomForMemberOrAncestor(node.parentId));
@@ -578,6 +603,7 @@ const server = http.createServer((req, res) => {
       .then((body) => {
         const ann = saveAnnouncement(body.text || '');
         broadcastAnnouncement(ann);
+        configChanged();
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
         res.end(JSON.stringify({ ok: true, ...ann }));
       })
@@ -601,6 +627,31 @@ const server = http.createServer((req, res) => {
     const owner = sessionSockets().find((w) => w._isOwner) || null;
     setBaton(owner, 'owner');
     return sendHttpJson(res, 200, { ok: true, ...adminSessionView() });
+  }
+
+  if (pathname === '/api/config' && req.method === 'GET') {
+    res.writeHead(200, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'public, max-age=0, s-maxage=5',
+    });
+    res.end(JSON.stringify(buildConfig()));
+    return;
+  }
+
+  if (pathname === '/api/admin/labels' && req.method === 'POST') {
+    if (!isAdminAuthorized(req, urlObj)) return sendHttpJson(res, 401, { ok: false, error: 'UNAUTHORIZED' });
+    readJsonBody(req, 64 * 1024)
+      .catch(() => null)
+      .then((body) => {
+        const r = labels.update(body?.labels);
+        if (!r.ok) {
+          const message = r.error === 'FORBIDDEN_WORD' ? 'W interfejsie piszemy „kolędowanie”.' : 'Nieprawidłowa etykieta.';
+          return sendHttpJson(res, 400, { ...r, message });
+        }
+        configChanged();
+        sendHttpJson(res, 200, { ok: true, labels: labels.get(), configVer: session.data.configVer });
+      });
+    return;
   }
 
   if (pathname === '/api/admin/color-check' && req.method === 'POST') {
@@ -634,6 +685,7 @@ const server = http.createServer((req, res) => {
         if (err) return sendHttpJson(res, 400, { ok: false, error: 'BAD_SCHEDULE', message: err });
         const payload = { type: 'schedule', schedule: session.schedule(), serverTime: Date.now() };
         for (const w of sessionSockets()) sendJson(w, payload);
+        configChanged();
         broadcastAdminSession();
         sendHttpJson(res, 200, { ok: true, ...adminSessionView() });
       });
