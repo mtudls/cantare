@@ -397,8 +397,8 @@ export function mountCarolsAdmin(container, opts = {}) {
       });
       const data = await res.json();
       if (!data.ok) throw new Error(data.error || 'Błąd zapisu');
-      setStatus(saveStatusEl, `Zapisano „${data.carol.title}” (#${data.carol.n}). Paczka zaktualizowana.`, 'ok');
       resetEditor();
+      setStatus(saveStatusEl, `Zapisano „${data.carol.title}” (#${data.carol.n}). Paczka zaktualizowana.`, 'ok');
       await refresh();
       opts.onChanged?.(data.pack);
     } catch (err) {
