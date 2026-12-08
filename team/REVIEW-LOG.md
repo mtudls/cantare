@@ -50,3 +50,15 @@
 - **The rewrite defeats itself.** The transform rule rewrites `/i/*`, `/q/*`, `/c/*` to `/index.html`, and cache rules run *after* URL rewrites. But the cache-eligible static rule lists `/`, `/v1-3`, … and not `/index.html`. So every invite or QR open is still an uncached origin hit, which is exactly the 100k-installs path. Add `http.request.uri.path eq "/index.html"` to that rule.
 - `ddos_l7` override with a path-scoped expression: on Free/Pro the HTTP DDoS override accepts only expression `true`. Path scoping needs Advanced DDoS (Enterprise). `terraform validate` cannot catch this; the apply fails. Fall back to a zone-wide `true` / Low, behind a variable.
 - Minor: `/api/cue` is listed in several rules, but the route is `/cue.bin` (`/api/cue` does not exist). It is harmless.
+
+## Early R1 smoke (opus, HEAD 8c66490) — headless Chrome via CDP, 2 phones (separate contexts) + admin API
+- Passed:
+  - `/q/<root>` → name → stage.
+  - Owner ticket `/c/<t>` → leader dock.
+  - Anonymous singer → stage.
+  - Play: the countdown starts after the 2.5 s lead.
+  - Hand-off: the borrower gets the dock, the owner gets the reclaim dock. Reclaim returns it.
+  - Admin colour check: the overlay shows on the singer.
+  - 0 JS errors on both phones.
+- **U2 (fable): the singer stage shows a visible button, `#btn-open-songbook`** (header chevron/title button), which breaks owner rule 1 ("singers have no buttons"). Hide it unless `holding`.
+- The script is reusable for R1: `/tmp/claude-1001/s/213440601367/scratchpad/e2e.mjs` (args: cdpPort base adminKey), with `chromedp/headless-shell` on `--network host`.
