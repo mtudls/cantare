@@ -956,7 +956,7 @@ wss.on('connection', (ws) => {
         activeRoomCode,
       });
       attachToSession(ws);
-      broadcastAdminGraph();
+      scheduleAdminGraph();
       return;
     }
 
@@ -978,7 +978,7 @@ wss.on('connection', (ws) => {
         activeRoomCode: SESSION_CODE,
       });
       attachToSession(ws);
-      broadcastAdminGraph();
+      scheduleAdminGraph();
       return;
     }
 
@@ -995,7 +995,7 @@ wss.on('connection', (ws) => {
         createdLink: created,
         notice: `Utworzono link „${created.label}”.`,
       });
-      broadcastAdminGraph();
+      scheduleAdminGraph();
       return;
     }
 
@@ -1008,7 +1008,7 @@ wss.on('connection', (ws) => {
         profile: graph.getMemberProfile(node),
         notice: 'Usunięto link zaproszenia.',
       });
-      broadcastAdminGraph();
+      scheduleAdminGraph();
       return;
     }
 
@@ -1074,7 +1074,7 @@ wss.on('connection', (ws) => {
         method,
         profile: graph.getMemberProfile(refreshedInviter),
       });
-      broadcastAdminGraph();
+      scheduleAdminGraph();
       return;
     }
 
@@ -1372,7 +1372,7 @@ wss.on('connection', (ws) => {
     unbindMemberSocket(ws);
 
     if (hadMember) {
-      broadcastAdminGraph();
+      scheduleAdminGraph();
     }
   });
 });
