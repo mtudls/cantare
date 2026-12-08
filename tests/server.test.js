@@ -519,3 +519,39 @@ test('S12 POST /api/join: idempotent by client memberToken, validation, then WS 
     await busy.stop();
   }
 });
+
+test('S11 POST /api/hb: text or JSON body, online + visible in admin graph, memory only, interval scaling', async () => {
+  const { intervalSec } = await import('../server/presence.js');
+  assert.equal(intervalSec(10), 30);
+  assert.equal(intervalSec(2000), 30);
+  assert.equal(intervalSec(100000), 300);
+  assert.equal(intervalSec(1e6), 300);
+  assert(intervalSec(51000) > 140 && intervalSec(51000) < 170);
+  const srv = await startServer({ ADMIN_KEY: KEY, ENV_FILE: '/nonexistent' });
+  const H = { 'x-admin-key': KEY };
+  try {
+    const admin = await srv.openWs();
+    admin.sendJson({ type: 'admin_subscribe', adminKey: KEY });
+    const { rootMemberToken } = await admin.nextMsg((m) => m.type === 'admin_graph_update');
+    admin.close();
+    const node = async () => (await json(await fetch(`${srv.base}/api/admin/graph`, { headers: H }))).graph.nodes[0];
+    assert.equal((await node()).online, false);
+    const r = await fetch(`${srv.base}/api/hb`, { method: 'POST', headers: { 'content-type': 'text/plain' }, body: `${rootMemberToken}:0` });
+    assert.equal(r.status, 200);
+    assert.equal(await r.text(), '30');
+    let n = await node();
+    assert.equal(n.online, true);
+    assert.equal(n.visible, false);
+    await post(srv.base, '/api/hb', { memberToken: rootMemberToken, v: 1 });
+    n = await node();
+    assert.equal(n.visible, true);
+    assert.equal((await fetch(`${srv.base}/api/hb`, { method: 'POST', body: 'nobody:1' })).status, 404);
+    const { decodeCue } = await import('../public/js/cue.js');
+    const cue = decodeCue(new Uint8Array(await (await fetch(`${srv.base}/cue.bin`)).arrayBuffer()));
+    assert.equal(cue.hbMs, 30000);
+    const { text } = await graphFiles(srv.dataDir);
+    assert(!/visible|"t":/.test(text), 'presence never persisted');
+  } finally {
+    await srv.stop();
+  }
+});

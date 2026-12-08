@@ -105,3 +105,7 @@ Crash test (in `npm test`): 2,000 joins, `SIGKILL` before any snapshot. The repl
 | **after: HTTP `/api/join` (G7 store)** | **13,604** (68k members in 5 s) | 6.1 | 46.2 | 0 |
 
 That is 8× the 1,667 joins/s target (100k/min) on one instance. Shedding (503 + `Retry-After` 2–10 s) triggers on loop lag >100 ms or ≥400 in flight. It is tested with `SHED_INFLIGHT=0`.
+
+## S11 POST /api/hb (opus) — Node v26, 1 process, keep-alive, concurrency 50, 3 s
+- **19,947 beats/s**, p50 2.40 ms, p99 4.24 ms.
+- Design load: the interval scales 30 s (≤2k online) to 300 s (100k), so ≤ ~333 beats/s at 100k. That is about 1.7 % of the measured capacity. The interval goes out in the reply and in the cue's `hbHint` byte.

@@ -14,6 +14,7 @@ import { createPackStore } from './pack.js';
 import { serveStatic } from './static.js';
 import { encodeCue } from './cue.js';
 import * as shed from './shed.js';
+import * as presence from './presence.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -52,6 +53,7 @@ const adminSockets = new Set();
 
 function getOnlineMemberIds() {
   const online = new Set();
+  presence.addTo(online, null);
   for (const [id, set] of memberSockets.entries()) {
     for (const sock of set) {
       if (sock.readyState === WS_OPEN) {
@@ -66,6 +68,7 @@ function getOnlineMemberIds() {
 /** Members with at least one open socket whose page is visible (last heartbeat byte "1", default visible). */
 function getVisibleMemberIds() {
   const visible = new Set();
+  presence.addTo(new Set(), visible);
   for (const [id, set] of memberSockets.entries()) {
     for (const sock of set) {
       if (sock.readyState === WS_OPEN && sock._visible !== false) {
@@ -75,6 +78,10 @@ function getVisibleMemberIds() {
     }
   }
   return visible;
+}
+
+function getWsOnlineCount() {
+  return memberSockets.size;
 }
 
 let adminGraphTimer = null;
@@ -309,6 +316,7 @@ function currentCue(now = Date.now()) {
     live: session.isLive(now),
     now,
     vers: { appVer: d.appVer, packVer: d.packVer, configVer: d.configVer },
+    hbHint: Math.round(presence.intervalSec(presence.onlineCount(now) + getWsOnlineCount()) / 10),
   });
 }
 
@@ -651,6 +659,48 @@ const server = http.createServer((req, res) => {
           release();
         }
       });
+    return;
+  }
+
+  // HTTP heartbeat for polling phones (S11, D5): body "<memberToken>:<0|1>" (sendBeacon-friendly) or JSON.
+  // Answer: the next interval in seconds as plain text. Nothing is stored beyond memory.
+  if (pathname === '/api/hb' && req.method === 'POST') {
+    let raw = '';
+    let size = 0;
+    req.on('data', (c) => {
+      size += c.length;
+      if (size <= 512) raw += c;
+    });
+    req.on('end', () => {
+      let token = '';
+      let visible = true;
+      const t = raw.trim();
+      if (t.startsWith('{')) {
+        try {
+          const b = JSON.parse(t);
+          token = String(b.memberToken || '');
+          visible = b.v !== 0 && b.v !== '0' && b.v !== false;
+        } catch {
+          /* fall through */
+        }
+      } else {
+        const i = t.lastIndexOf(':');
+        token = i > 0 ? t.slice(0, i) : t;
+        visible = i > 0 ? t.slice(i + 1) !== '0' : true;
+      }
+      const node = size <= 512 ? graph.findByMemberToken(token) : null;
+      if (!node) {
+        res.writeHead(404, { 'Cache-Control': 'no-store', 'Content-Type': 'text/plain' });
+        res.end('0');
+        return;
+      }
+      const before = presence.onlineCount();
+      presence.beat(node.id, visible);
+      if (presence.onlineCount() !== before) scheduleAdminGraph();
+      const body = String(presence.intervalSec(presence.onlineCount() + getWsOnlineCount()));
+      res.writeHead(200, { 'Cache-Control': 'no-store', 'Content-Type': 'text/plain', 'Content-Length': String(body.length) });
+      res.end(body);
+    });
     return;
   }
 
