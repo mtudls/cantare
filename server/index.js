@@ -134,6 +134,25 @@ function unbindMemberSocket(ws) {
   }
 }
 
+const UX_DEFAULT = /^[123]$/.test(process.env.UX_DEFAULT || '') ? process.env.UX_DEFAULT : '1';
+
+function serveIndex(res, variant) {
+  fs.readFile(path.join(PUBLIC_DIR, 'index.html'), 'utf8', (err, html) => {
+    if (err) {
+      res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('index.html missing');
+      return;
+    }
+    const out = html.replace(/<html\b([^>]*)>/i, (m, attrs) => `<html${attrs.replace(/\sdata-v="[^"]*"/, '')} data-v="${variant}">`);
+    res.writeHead(200, {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': 'no-cache, no-store, must-revalidate',
+      'X-Content-Type-Options': 'nosniff',
+    });
+    res.end(out);
+  });
+}
+
 function serveFile(res, filePath) {
   fs.readFile(filePath, (err, content) => {
     if (err) {
@@ -719,8 +738,13 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  // UX variants (D19): one index.html, variant injected; `/` serves UX_DEFAULT without a redirect.
+  const variantMatch = /^\/v([123])\/?$/.exec(pathname);
+  if (variantMatch) return serveIndex(res, variantMatch[1]);
+  if (pathname === '/' || pathname === '/index.html') return serveIndex(res, UX_DEFAULT);
+
   // Static file resolution with traversal protection
-  const normalized = path.normalize(pathname === '/' ? '/index.html' : pathname);
+  const normalized = path.normalize(pathname);
   const candidate = path.resolve(PUBLIC_DIR, `.${normalized}`);
 
   if (candidate.startsWith(PUBLIC_DIR) && fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
@@ -728,11 +752,8 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // SPA fallback for /r/CODE, /i/LINK_TOKEN, /q/QR_TOKEN
-  if (!path.extname(pathname)) {
-    serveFile(res, path.join(PUBLIC_DIR, 'index.html'));
-    return;
-  }
+  // SPA fallback for /i/LINK_TOKEN, /q/QR_TOKEN, /c/HANDOFF_TICKET (and legacy /r/CODE)
+  if (!path.extname(pathname)) return serveIndex(res, UX_DEFAULT);
 
   res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
   res.end('Not found');

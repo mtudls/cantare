@@ -31,9 +31,9 @@ Contracts (fixed now, so the lanes do not wait on each other):
 - [x opus] S3 `session.js` singleton + persist/load. Members auto-attach to the session on `auth_member`/claim, replacing join_room in the flow. Leader actions use the session, schedule-ahead uses `leadMs`, kamerton and colour carry a time. Tests: restart keeps state. (D2, §1) (92fdee0)
 - [x opus] S4 `handoff.js` owner ticket, borrow ticket (120 s, single-use), claim/reclaim, `conductorEpoch`, `leader_action` only from the epoch holder. Tests. (D8) (6473be8)
 - [x opus] S5 (70e0dc1) Admin endpoints: `POST /api/admin/color-check`, `POST /api/admin/session {startAt,endAt,leadMs}`. Reject WS `color_check`. Tests. (D9)
-- [x opus] S6 `labels.js`: `GET /api/config`, `POST /api/admin/labels` with the pokój guard, WS `config_changed`. Tests. (D12)
-- [~opus] S7 Routes: `/v1 /v2 /v3` with `data-v` injected, `/` = `UX_DEFAULT`, and `/c/<t>` → index.html. Tests. (D19)
-- [ ] S8 Visibility byte `"0"`/`"1"` held in memory, `visible` in the graph API, not in the file. Test: the graph file has no visibility field. (D5)
+- [x opus] S6 (324e0dd) `labels.js`: `GET /api/config`, `POST /api/admin/labels` with the pokój guard, WS `config_changed`. Tests. (D12)
+- [x opus] S7 Routes: `/v1 /v2 /v3` with `data-v` injected, `/` = `UX_DEFAULT`, and `/c/<t>` → index.html. Tests. (D19)
+- [~opus] S8 Visibility byte `"0"`/`"1"` held in memory, `visible` in the graph API, not in the file. Test: the graph file has no visibility field. (D5)
 - [ ] X1 Wire `pack.js` handlers (after C3) and run the full suite.
 
 ### Lane U: singer/conductor client (`public/index.html`, `public/js/{app,sync,labels}.js`, `public/styles.css`, `public/sw.js`)

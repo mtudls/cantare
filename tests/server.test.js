@@ -271,3 +271,26 @@ test('labels: /api/config, admin edit, pokój guard, config_changed, persisted',
     await srv.stop();
   }
 });
+
+test('variants /v1 /v2 /v3, / serves UX_DEFAULT, SPA paths incl. /c/<ticket>', async () => {
+  const srv = await startServer({ ENV_FILE: '/nonexistent', UX_DEFAULT: '2' });
+  try {
+    const v = async (p) => {
+      const r = await fetch(srv.base + p, { redirect: 'manual' });
+      assert.equal(r.status, 200, p);
+      const m = /<html[^>]*data-v="(\d)"/.exec(await r.text());
+      return m && m[1];
+    };
+    assert.equal(await v('/v1'), '1');
+    assert.equal(await v('/v2/'), '2');
+    assert.equal(await v('/v3'), '3');
+    assert.equal(await v('/'), '2');
+    assert.equal(await v('/index.html'), '2');
+    assert.equal(await v('/c/abcDEF123'), '2');
+    assert.equal(await v('/q/xyz'), '2');
+    assert.equal((await fetch(`${srv.base}/v4`)).status, 200); // plain SPA fallback
+    assert.equal((await fetch(`${srv.base}/nope.css`)).status, 404);
+  } finally {
+    await srv.stop();
+  }
+});
