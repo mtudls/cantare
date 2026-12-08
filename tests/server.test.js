@@ -60,3 +60,61 @@ test('admin disabled when neither ADMIN_PIN nor ADMIN_KEY is set', async () => {
     await srv.stop();
   }
 });
+
+test('session singleton persists across reloads (unit)', async () => {
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const { createSession, clampLead } = await import('../server/session.js');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cantare-sess-'));
+  try {
+    const init = () => ({ songId: 'cicha-noc', isPlaying: false, bpm: 112 });
+    const a = createSession({ dataDir: dir, initialState: init });
+    a.state.songId = 'bog-sie-rodzi';
+    a.state.isPlaying = true;
+    assert.equal(a.setSchedule({ startAt: '2026-12-09T05:00:00Z', endAt: '2026-12-09T07:00:00Z', leadMs: 15000 }), null);
+    assert.equal(a.setSchedule({ startAt: 2000, endAt: 1000 }) !== null, true);
+    await a.settle();
+    const b = createSession({ dataDir: dir, initialState: init });
+    assert.equal(b.state.songId, 'bog-sie-rodzi');
+    assert.equal(b.state.isPlaying, true);
+    assert.equal(b.data.leadMs, 15000);
+    assert.equal(b.data.seq, a.data.seq);
+    assert.equal(b.isLive(Date.parse('2026-12-09T06:00:00Z')), true);
+    assert.equal(b.isLive(Date.parse('2026-12-09T04:59:00Z')), false);
+    assert.equal(clampLead(10), 1000);
+    assert.equal(clampLead(1e9), 60000);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('admitted members auto-join the single kolędowanie (no codes)', async () => {
+  const srv = await startServer({ ADMIN_KEY: KEY, ENV_FILE: '/nonexistent' });
+  try {
+    const admin = await srv.openWs();
+    admin.sendJson({ type: 'admin_subscribe', adminKey: KEY });
+    const { rootMemberToken } = await admin.nextMsg((m) => m.type === 'admin_graph_update');
+    const root = await srv.openWs();
+    root.sendJson({ type: 'auth_member', memberToken: rootMemberToken });
+    const authed = await root.nextMsg((m) => m.type === 'member_authed');
+    assert.equal(authed.activeRoomCode, 'LIVE');
+    const sj = await root.nextMsg((m) => m.type === 'session_joined');
+    assert.equal(sj.role, 'singer');
+    assert.equal(sj.schedule.leadMs, 2500);
+    assert.equal(sj.schedule.live, true);
+
+    const guest = await srv.openWs();
+    guest.sendJson({ type: 'claim_invite', token: authed.profile.qrToken, method: 'qr', anonymous: true });
+    await guest.nextMsg((m) => m.type === 'invite_admitted');
+    const gj = await guest.nextMsg((m) => m.type === 'session_joined');
+    assert.equal(gj.code, 'LIVE');
+
+    const anon = await srv.openWs();
+    anon.sendJson({ type: 'join_session' });
+    assert.equal((await anon.nextMsg((m) => m.type === 'error')).code, 'NOT_ADMITTED');
+    for (const w of [admin, root, guest, anon]) w.close();
+  } finally {
+    await srv.stop();
+  }
+});

@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { LiteWebSocketServer, WS_OPEN } from './ws-lite.js';
 import { InviteGraphStore, sanitizeLabel } from './invite-graph.js';
 import * as adminAuth from './admin-auth.js';
+import { createSession, SESSION_CODE } from './session.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -168,6 +169,52 @@ const LOGO_META_FILE = path.join(DATA_DIR, 'logo-meta.json');
 const LOGO_512_FILE = path.join(DATA_DIR, 'logo-512.png');
 const LOGO_192_FILE = path.join(DATA_DIR, 'logo-192.png');
 const ANNOUNCEMENT_FILE = path.join(DATA_DIR, 'announcement.json');
+// ==================== THE SINGLE KOLĘDOWANIE (session singleton, §1) ====================
+const session = createSession({ dataDir: DATA_DIR, initialState: createInitialState });
+const liveRoom = {
+  code: SESSION_CODE,
+  leaderToken: null,
+  createdAt: Date.now(),
+  lastActivity: Date.now(),
+  state: session.state,
+  leaderWs: null,
+  followers: new Set(),
+  isSession: true,
+};
+rooms.set(SESSION_CODE, liveRoom);
+
+function sessionRole(ws) {
+  return liveRoom.leaderWs === ws ? 'conductor' : 'singer';
+}
+
+function sendSessionJoined(ws) {
+  sendJson(ws, {
+    type: 'session_joined',
+    role: sessionRole(ws),
+    code: SESSION_CODE,
+    state: liveRoom.state,
+    seq: session.data.seq,
+    epoch: session.data.conductorEpoch,
+    schedule: session.schedule(),
+    participantCount: getParticipantCount(liveRoom),
+    leaderConnected: Boolean(liveRoom.leaderWs && liveRoom.leaderWs.readyState === WS_OPEN),
+    serverTime: Date.now(),
+  });
+}
+
+/** Admitted members land in the single kolędowanie automatically (no codes, D11). */
+function attachToSession(ws) {
+  if (ws._roomCode !== SESSION_CODE) {
+    detachClientFromRoom(ws);
+    liveRoom.followers.add(ws);
+    ws._roomCode = SESSION_CODE;
+    ws._role = 'follower';
+    liveRoom.lastActivity = Date.now();
+  }
+  sendSessionJoined(ws);
+  broadcastPresence(liveRoom);
+}
+
 const ICON_SIZES = [48, 72, 96, 128, 144, 180, 192, 256, 384, 512];
 
 function getAnnouncement() {
@@ -616,12 +663,13 @@ wss.on('connection', (ws) => {
         return;
       }
       bindMemberSocket(ws, node.id);
-      const activeRoomCode = node.parentId ? findActiveRoomForMemberOrAncestor(node.parentId) : null;
+      const activeRoomCode = (node.parentId ? findActiveRoomForMemberOrAncestor(node.parentId) : null) || SESSION_CODE;
       sendJson(ws, {
         type: 'member_authed',
         profile: graph.getMemberProfile(node),
         activeRoomCode,
       });
+      if (activeRoomCode === SESSION_CODE) attachToSession(ws);
       broadcastAdminGraph();
       return;
     }
@@ -641,7 +689,9 @@ wss.on('connection', (ws) => {
         memberToken: node.memberToken,
         profile: graph.getMemberProfile(node),
         via: 'transfer',
+        activeRoomCode: SESSION_CODE,
       });
+      attachToSession(ws);
       broadcastAdminGraph();
       return;
     }
@@ -719,7 +769,7 @@ wss.on('connection', (ws) => {
       const child = graph.admitChild(resolved.inviter.id, method, cleanName, isAnon, resolved.link);
       bindMemberSocket(ws, child.id);
 
-      const activeRoomCode = findActiveRoomForMemberOrAncestor(resolved.inviter.id);
+      const activeRoomCode = findActiveRoomForMemberOrAncestor(resolved.inviter.id) || SESSION_CODE;
       sendJson(ws, {
         type: 'invite_admitted',
         memberToken: child.memberToken,
@@ -727,6 +777,7 @@ wss.on('connection', (ws) => {
         via: method,
         activeRoomCode,
       });
+      if (activeRoomCode === SESSION_CODE) attachToSession(ws);
 
       const refreshedInviter = graph.findById(resolved.inviter.id);
       sendToMember(resolved.inviter.id, {
@@ -742,6 +793,15 @@ wss.on('connection', (ws) => {
     }
 
     // ==================== CAROL ROOM SYNC ====================
+    if (msg.type === 'join_session') {
+      if (!ws._memberId) {
+        sendJson(ws, { type: 'error', code: 'NOT_ADMITTED', message: 'Wejście tylko z zaproszenia.' });
+        return;
+      }
+      attachToSession(ws);
+      return;
+    }
+
     if (msg.type === 'create_room') {
       detachClientFromRoom(ws);
       const code = generateRoomCode();
@@ -850,6 +910,8 @@ wss.on('connection', (ws) => {
       room.lastActivity = now;
       const s = room.state;
       const action = msg.action;
+      // Schedule-ahead (D2): the session uses the admin lead time for play, kamerton and colour check.
+      const sessionLeadMs = room.isSession ? session.data.leadMs : 0;
 
       switch (action) {
         case 'select_song': {
@@ -872,7 +934,7 @@ wss.on('connection', (ws) => {
           s.mode = 'auto';
           s.isPlaying = true;
           s.startBeat = fromBeat;
-          s.startedAtServerMs = now + leadInMs;
+          s.startedAtServerMs = now + Math.max(leadInMs, sessionLeadMs);
           break;
         }
         case 'pause': {
@@ -938,12 +1000,12 @@ wss.on('connection', (ws) => {
         }
         case 'kamerton': {
           s.kamertonNonce += 1;
-          s.kamertonAtServerMs = now + 120;
+          s.kamertonAtServerMs = now + Math.max(120, sessionLeadMs);
           break;
         }
         case 'color_check': {
           const stepMs = 3000;
-          const startAt = now + 300;
+          const startAt = now + Math.max(300, sessionLeadMs);
           s.colorCheckStartMs = startAt;
           s.colorCheckStepMs = stepMs;
           s.colorCheckUntilMs = startAt + stepMs * 3;
@@ -957,9 +1019,11 @@ wss.on('connection', (ws) => {
           return;
       }
 
+      const seq = room.isSession ? session.changed() : undefined;
       broadcastToRoom(room, {
         type: 'state_sync',
         state: s,
+        seq,
         serverTime: now,
       });
     }
@@ -991,7 +1055,7 @@ const heartbeatInterval = setInterval(() => {
 
   const now = Date.now();
   for (const [code, room] of rooms.entries()) {
-    if (getParticipantCount(room) === 0 && now - room.lastActivity > ROOM_TTL_MS) {
+    if (!room.isSession && getParticipantCount(room) === 0 && now - room.lastActivity > ROOM_TTL_MS) {
       rooms.delete(code);
     }
   }
