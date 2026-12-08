@@ -73,8 +73,12 @@ Contracts (fixed now, so the lanes do not wait on each other):
 - [ ] U9 Inline ≤2 KB boot loader with `?r=n` retry. (D6)
 - [ ] G7 `invite-graph.js`: Map indexes + 2 s journal objects + 10 min compaction. Admin push ≤1 Hz. Test replay after a kill. (D7)
 - [x opus] S13 Static in-memory cache with brotli/gzip precomputed + cache headers. (D22)
-- [ ] R3 README: Cloudflare section + cell-tower notes (copy ARCHITECTURE §4–5). `indep`
+- [x neon] R3 README: Cloudflare section (Option A + cert-renewal check, BFM off, cache/rewrite/config/DDoS rules, CGNAT) + cell-tower risk & mitigations. `indep`
 - [ ] R4 k6 scripts `tests/load/{cue,join,hb}.js` (docker grafana/k6, abort at 1 % errors). Run them against :3100 only. `indep`
+- [x fable] U13a Budget "0 third-party": system font stacks in the singer shell, Google Fonts links removed (this commit). B2 said 5 third-party requests.
+- [~fable] U13b Budget "shell ≤30 KB br": qr.js, audio.js and carol-timing.js load on demand (dynamic import), not on the path to the first lyric.
+- [~fable] U13c Budget "≤4 requests": one-document shell (CSS and one bundled module inlined into the page). Needs an X item in lane S to serve it.
+- [~fable] U13d Budget "CLS 0": find and remove the 0.205 shift B2 measured.
 - [ ] U10 Perf fixes D21 (scaleX, aura opacity, cached spans, setTimeout scheduler, glow layer).
 - [ ] R5 Playwright 6× throttle: long tasks, CLS, heap over a 20 min loop, colour-check transition. `indep`
 - [ ] U11 v2 skin (CSS). U12 v3 candlelight skin (opacity only), kept only if R5 passes.

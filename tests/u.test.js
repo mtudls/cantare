@@ -76,3 +76,10 @@ test('U5: service worker v017 — shell list exists on disk, live paths bypassed
   assert(sw.includes("'cantare-data'"));
   assert(!/tesseract/i.test(sw + app + html), 'OCR must never reach the singer shell');
 });
+
+test('U13: the singer shell loads nothing from a third party', () => {
+  const css = read('styles.css');
+  assert(!/https?:\/\//.test(html.replace(/<!--[\s\S]*?-->/g, '')), 'index.html references an absolute URL');
+  assert(!/@import|url\(\s*['"]?https?:/.test(css), 'styles.css pulls a remote resource');
+  assert(!/fonts\.g(oogleapis|static)/.test(html + css));
+});
