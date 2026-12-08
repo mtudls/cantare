@@ -79,6 +79,12 @@ test('U5: service worker v017 — shell list exists on disk, live paths bypassed
   for (const f of shell) assert(fs.existsSync(path.join(PUB, f)), `${f} missing`);
   // every module the app imports is precached, so a warm start needs no network
   for (const m of app.matchAll(/(?:from |import\()'\.\/([\w-]+\.js)'/g)) assert(shell.includes(`/js/${m[1]}`), `${m[1]} not precached`);
+  // ...and so is everything those modules import in turn (a missing one breaks the offline start)
+  for (const f of shell.filter((x) => x.startsWith('/js/'))) {
+    for (const m of read(f.slice(1)).matchAll(/(?:from |import\()'\.\/([\w-]+\.js)'/g)) {
+      assert(shell.includes(`/js/${m[1]}`), `${m[1]} (imported by ${f}) not precached`);
+    }
+  }
   for (const p of ['/cue.bin', '/cdn-cgi/', '/api/', '/ws', '/admin']) assert(sw.includes(`'${p}'`), `${p} not bypassed`);
   assert(sw.includes("'cantare-data'"));
   assert(!/tesseract/i.test(sw + app + html), 'OCR must never reach the singer shell');
