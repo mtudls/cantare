@@ -17,6 +17,11 @@
     <meta name="apple-mobile-web-app-title" content="Cantare" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <script>
+      /* UX variant from the path: the cached shell is one document for /, /v1, /v2 and /v3 */
+      (function () {
+        var m = /^\/v([123])\/?$/.exec(location.pathname);
+        if (m) document.documentElement.setAttribute('data-v', m[1]);
+      })();
       /* v016 -> v017: an old service-worker cache would pair this page with old scripts. Purge it once and reload. */
       if (window.caches && !sessionStorage.getItem('cantare-purged')) {
         caches.keys().then(function (keys) {
