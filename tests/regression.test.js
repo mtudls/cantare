@@ -1,82 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { spawn } from 'node:child_process';
 import { CAROLS, buildSongTimeline } from '../public/js/carols.js';
 import { renderQrSvg } from '../public/js/qr.js';
 
-const PORT = 3477;
+import { startServer } from './helpers.js';
+
 const ADMIN_KEY = 'regression-admin-key';
-const BASE = `http://127.0.0.1:${PORT}`;
-const WS_URL = `ws://127.0.0.1:${PORT}/ws`;
-
-let proc;
-
-function openWs() {
-  return new Promise((resolve, reject) => {
-    const ws = new WebSocket(WS_URL);
-    const queue = [];
-    const waiters = [];
-    ws.addEventListener('message', (ev) => {
-      if (ev.data === '1') {
-        const m = { _raw: '1' };
-        if (waiters.length) {
-          const idx = waiters.findIndex((w) => !w.pred || w.pred(m));
-          if (idx >= 0) {
-            const w = waiters.splice(idx, 1)[0];
-            clearTimeout(w.t);
-            w.res(m);
-            return;
-          }
-        }
-        queue.push(m);
-        return;
-      }
-      const m = JSON.parse(ev.data);
-      if (waiters.length) {
-        const idx = waiters.findIndex((w) => !w.pred || w.pred(m));
-        if (idx >= 0) {
-          const w = waiters.splice(idx, 1)[0];
-          clearTimeout(w.t);
-          w.res(m);
-          return;
-        }
-      }
-      queue.push(m);
-    });
-    ws.nextMsg = (pred) =>
-      new Promise((res, rej) => {
-        const qIdx = queue.findIndex((m) => !pred || pred(m));
-        if (qIdx >= 0) return res(queue.splice(qIdx, 1)[0]);
-        const t = setTimeout(() => rej(new Error('WS message timeout')), 4000);
-        waiters.push({ pred, res, t });
-      });
-    ws.addEventListener('open', () => resolve(ws));
-    ws.addEventListener('error', reject);
-  });
-}
+let srv;
+let BASE;
+const openWs = () => srv.openWs();
 
 test.before(async () => {
-  fs.rmSync('data', { recursive: true, force: true });
-  proc = spawn('node', ['server/index.js'], {
-    env: { ...process.env, PORT: String(PORT), HOST: '127.0.0.1', ADMIN_KEY },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  await new Promise((resolve, reject) => {
-    const t = setTimeout(() => reject(new Error('Server boot timeout')), 5000);
-    proc.stdout.on('data', (d) => {
-      if (d.toString().includes('listening')) {
-        clearTimeout(t);
-        resolve();
-      }
-    });
-    proc.on('exit', (c) => reject(new Error(`Server exited ${c}`)));
-  });
+  srv = await startServer({ ADMIN_KEY });
+  BASE = srv.base;
 });
 
-test.after(() => {
-  proc?.kill();
-  fs.rmSync('data', { recursive: true, force: true });
+test.after(async () => {
+  await srv?.stop();
 });
 
 test('carols dataset, timelines, and offline QR SVG integrity', () => {
@@ -154,7 +95,7 @@ test('1-byte heartbeat, unlimited links, name/anon login, 12-letter transfer, an
   assert.equal(recA.profile.id, admA.profile.id);
 
   // Zero device/PII fields in DB
-  const savedDb = JSON.parse(fs.readFileSync('data/invite-graph.json', 'utf8'));
+  const savedDb = JSON.parse(fs.readFileSync(`${srv.dataDir}/invite-graph.json`, 'utf8'));
   for (const n of savedDb.nodes) {
     assert.equal('device' in n, false);
     assert.equal('lastSeenAt' in n, false);

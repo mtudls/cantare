@@ -164,7 +164,7 @@ function isAdminAuthorized(req, urlObj) {
   return headerKey === ADMIN_KEY || queryKey === ADMIN_KEY;
 }
 
-const DATA_DIR = path.resolve(process.cwd(), 'data');
+const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.resolve(process.cwd(), 'data');
 const LOGO_META_FILE = path.join(DATA_DIR, 'logo-meta.json');
 const LOGO_512_FILE = path.join(DATA_DIR, 'logo-512.png');
 const LOGO_192_FILE = path.join(DATA_DIR, 'logo-192.png');
