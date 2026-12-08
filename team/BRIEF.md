@@ -157,3 +157,13 @@ The owner asked whether HTTP is the best way to sync. Current answer: CDN-cached
 - **C:** Cloudflare Durable Objects hibernatable WebSocket or SSE push. Run it **locally only** (workerd/`wrangler dev` in Docker). Nothing is deployed to Cloudflare, and no account is needed.
 
 Measure cue delivery p50/p95, start-time spread, conductor live-tap latency, and behaviour under 0/5/20 % packet loss plus 100–300 ms jitter (`tc netem` inside a Docker network namespace, never on the host interface). Record the results in BENCH.md with a recommendation. fable decides.
+
+## Poll interval at 100k (owner asked 23:36 UTC: "isn't 1 s pull too often?")
+Answer: for 100k phones in one place, a **fixed 1 s is too aggressive for the radio network**. Bytes are fine (~600 B × 100k/s ≈ 0.5 Gbit/s spread over ~50 sectors ≈ 10 Mbit/s per sector). The problems are the per-sector scheduling and signalling load (~2k req/s per sector), and the radios that never sleep, which costs battery over 2 h.
+**Decision: a server-controlled poll interval (the `pollHint` byte), sized to the crowd and the mode:**
+- Small groups and rehearsal: WS push (no polling).
+- Big event, **Z rytmem with schedule-ahead**: poll **5 s** while idle or waiting, and **10 s during a playing song** (the timeline is already known, so there is nothing to fetch). The lead must be ≥ 2 × interval + margin, giving the defaults **15 s (LTE) / 45 s (saturated)**. Start spread stays < 100 ms because it comes from the clock, not from the poll.
+- Big event, **Dyrygent live taps**: the only case that needs ~1–2 s polling. It is not recommended above ~5k phones. The admin UI says so and suggests Z rytmem.
+- Hidden or background: no polling.
+- Load at 100k: 10 s gives 10k req/s at the edge, 5 s gives 20k req/s, and the origin stays < 10 req/s in both.
+B4 adds **requests per phone per minute and bytes per phone** to the measurements, plus start spread at 5 s and 10 s intervals under packet loss.
