@@ -1240,11 +1240,177 @@ function stopAudioPump() {
   }
 }
 
-// Benchmark hook (bench/client.mjs): how late a word lit up against the synced clock.
-function noteWordOnset(lineIdx, wordIdx, lateMs) {
-  if (lateMs !== null && typeof window.__cantareProbe === 'function') window.__cantareProbe(lineIdx, wordIdx, lateMs);
+// ==================== ADAPTIVE QUALITY TIERS ====================
+// Full / Calm / Lite change only the visuals (see styles.css); word timing is the same code in all three.
+// Drop at once when timing or frames suffer; rise one step at most once per 60 s of healthy running.
+const TIERS = ['lite', 'calm', 'full'];
+const RISE_AFTER_MS = 60000;
+let tierIdx = 2;
+let tierCeil = 2;
+let tierWanted = 2;
+let tierChangedAt = 0;
+let tierRoseAt = 0;
+let healthySince = 0;
+let lateStreak = 0;
+
+function applyTier(idx) {
+  tierIdx = idx;
+  tierChangedAt = performance.now();
+  healthySince = tierChangedAt;
+  document.documentElement.setAttribute('data-tier', TIERS[idx]);
+  window.__cantareTier = TIERS[idx];
 }
-function noteTimerLateness() {}
+
+function requestTier(idx) {
+  tierWanted = Math.max(0, Math.min(tierCeil, idx));
+  // Not mid-word: while a carol runs, the change lands on the next word onset.
+  if (!roomState.isPlaying || stageView.hidden) settleTier();
+}
+
+function settleTier() {
+  if (tierWanted !== tierIdx) applyTier(tierWanted);
+}
+
+function dropTier(reason) {
+  if (tierWanted === 0) return;
+  const now = performance.now();
+  // Dropping again soon after a rise means that tier is too much for this phone: stop trying for a while.
+  if (tierRoseAt && now - tierRoseAt < 30000) {
+    tierCeil = Math.min(tierCeil, tierWanted - 1);
+    setTimeout(() => {
+      tierCeil = reducedMotion.matches ? 0 : 2;
+    }, 600000);
+  }
+  window.__cantareTierReason = reason;
+  healthySince = now;
+  requestTier(tierWanted - 1);
+}
+
+function considerRise() {
+  const now = performance.now();
+  if (tierWanted >= tierCeil || tierWanted !== tierIdx) return;
+  if (now - tierChangedAt < RISE_AFTER_MS || now - healthySince < RISE_AFTER_MS) return;
+  tierRoseAt = now;
+  requestTier(tierIdx + 1);
+}
+
+/** Primary signal: how late a word lit up against the synced clock. */
+function noteWordOnset(lineIdx, wordIdx, lateMs) {
+  settleTier();
+  if (wordIdx === 0) sampleFrames();
+  if (lateMs === null) return;
+  if (typeof window.__cantareProbe === 'function') window.__cantareProbe(lineIdx, wordIdx, lateMs);
+  if (lateMs > 120) {
+    lateStreak = 0;
+    dropTier('word-late');
+  } else if (lateMs > 50) {
+    lateStreak += 1;
+    if (lateStreak >= 2) {
+      lateStreak = 0;
+      dropTier('word-late');
+    }
+  } else {
+    lateStreak = 0;
+    considerRise();
+  }
+}
+
+function noteTimerLateness(lateMs) {
+  if (lateMs > 1500) return; // the OS froze us; the resync path handles that
+  if (lateMs > 80 && roomState.isPlaying) dropTier('timer-late');
+}
+
+// Frame cadence, sampled for ~20 frames at the start of each line (never a permanent rAF loop).
+let sampling = false;
+function sampleFrames() {
+  if (sampling || tierIdx === 0 || document.hidden) return;
+  sampling = true;
+  let last = 0;
+  let n = 0;
+  let slow = 0;
+  let worst = 0;
+  const step = (ts) => {
+    if (last) {
+      const gap = ts - last;
+      if (gap > 34) slow += 1;
+      if (gap > worst) worst = gap;
+    }
+    last = ts;
+    n += 1;
+    if (n < 20) {
+      requestAnimationFrame(step);
+      return;
+    }
+    sampling = false;
+    // Full needs a steady 30+ fps under the crossfades; Calm tolerates more before giving up motion.
+    if (tierIdx === 2 ? slow >= 5 : slow >= 10 || worst > 250) dropTier('frames');
+  };
+  requestAnimationFrame(step);
+}
+
+if (typeof PerformanceObserver === 'function') {
+  try {
+    new PerformanceObserver((list) => {
+      if (!roomState.isPlaying || stageView.hidden) return;
+      for (const e of list.getEntries()) {
+        if (e.duration > 100) {
+          dropTier('long-task');
+          break;
+        }
+      }
+    }).observe({ type: 'longtask', buffered: false });
+  } catch {
+    // longtask not supported: word lateness and frame samples still decide
+  }
+}
+
+const reducedMotion = window.matchMedia
+  ? window.matchMedia('(prefers-reduced-motion: reduce)')
+  : { matches: false, addEventListener() {} };
+
+/** ~50 ms startup probe. Reads device hints and times a small loop; nothing is stored or sent. */
+function probeDevice() {
+  if (reducedMotion.matches) {
+    tierCeil = 0;
+    applyTier(0);
+    return;
+  }
+  let start = 2;
+  const mem = navigator.deviceMemory;
+  const cores = navigator.hardwareConcurrency;
+  if ((mem && mem <= 2) || (cores && cores <= 4)) start = 1;
+  const t0 = performance.now();
+  let x = 0;
+  let iters = 0;
+  while (performance.now() - t0 < 12) {
+    for (let i = 0; i < 2000; i += 1) x += Math.sqrt(i ^ x);
+    iters += 1;
+  }
+  window.__cantareProbeScore = iters;
+  if (iters < 40) start = 0;
+  else if (iters < 160) start = Math.min(start, 1);
+  // Then three frames: a phone that cannot hold 30 fps while idle will not hold the crossfades either.
+  let last = 0;
+  let n = 0;
+  let worst = 0;
+  const step = (ts) => {
+    if (last) worst = Math.max(worst, ts - last);
+    last = ts;
+    n += 1;
+    if (n < 4) return requestAnimationFrame(step);
+    if (worst > 60) start = Math.min(start, 1);
+    applyTier(start);
+    tierWanted = start;
+    return undefined;
+  };
+  applyTier(start);
+  tierWanted = start;
+  requestAnimationFrame(step);
+}
+reducedMotion.addEventListener?.('change', () => {
+  tierCeil = reducedMotion.matches ? 0 : 2;
+  requestTier(reducedMotion.matches ? 0 : 1);
+});
 
 // ==================== EVENT LISTENERS ====================
 btnGateHome.addEventListener('click', () => {
@@ -1570,6 +1736,7 @@ fetch('/api/logo/meta')
 // ==================== BOOTSTRAP ====================
 function bootstrap() {
   applyLabels();
+  probeDevice();
   setupDesktopQr();
   everySecond();
   setInterval(everySecond, 1000);

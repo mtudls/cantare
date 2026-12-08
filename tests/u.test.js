@@ -102,3 +102,16 @@ test('U10: word lighting is compositor-only and nothing renders per frame', () =
   assert(!/requestAnimationFrame\(animationLoop\)|function animationLoop/.test(app));
   assert(/tickTimer = setTimeout\(tick, delay\)/.test(app));
 });
+
+test('U14: quality tiers change visuals only', () => {
+  const css = read('styles.css');
+  for (const tier of ['calm', 'lite']) assert(css.includes(`[data-tier='${tier}']`), tier);
+  assert(/const TIERS = \['lite', 'calm', 'full'\]/.test(app));
+  assert(/RISE_AFTER_MS = 60000/.test(app), 'rise at most once per 60 s');
+  assert(/prefers-reduced-motion/.test(app) && /prefers-reduced-motion/.test(css));
+  // the tier never appears in timing code: renderAuto and tick do not read it
+  const timing = app.slice(app.indexOf('function renderAuto'), app.indexOf('// ==================== ADAPTIVE QUALITY TIERS'));
+  assert(!/tierIdx|data-tier|TIERS/.test(timing), 'timing path must not depend on the tier');
+  // device hints are read, never stored or sent
+  assert(!/(deviceMemory|hardwareConcurrency)[^;]*(localStorage|fetch|send)/.test(app));
+});
