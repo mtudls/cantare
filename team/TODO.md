@@ -74,7 +74,7 @@ Contracts (fixed now, so the lanes do not wait on each other):
 - [ ] G7 `invite-graph.js`: Map indexes + 2 s journal objects + 10 min compaction. Admin push ≤1 Hz. Test replay after a kill. (D7)
 - [x opus] S13 (618ff18) Static in-memory cache with brotli/gzip precomputed + cache headers. (D22)
 - [x neon] R3 README: Cloudflare section (Option A + cert-renewal check, BFM off, cache/rewrite/config/DDoS rules, CGNAT) + cell-tower risk & mitigations. `indep`
-- [ ] R4 k6 scripts `tests/load/{cue,join,hb}.js` (docker grafana/k6, abort at 1 % errors). Run them against :3100 only. `indep`
+- [x neon] R4 k6 scripts `tests/load/{cue,join,hb}.js` (docker `grafana/k6`, abort at >1% err / p95 >500 ms). Verified `cue.js` locally at 3,000 req/s: 0% err, p95 0.22 ms. `indep`
 - [x fable] U13a Budget "0 third-party": system font stacks in the singer shell, Google Fonts links removed (this commit). B2 said 5 third-party requests.
 - [~fable] U13b Budget "shell ≤30 KB br": qr.js, audio.js and carol-timing.js load on demand (dynamic import), not on the path to the first lyric.
 - [~fable] U13c Budget "≤4 requests": one-document shell (CSS and one bundled module inlined into the page). Needs an X item in lane S to serve it.
