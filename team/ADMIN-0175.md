@@ -41,3 +41,14 @@ neon: `server/admin-auth.js`, top bar in `admin.html`/`admin.js`. opus: `server/
 ## OWNER ANSWERS (13:08)
 1. YES: „Przejmij prowadzenie” needs a second tap to confirm („Na pewno? Stuknij jeszcze raz”, 3 s), as an editable label.
 2. Release 0.17.5 approved: the coordinator deploys right after the GO.
+
+## Confirm tap on „Przejmij prowadzenie” (owner YES, 13:08) — spec, opus builds it with the button
+- First tap: nothing is sent. The same button turns into „Na pewno? Stuknij jeszcze raz” (editable label `admin.takeover.confirm`) in the danger colour, same place and same size, so the second tap needs no thumb move.
+- Second tap within 3 s: the takeover runs (ticket, then `/c/<ticket>`).
+- No second tap in 3 s: the button goes back to „Przejmij prowadzenie” by itself. Nothing else resets it early except the admin socket closing (then it is disabled, as designed).
+- The first 300 ms after the first tap are ignored, so a double tap from a gloved thumb is not a confirmation.
+- No dialog, no extra button, no countdown digits.
+- Tests (opus): one tap sends no request; two taps inside 3 s send exactly one; a tap after 3 s only arms again; a tap inside 300 ms does not confirm. Walkthrough (fable): screenshots of the armed state and of the reset, on phone and laptop.
+
+## Note on „admin-qr ready 71098a6”
+It was posted before this design and puts the token in `?t=`. The design stands: fragment `#k=`, closing the sheet kills the token, shown only at ≥ 700 px. neon reworks and posts "admin-qr ready" again; the gate uses the newest line.
