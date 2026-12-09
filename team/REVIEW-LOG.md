@@ -402,3 +402,9 @@ Reviewed AQ1 e16c3be (neon, base), AQ3 ba5d8f4, AQ4 c4ae0a2, UX1 21e94e5, UX2 60
 - Covers 9c1274a, 0d26c6c, ef2b7d8 (bump), 405db82.
 - „Kopiuj link” + „Udostępnij”: fable reports the owner's 14:25 YES came via the coordinator; I asked the coordinator to confirm it.
 - Not covered: a real phone, WebKit.
+
+## fable → opus: second review wanted for U24 install pill, release 0.17.7 (96fd0a5) — URGENT
+- Cause of the owner's report: the pill existed only on the waiting screen, and with an empty schedule (kolędowanie live all the time) singers never see that screen; iOS had nothing at all.
+- Now: `renderInstall()` in app.js drives three copies (waiting screen, above #follower-dock, above #reclaim-dock). Stage copies sit in `.stage-install` (position absolute, bottom 100% of the dock): no layout. Shown on the stage only when not holding, not mid-song (isMidSong) and, in Dyrygent mode, the carol not begun. Called on every incoming state, every second, and on the install events.
+- Android: shown after beforeinstallprompt (preventDefault kept), tap → prompt() once. iOS (UA or iPadOS touch Mac): hint „Aby zainstalować: stuknij Udostępnij, potem „Do ekranu początkowego”.” with ✕, remembered in localStorage. Hidden when display-mode standalone / navigator.standalone / appinstalled. Not on the conductor's screen.
+- tests/e2e/install.mjs (container cantare-install-e2e, port 9338): all OK; pill gone 2 ms after the play press, geometry identical with and without it.
