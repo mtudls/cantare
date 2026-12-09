@@ -276,6 +276,7 @@ async function loadPack(meta) {
       if (!raw || !raw.id || builtIn.has(raw.id) || !Array.isArray(raw.verses)) continue;
       extra.push({ id: raw.id, title: String(raw.title || raw.id), verses: raw.verses, bpm: raw.bpm || 96, textOnly: true, raw });
     }
+    setGospel(list.filter((raw) => raw && raw.kind === 'gospel' && raw.ref && Array.isArray(raw.paragraphs)));
     extra.sort((a, b) => a.title.localeCompare(b.title, 'pl'));
     allCarols = CAROLS.concat(extra);
     timedCache.clear();
@@ -439,25 +440,135 @@ function renderWaiting() {
 function refreshView() {
   if (!memberProfile) return;
   const wantStage = sessionJoined && (holding || isOwner || isLiveNow());
-  if (wantStage) {
-    if (stageView.hidden) enterStage();
-  } else {
-    if (waitView.hidden) {
+  armSwitchTimer();
+  if (wantStage ? !stageView.hidden : !waitView.hidden) {
+    if (!wantStage) {
+      renderWaiting();
+      updateGospel();
+    }
+    return;
+  }
+  if (viewFadeBusy) return;
+  const swap = () => {
+    if (wantStage) {
+      enterStage();
+    } else {
       showOnly(waitView);
       updateMemberUi(memberProfile);
       stopAudioPump();
       audio.resetSchedule();
       requestWakeLock();
+      renderWaiting();
     }
-    renderWaiting();
+    updateGospel();
+  };
+  // Between the Gospel/waiting screen and the carols: a crossfade (300 ms out, 300 ms in). From the gate: at once.
+  const from = !stageView.hidden ? stageView : !waitView.hidden ? waitView : null;
+  if (!from) {
+    swap();
+    return;
+  }
+  viewFadeBusy = true;
+  from.classList.add('view-fading');
+  setTimeout(() => {
+    from.classList.remove('view-fading');
+    swap();
+    const to = wantStage ? stageView : waitView;
+    to.classList.add('view-fading');
+    void to.offsetWidth; // start the fade-in from 0
+    to.classList.remove('view-fading');
+    viewFadeBusy = false;
+  }, 300);
+}
+
+// The schedule flips the screen at a server-clock moment („Aktywuj” / „Zakończ” set it one lead ahead). The 1 s tick
+// is too coarse for every phone to switch together, so a timer is kept on the next boundary.
+let viewFadeBusy = false;
+let switchTimer = 0;
+let switchAt = 0;
+function armSwitchTimer() {
+  const now = getEffectiveNowMs();
+  const next = [schedule.startAt, schedule.endAt].filter((x) => x && x > now).sort((a, b) => a - b)[0] || 0;
+  if (next === switchAt) return;
+  clearTimeout(switchTimer);
+  switchAt = next;
+  if (next) {
+    switchTimer = setTimeout(() => {
+      switchAt = 0;
+      refreshView();
+    }, Math.min(next - now, 0x7fffffff));
   }
 }
+
+// ==================== GOSPEL SCREEN (0.17.10, team/GOSPEL.md) ====================
+// While the kolędowanie is not active, singers see the Christmas Gospel scrolling by itself. The text comes with the
+// carol pack (no request of its own); until it has arrived the ordinary waiting card stays, so there is no empty box.
+const GOSPEL_PX_PER_S = 12; // slow enough to read along: a line stays on screen for about half a minute
+const gospelEl = $('gospel');
+const gospelTrack = $('gospel-track');
+const gospelBadge = $('gospel-badge');
+let gospelPassages = [];
+let gospelSized = false;
+function setGospel(passages) {
+  gospelPassages = passages;
+  const copy = () => {
+    const frag = document.createDocumentFragment();
+    for (const p of passages) {
+      const h = document.createElement('h3');
+      h.className = 'gospel-ref';
+      h.textContent = p.ref;
+      frag.appendChild(h);
+      for (const text of p.paragraphs) {
+        const el = document.createElement('p');
+        el.textContent = text;
+        frag.appendChild(el);
+      }
+    }
+    return frag;
+  };
+  const second = document.createElement('div');
+  second.setAttribute('aria-hidden', 'true'); // the second copy only makes the loop seamless
+  second.appendChild(copy());
+  const first = document.createElement('div');
+  first.appendChild(copy());
+  gospelTrack.replaceChildren(first, second);
+  gospelSized = false;
+  updateGospel();
+}
+function sizeGospel() {
+  const oneCopy = gospelTrack.offsetHeight / 2;
+  if (!oneCopy) return;
+  const line = parseFloat(getComputedStyle(gospelTrack.querySelector('p')).lineHeight) || 33;
+  gospelTrack.style.setProperty('--gospel-s', `${Math.round(oneCopy / GOSPEL_PX_PER_S)}s`);
+  gospelTrack.style.setProperty('--gospel-steps', String(Math.max(1, Math.round(oneCopy / line))));
+  const calm = tierIdx === 0 || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+  gospelTrack.classList.toggle('stepped', calm);
+  gospelSized = true;
+}
+function updateGospel() {
+  const on = gospelPassages.length > 0 && !waitView.hidden && sessionJoined;
+  waitView.classList.toggle('gospel-on', on);
+  setHidden(gospelEl, !on);
+  setHidden(gospelBadge, !on);
+  if (on && !gospelSized) sizeGospel();
+}
+window.addEventListener('resize', () => {
+  gospelSized = false;
+  updateGospel();
+});
 
 const lyricStack = $('lyric-stack');
 /** Arriving mid-song (late join, reopen, screen back on): the right word, faded in softly. No countdown replay. */
 function softIn() {
   if (!roomState.isPlaying || tierIdx === 0 || typeof lyricStack.animate !== 'function') return;
   lyricStack.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 450, easing: 'ease-out' });
+}
+
+const peopleEls = document.querySelectorAll('[data-people]');
+function showPeople() {
+  const n = String(participantCount);
+  participantCountEl.textContent = n;
+  for (const el of peopleEls) el.textContent = n;
 }
 
 function enterStage() {
@@ -479,7 +590,7 @@ function renderRoleChrome() {
   btnHandoff.hidden = !(holding && isOwner);
   btnOpenSongbook.hidden = !holding;
   stageSongTitlePlain.hidden = holding;
-  participantCountEl.textContent = String(participantCount);
+  showPeople();
   if (!holding) {
     songbookModal.hidden = true;
     handoffModal.hidden = true;
@@ -780,7 +891,7 @@ const sync = new SyncClient({
   onPresence(msg) {
     participantCount = msg.participantCount || 1;
     leaderConnected = msg.leaderConnected !== false;
-    participantCountEl.textContent = String(participantCount);
+    showPeople();
     updateFollowerStatus();
   },
   onAnnouncement(msg) {
@@ -1576,6 +1687,7 @@ function applyTier(idx) {
   healthySince = tierChangedAt;
   document.documentElement.setAttribute('data-tier', TIERS[idx]);
   window.__cantareTier = TIERS[idx];
+  gospelSized = false; // the Gospel column steps on the lite tier (re-set on its next refresh)
 }
 
 function requestTier(idx) {

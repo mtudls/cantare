@@ -111,6 +111,10 @@
 
     <!-- ==================== WAITING VIEW (singers, outside the scheduled time; no controls) ==================== -->
     <main id="wait-view" class="view lobby-view" hidden>
+      <div class="room-badge gospel-badge" id="gospel-badge" hidden>
+        <span class="hb-dot" data-hb-dot aria-hidden="true"></span>
+        <span class="participant-pill" data-people>1</span>
+      </div>
       <button type="button" class="share-btn share-btn-wait" data-share-open hidden data-l-aria="share.open"><span class="icon-btn share-face"><svg class="share-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"/></svg></span></button>
       <div class="lobby-inner">
         <div class="announcement-banner" data-announcement-banner hidden role="status" aria-live="polite">
@@ -133,6 +137,12 @@
           <p id="wait-countdown" class="wait-countdown" hidden></p>
           <p class="lobby-hint" data-l="wait.hint">Nic nie musisz robić. Gdy prowadzący zacznie, tekst pojawi się sam.</p>
           <p id="wait-member" class="wait-member"></p>
+        </section>
+
+        <!-- Gospel (0.17.10, team/GOSPEL.md): while the kolędowanie is not active the Christmas Gospel scrolls by
+             itself here. No controls. Filled from the pack; until it arrives the waiting card above stays. -->
+        <section id="gospel" class="gospel" hidden data-l-aria="gospel.aria">
+          <div class="gospel-track" id="gospel-track"></div>
         </section>
 
         <section id="wait-invite" class="lobby-card wait-invite" hidden>

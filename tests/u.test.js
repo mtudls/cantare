@@ -215,7 +215,8 @@ test('U20: one connection dot (bottom right, grey at once on disconnect); top le
   // top left: dot + people count, visible to singers too (count comes from the existing presence message)
   assert.match(html, /<div class="room-badge">\s*<span class="hb-dot" data-hb-dot aria-hidden="true"><\/span>\s*<span class="participant-pill" id="participant-count">/);
   assert.ok(!/participantCountEl\.hidden/.test(app), 'the count is not hidden from singers');
-  assert.match(app, /onPresence[\s\S]{0,200}participantCountEl\.textContent/);
+  assert.match(app, /onPresence[\s\S]{0,200}showPeople\(\);/);
+  assert.match(app, /function showPeople\(\) \{[\s\S]{0,120}participantCountEl\.textContent = n;/);
   assert.match(app, /status-col-right[^\n]*data-hb-dot/, 'hb-dot sits in the right column of the status strip');
   assert.equal(app.match(/data-hb-dot aria-hidden/g).length, 1, 'one dot per status strip');
   // immediate: the connection handler repaints the dot itself, not only the 1 s timer

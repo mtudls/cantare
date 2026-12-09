@@ -2164,3 +2164,112 @@ body {
   text-transform: uppercase;
   color: var(--gold-bright);
 }
+
+/* ==================== GOSPEL SCREEN (0.17.10): kolędowanie not active ==================== */
+/* The passages are rendered twice in one column; the column slides up by exactly one copy and loops. Transform only:
+   nothing runs per frame in JS. Lite tier and reduced motion move in steps of one line. */
+.gospel-badge {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  left: 14px;
+  opacity: 0.65;
+}
+.gospel-badge[hidden],
+.gospel[hidden] {
+  display: none;
+}
+#wait-view.gospel-on {
+  overflow: hidden;
+  justify-content: flex-start;
+  padding-top: calc(max(12px, env(safe-area-inset-top)) + 58px);
+}
+#wait-view.gospel-on .lobby-inner {
+  height: 100%;
+  max-width: 520px;
+  gap: 6px;
+}
+#wait-view.gospel-on .brand,
+#wait-view.gospel-on .waiting-pulse,
+#wait-view.gospel-on .wait-card h2,
+#wait-view.gospel-on .wait-card .lobby-hint,
+#wait-view.gospel-on #wait-member,
+#wait-view.gospel-on #wait-invite,
+#wait-view.gospel-on [data-install-btn],
+#wait-view.gospel-on [data-install-ios],
+#wait-view.gospel-on .lobby-note {
+  display: none;
+}
+#wait-view.gospel-on .wait-card {
+  background: none;
+  border: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  padding: 0;
+}
+#wait-view.gospel-on .wait-when {
+  margin: 0;
+  font-size: 1.05rem;
+}
+#wait-view.gospel-on .wait-countdown {
+  margin: 0;
+  font-size: 0.9rem;
+}
+.gospel {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+}
+/* Soft top and bottom edges. The column is its own compositor layer, so the mask is applied by the compositor
+   (no main-thread work per frame; checked in tests/e2e/gospel.mjs). The lite tier clips hard instead. */
+.gospel {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 44px, #000 calc(100% - 52px), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 44px, #000 calc(100% - 52px), transparent 100%);
+}
+[data-tier='lite'] .gospel {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+.gospel-track {
+  will-change: transform;
+  animation: gospelScroll var(--gospel-s, 900s) linear infinite;
+}
+.gospel-track.stepped {
+  animation-timing-function: steps(var(--gospel-steps, 300));
+}
+@keyframes gospelScroll {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(0, -50%, 0);
+  }
+}
+.gospel-ref {
+  margin: 0;
+  padding: 2.4em 0 0.7em;
+  font-family: var(--font-sans);
+  font-size: 0.9rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-align: center;
+  color: var(--gold-soft);
+}
+.gospel-track p {
+  margin: 0;
+  padding: 0 6px 0.75em;
+  font-family: var(--font-serif);
+  font-size: 1.3rem;
+  line-height: 1.6;
+  text-align: left;
+  color: var(--text-ivory);
+}
+/* The switch between the Gospel and the carols: a 600 ms crossfade (300 out, 300 in), opacity only. */
+#wait-view,
+.stage-view {
+  transition: opacity 300ms linear;
+}
+.view-fading {
+  opacity: 0;
+}
