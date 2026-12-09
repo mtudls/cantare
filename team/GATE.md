@@ -166,3 +166,47 @@ Scope asked for: one preview from the branch tip covering search (opus), device 
 - **The actual tip (77c7587 and later) is not covered**: it contains transfer commits I have not gated, and the tree has uncommitted work.
 
 **PREVIEW: fit at 8bea60d. Verdict for the tip with transfer and auto-update: pending.**
+
+## Pass 9 — part 2, 09:19 UTC: standing rule, U20, list of extras
+From now on I gate on the standing owner rule at the top of BRIEF.md: an addition he did not ask for is a NO-GO until he says yes.
+
+### U20 (fable, owner decision 09:16)
+- The singing screen keeps one connection indicator: the bottom-right dot. The bottom-left dot is removed in both docks. The top-left keeps a dot plus the number of people, now shown to singers too; that dot follows the bottom-right one and has no meaning of its own. The count comes from the existing presence message; no new requests.
+- The dot is repainted on every connection change (not only each second) and goes grey with no fade. Headless Chrome: grey 6 ms after the server stopped; count "2" visible on the singer and the conductor; no JS errors. Test: U20 in `tests/u.test.js`. Clean export `npm test` 75/75.
+- **It is committed inside opus's 89e39a4**, which swept my uncommitted hunks from the shared tree (nothing lost). Not split out. It needs opus as reviewer like the rest of lane U.
+
+### Extras: what the pending work contains beyond the owner's own words
+"Owner's words" means the Polish quotes in REQ-search, REQ-transfer and REQ-autoupdate, and the brief. Items marked ASK are blocked from any release until he answers. Items marked MECHANISM have no UI and exist only to make his request work; listed so he can see them, not blocked.
+
+**Search** (his words: a search box in the carol list that also searches the lyrics)
+1. ASK — a one-line lyric snippet under each result.
+2. ASK — the matched letters highlighted in the title and the snippet.
+3. ASK — search in the admin carol list too (Q3). He said "lista tekstów kolęd"; the conductor songbook is certain, the admin list is my reading of doubt.
+4. ASK — the note „Pokazano {n} z {total}. Dopisz słowo, aby zawęzić.” and the 50-row cap behind it.
+5. ASK — the placeholder changed to „Szukaj w tytułach i tekstach…”.
+6. MECHANISM — diacritics folded, several words as AND, last word as a prefix, title hits before lyric hits.
+
+**Transfer** (his words: drop the phone-to-phone key; add a discreet button „przenieś moją aplikację na inne urządzenie” with a QR code and a link) — as of 06b792b, not yet marked ready
+1. ASK — a „Kopiuj link” button in the sheet.
+2. ASK — an „Udostępnij” button (system share sheet) where the phone supports it.
+3. ASK — the link also shows on the singing screen between songs (it always shows on the waiting screen).
+4. ASK — the old phone is signed out and shows „Aplikacja przeniesiona na inne urządzenie” with a hint to scan an invite. "Przenieś" implies a move, but it is his call whether the old phone should keep working.
+5. ASK — a conductor or owner who moves does not keep conducting on the new phone; it is revoked as by the admin button.
+6. MECHANISM — the link works once, for 10 minutes; opening the sheet again cancels the previous link. The sheet says so in one line (`move.note`), which is UI text: ASK for that line.
+7. Already removed by opus under the rule: the copy in the invite sheet and the remembered "moved" flag.
+
+**Auto-update** (his words: updates happen automatically; the footer shows the full version with the patch, e.g. v0.17.3) — in progress, only AU1 helpers committed
+1. ASK — the build stamp shown on tap or long-press of the footer version. Not built yet; do not build it until he answers.
+2. MECHANISM — update check on start, on return to the screen and every 5–10 minutes; a version endpoint for /admin; file names stamped from content so nobody bumps a number by hand.
+3. MECHANISM — /admin reloads by itself only when no form is being edited.
+
+**Lane U on the work branch, not in production** (production is f553e6a, built on b61ecd4)
+1. ASK — U12, the v3 skin „Blask świec”: a full-screen candle glow pulsed on each word. The brief asks for up to three variants at /v1 /v2 /v3; what v2 and v3 look like was my choice.
+2. ASK — U11, the v2 skin „Zimowa czytelność” (larger, plainer text). Same remark.
+3. ASK — U8's pill „Dużo osób dołącza — zapisujemy Cię automatycznie, możesz już śpiewać”. Joining in the background comes from the signed-off architecture; the pill text is mine.
+4. ASK — U9's screen „Pobieram śpiewnik…” with „Nic nie musisz robić. Słaby zasięg — próbuję ponownie sam.” shown while the app loads on a bad connection. Same remark.
+5. Not additions (fixes or his own decisions), listed for completeness: U13b/c loading and bundling, U17 resume holds instead of running backwards, U18 no jump between lines, U19 smaller toast, U20.
+
+### Effect on the preview verdict
+- Part 1 said the branch was fit for a preview at 8bea60d on technical grounds. Under the standing rule that is no longer enough: **PREVIEW: NO-GO until the owner has answered the ASK items above**, or they are taken out. A yes to an item clears it; a no means it is removed before any release.
+- Transfer and auto-update still need their own technical gate when they post "ready".
