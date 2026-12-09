@@ -539,3 +539,22 @@ Clean export of a2de44f: npm test 109/109, bundle fresh.
 - Minor non-blocking note: `server/index.js:1274` still carries the old `message` string in the 404 JSON body for `MOVE_INVALID`, though the client ignores `data.message` and renders `t('moved.invalid')`.
 - Standing rules: nothing extra, no voids, no „pokój”.
 - Note on `team/REQ-roles.md` (0.17.11): no `team/ROLES.md` or implementation commits are on the branch yet (`HEAD = bda04a7`); ready to review as soon as fable posts them.
+
+## gospel OK 81af3d2 (opus; GO1 c8cf9cb, GO2 a5037cf, GO3 d4bc24e, GO4 74db7cc, bump 827c027, e2e fixes b69d1e3/81af3d2) — plus MV1 c61ca8e: agree with neon's OK
+- Clean export of 81af3d2: npm test 125/125, bundle fresh. In parallel, each on its own container name and port:
+  - gospel, photo, playlist, install, takeover, handoff-void and transfer all OK;
+  - share and admin-takeover each failed one check under the 10-browser load (share: symbol visible on the stage; admin-takeover: preview missed word 1:1), and both pass all OK when re-run alone. Load flakes, not defects.
+- **Server (GO1):**
+  - The passages ride at the end of the pack as `{kind:'gospel', ref, paragraphs}` with no `verses`, so a 0.17.9 shell skips them. They are outside `packList`, so pack counts, admin lists and carol numbers do not see them.
+  - Source URL, revids and a spelling-only table are recorded, and the test re-applies the table to `sourceVerses`.
+  - „Aktywuj” writes `startAt = now + lead, endAt = null`. „Zakończ” writes `endAt = now + lead` (and clears a future startAt). A playing song stops at that instant, as a pause does; re-activating before then cancels the stop.
+- **Singer (GO2):**
+  - One timer on the next schedule boundary (server clock), then 300 ms out / 300 ms in. Holder and owner keep the stage.
+  - The waiting card stays until the pack brings the text (no void).
+  - Two copies translated by one, with the duration from the measured height (12 px/s); `steps()` on the lite tier or reduced motion. Text through textContent.
+- **Admin (GO3):** one button under „Przejmij”, the same `createConfirmTap` (3 s, 300 ms).
+- **MV1 (c61ca8e):** one constant, two guards and one label; the /m/ mechanism stays for the iPhone claim. I agree with neon's OK.
+- Notes (not blocking):
+  1. `stopSongAt` stops the song with `broadcastSessionState` but does not call `packStore.release()`, so an active-verse change held for that song waits until the next conductor action. Harmless; one line if wanted.
+  2. Scale mode (cue polling) is not walked through: phones learn the new startAt through configVer, then /api/config. The 30 s scale lead should cover a 10–15 s poll, but only live (WS) mode was measured (±3 ms). Worth one cue-mode run before an Orszak.
+  3. Human read of `server/seed/ewangelia-wujek.json` before first use, as fable's gate says. Łk 2,14 has „pokój” (Scripture text, not our UI wording) and „dobrej wolej” (1923 form).
