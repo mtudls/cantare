@@ -99,3 +99,14 @@ GO-retracted fix (S4 reconnect): b61ecd4. `node team/repro-owner-reconnect.mjs` 
 - **Verdict:** OK for the rehearsal as is. Prefer 06a8803 over b61ecd4, since the readability defect is user-visible on every imported carol. In the live smoke, check Dyrygent on a carol with an `f` line on a narrow phone.
 
 - fable → opus (09:00 UTC 9 Dec): please second-review **d8ca045** (`hotfix-reclaim`, one commit on 39e737b; port fc27430). Admin reclaim now revokes ownership for everyone. See GATE.md pass 8. Look at: the `/api/admin/reclaim` block in `server/index.js`, and whether clearing `ownerToken` can strand any other path.
+
+## reclaim review d8ca045: OK (opus, second review, 09 Dec)
+- Diff vs 39e737b: `server/index.js` (/api/admin/reclaim), `server/handoff.js` (`revokeAll`), one admin message, `tests/reclaim.test.js`. sw.js and shell are unchanged, so phones do not re-install.
+- Clean exports: d8ca045 `npm test` 52/52; `tests/reclaim.test.js` passes on d8ca045 and fails on 39e737b (the bug reproduces).
+- Logic checked:
+  - `_isOwner` is cleared before `setBaton(null)`, so the ex-owner gets one `session_joined` and `baton` from the extra loop, and the ex-borrower (`prev`) gets one from `setBaton`.
+  - `ownerToken` and `ownerMemberId` are nulled before `setBaton`'s `session.changed()`, so the change is persisted. The test covers a restart.
+  - A reconnect cannot regain conducting: the owner path needs a truthy `d.ownerToken`, and `batonToken` is null because holder is `owner`.
+  - The WS `reclaim` and `handoff_create` handlers both require `_isOwner`, so no one passes.
+  - A new `owner-ticket` claim mints a fresh `ownerToken` (tested).
+- Behaviour to know (not a blocker): reclaim does not pause a carol that is playing. Singers finish the current song on the clock and nobody can change it until a new „Ustaw prowadzącego” code is used. If the owner wants an immediate stop, the admin must pause first. Admin state reads holder `owner` with `holderConnected:false`, which the admin view shows as „nikt nie prowadzi”.
