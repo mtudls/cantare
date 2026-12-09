@@ -468,6 +468,7 @@ function setBaton(ws, holderKind) {
   liveRoom.leaderWs = ws || null;
   session.data.conductorEpoch += 1;
   session.data.holder = holderKind;
+  session.data.holderMemberId = ws ? ws._memberId || null : null;
   session.data.batonToken = holderKind === 'borrower' ? newSecret() : null;
   session.changed();
   for (const w of sessionSockets()) {
@@ -481,13 +482,9 @@ function setBaton(ws, holderKind) {
 }
 
 /**
- * A reconnecting holder sits in the session as its leader. It must also be IN the session room
- * (ws._roomCode): leader_action resolves the room from it (gate: GO retracted for f7f9077).
- */
-/**
  * Nobody conducts until a new „Ustaw prowadzącego” code is used: borrower and owner alike lose it, ownership
- * is revoked (token cleared, so a reconnect cannot regain it) and open codes die. Admin reclaim; also a
- * conductor who moves the app to another device (REQ-transfer: the role is not carried over).
+ * is revoked (token cleared, so a reconnect cannot regain it) and open codes die. Admin reclaim, and the
+ * admin's pick in the tree (before the new owner gets it).
  */
 function revokeAllConducting() {
   tickets.revokeAll();
@@ -525,28 +522,53 @@ function liveSocketOf(memberId) {
 
 /**
  * REQ-transfer: same node, new device credential. The old device's sockets are told „member_moved” and
- * closed; its token now answers "moved" on WS, /api/hb and /api/join. Conducting is NOT carried over: if this
- * member owns or holds it, it is revoked as by the admin (simplest safe option; the admin issues a new code).
+ * closed; its token now answers "moved" on WS, /api/hb and /api/join.
+ * Conducting moves with the account (owner decision, item 8): an owner's owner token is replaced, a
+ * borrower's baton is replaced, the old device loses the seat now (epoch bump), and the new device takes the
+ * seat with the credentials from moveCredentials() when it signs in (the normal reconnect path).
  */
 function moveMemberToNewDevice(node, newToken = null) {
-  const conducts =
-    session.data.ownerMemberId === node.id ||
-    (liveRoom.leaderWs && liveRoom.leaderWs._memberId === node.id) ||
-    [...wss.clients].some((w) => w._isOwner && w._memberId === node.id);
+  const d = session.data;
+  const owns = d.ownerMemberId === node.id;
+  const borrows = d.holder === 'borrower' && d.holderMemberId === node.id;
   moveTickets.revokeMember(node.id);
   graph.moveMember(node, newToken);
-  const old = memberSockets.get(node.id);
-  if (old) {
-    for (const w of [...old]) {
-      unbindMemberSocket(w);
-      sendJson(w, { type: 'member_moved' });
-      setTimeout(() => w.close(4001), 50);
-    }
+  const old = [...(memberSockets.get(node.id) || [])];
+  for (const w of old) {
+    w._isOwner = false;
+    unbindMemberSocket(w);
   }
-  if (conducts) revokeAllConducting();
+  if (owns) d.ownerToken = newSecret();
+  if (borrows) {
+    setBaton(null, 'borrower'); // new baton secret, empty seat, epoch bump
+    d.holderMemberId = node.id; // still this member's: the new device proves it with the new baton
+  } else if (owns && d.holder === 'owner') {
+    setBaton(null, 'owner'); // empty seat until the new device signs in with the new owner token
+  } else if (owns) {
+    d.conductorEpoch += 1; // a borrower conducts: only ownership moves
+    session.changed();
+    broadcastAdminSession();
+  }
+  for (const w of old) {
+    sendJson(w, { type: 'member_moved' });
+    setTimeout(() => w.close(4001), 50);
+  }
   scheduleAdminGraph();
 }
 
+/** The conducting credentials that belong to this member now (given to its new device). */
+function moveCredentials(node) {
+  const d = session.data;
+  return {
+    ownerToken: d.ownerMemberId === node.id ? d.ownerToken || undefined : undefined,
+    batonToken: d.holder === 'borrower' && d.holderMemberId === node.id ? d.batonToken || undefined : undefined,
+  };
+}
+
+/**
+ * A reconnecting holder sits in the session as its leader. It must also be IN the session room
+ * (ws._roomCode): leader_action resolves the room from it (gate: GO retracted for f7f9077).
+ */
 function takeBatonSeat(ws) {
   if (ws._roomCode && ws._roomCode !== SESSION_CODE) detachClientFromRoom(ws);
   liveRoom.followers.delete(ws);
@@ -1080,7 +1102,7 @@ const server = http.createServer((req, res) => {
         const wanted = typeof body?.memberToken === 'string' && MEMBER_TOKEN_RE.test(body.memberToken) ? body.memberToken : null;
         const landed = wanted ? graph.findByMemberToken(wanted) : null;
         if (landed) {
-          return sendHttpJson(res, 200, { ok: true, memberToken: wanted, profile: graph.getMemberProfile(landed), activeRoomCode: SESSION_CODE });
+          return sendHttpJson(res, 200, { ok: true, memberToken: wanted, ...moveCredentials(landed), profile: graph.getMemberProfile(landed), activeRoomCode: SESSION_CODE });
         }
         const memberId = t ? moveTickets.consume(t) : null;
         const node = memberId ? graph.findById(memberId) : null;
@@ -1095,6 +1117,7 @@ const server = http.createServer((req, res) => {
         sendHttpJson(res, 200, {
           ok: true,
           memberToken: node.memberToken,
+          ...moveCredentials(node),
           profile: graph.getMemberProfile(node),
           activeRoomCode: SESSION_CODE,
         });

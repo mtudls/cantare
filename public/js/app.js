@@ -1724,6 +1724,9 @@ async function claimMove(token) {
     }
     clearOutbox();
     sync.forgetIdentity();
+    // Conducting moves with the account (owner decision): the seat is taken on sign-in with these.
+    if (data.ownerToken) sync.saveOwnerToken(data.ownerToken);
+    if (data.batonToken) sync.saveBatonToken(data.batonToken);
     sync.saveMemberToken(data.memberToken);
     if (data.profile) updateMemberUi(data.profile);
     cleanUrl();

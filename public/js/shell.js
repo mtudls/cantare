@@ -4021,6 +4021,8 @@ async function claimMove(token) {
     }
     clearOutbox();
     sync.forgetIdentity();
+    if (data.ownerToken) sync.saveOwnerToken(data.ownerToken);
+    if (data.batonToken) sync.saveBatonToken(data.batonToken);
     sync.saveMemberToken(data.memberToken);
     if (data.profile) updateMemberUi(data.profile);
     cleanUrl();

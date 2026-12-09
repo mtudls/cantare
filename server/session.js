@@ -44,6 +44,7 @@ export function createSession({ dataDir, initialState }) {
     ownerMemberId: null,
     batonToken: null, // proves the current borrower after a reconnect
     holder: 'owner', // 'owner' | 'borrower'
+    holderMemberId: null, // member whose device holds the baton (survives its disconnect; REQ-transfer carries it)
     conductorEpoch: 0,
     appVer: APP_VER,
     packVer: 0,

@@ -143,26 +143,100 @@ test('T2 claim is retry-safe: the new device keeps its own credential, a retry a
   }
 });
 
-test('T2 a conductor who moves does not carry conducting: it is revoked as by the admin', async () => {
+async function refused(ws) {
+  send(ws, { type: 'leader_action', action: 'play', beat: -3 });
+  const m = await ws.nextMsg((x) => x.type === 'error' || (x.type === 'state_sync' && x.state.isPlaying));
+  if (m.type !== 'error') send(ws, { type: 'leader_action', action: 'pause' });
+  return m.type === 'error';
+}
+const sessionView = async (srv) => (await fetch(`${srv.base}/api/admin/session`, { headers: H })).json();
+
+test('T6 the owner moves: conducting (owner token) moves with the account; old device loses it at once', async () => {
   const srv = await startServer({ ADMIN_KEY: KEY });
   try {
     const s = await singer(srv, 'Prowadzący');
     await s.ws.nextMsg((x) => x.type === 'session_joined');
     const t = await (await fetch(`${srv.base}/api/admin/owner-ticket`, { method: 'POST', headers: H })).json();
     send(s.ws, { type: 'handoff_claim', ticket: t.ticket });
-    await s.ws.nextMsg((m) => m.type === 'session_joined' && m.ownerToken);
+    const owned = await s.ws.nextMsg((m) => m.type === 'session_joined' && m.ownerToken);
+    const epoch0 = (await sessionView(srv)).epoch;
 
     const c = await claim(srv, (await mint(srv, s.memberToken)).body.token);
     assert.equal(c.status, 200);
-    const view = await (await fetch(`${srv.base}/api/admin/session`, { headers: H })).json();
-    assert.equal(view.ownerMemberId, null);
-    assert.equal(view.holderConnected, false);
+    assert.ok(c.body.ownerToken, 'owner token travels to the new device');
+    assert.notEqual(c.body.ownerToken, owned.ownerToken, 'and is a new one');
+    assert.equal(c.body.batonToken, undefined);
+    await s.ws.nextMsg((x) => x.type === 'member_moved');
+    const mid = await sessionView(srv);
+    assert.ok(mid.epoch > epoch0, 'epoch bumped');
+    assert.equal(mid.holderConnected, false, 'old device lost the seat');
+    assert.equal(mid.ownerMemberId, s.id, 'still this member');
+
     const nd = await srv.openWs();
-    send(nd, { type: 'auth_member', memberToken: c.body.memberToken });
+    send(nd, { type: 'auth_member', memberToken: c.body.memberToken, ownerToken: c.body.ownerToken });
     const joined = await nd.nextMsg((x) => x.type === 'session_joined');
-    assert.notEqual(joined.holder, 'you');
-    assert.equal(joined.ownerCanReclaim, false);
+    assert.equal(joined.holder, 'you');
+    assert.equal(joined.ownerCanReclaim, true);
+    assert.equal(await refused(nd), false, 'the new device conducts');
+    assert.equal((await sessionView(srv)).holderMemberId, s.id);
+
+    // the old owner token is dead, even with the new member token
     nd.close();
+    await new Promise((r) => setTimeout(r, 100));
+    const x = await srv.openWs();
+    send(x, { type: 'auth_member', memberToken: c.body.memberToken, ownerToken: owned.ownerToken });
+    const xj = await x.nextMsg((m) => m.type === 'session_joined');
+    assert.notEqual(xj.holder, 'you');
+    assert.equal(xj.ownerCanReclaim, false);
+    x.close();
+  } finally {
+    await srv.stop();
+  }
+});
+
+test('T6 the borrower moves: the baton moves with the account; owner keeps ownership and can reclaim', async () => {
+  const srv = await startServer({ ADMIN_KEY: KEY });
+  try {
+    const o = await singer(srv, 'Właściciel');
+    await o.ws.nextMsg((x) => x.type === 'session_joined');
+    const t = await (await fetch(`${srv.base}/api/admin/owner-ticket`, { method: 'POST', headers: H })).json();
+    send(o.ws, { type: 'handoff_claim', ticket: t.ticket });
+    await o.ws.nextMsg((m) => m.type === 'session_joined' && m.ownerToken);
+    send(o.ws, { type: 'handoff_create' });
+    const bt = await o.ws.nextMsg((m) => m.type === 'handoff_ticket');
+    const b = await singer(srv, 'Pożyczający');
+    send(b.ws, { type: 'handoff_claim', ticket: bt.ticket });
+    const lent = await b.ws.nextMsg((m) => m.type === 'session_joined' && m.holder === 'you');
+    const epoch0 = (await sessionView(srv)).epoch;
+
+    const c = await claim(srv, (await mint(srv, b.memberToken)).body.token);
+    assert.equal(c.status, 200);
+    assert.ok(c.body.batonToken, 'baton travels to the new device');
+    assert.notEqual(c.body.batonToken, lent.batonToken);
+    assert.equal(c.body.ownerToken, undefined, 'a borrower gets no owner rights');
+    await b.ws.nextMsg((x) => x.type === 'member_moved');
+    const mid = await sessionView(srv);
+    assert.ok(mid.epoch > epoch0, 'epoch bumped');
+    assert.equal(mid.holder, 'borrower');
+    assert.equal(mid.holderConnected, false);
+    assert.ok(await refused(o.ws), 'the owner does not get it back by the move');
+
+    const nd = await srv.openWs();
+    send(nd, { type: 'auth_member', memberToken: c.body.memberToken, batonToken: c.body.batonToken });
+    assert.equal((await nd.nextMsg((x) => x.type === 'session_joined')).holder, 'you');
+    assert.equal(await refused(nd), false, 'the new device conducts');
+    assert.equal((await sessionView(srv)).holderMemberId, b.id);
+
+    // the old baton is dead; the owner can still take it back
+    const x = await srv.openWs();
+    send(x, { type: 'auth_member', memberToken: c.body.memberToken, batonToken: lent.batonToken });
+    assert.notEqual((await x.nextMsg((m) => m.type === 'session_joined')).holder, 'you');
+    x.close();
+    send(o.ws, { type: 'reclaim' });
+    await o.ws.nextMsg((m) => m.type === 'session_joined' && m.holder === 'you');
+    assert.ok(await refused(nd), 'reclaimed from the new device');
+    nd.close();
+    o.ws.close();
   } finally {
     await srv.stop();
   }
