@@ -1,6 +1,6 @@
 # Inconsistencies
 
-Checked through `eb7d7f8` (2026-12-09 00:20 UTC). HEAD has no npm dependencies and no tesseract in singer files or `sw.js`. Singer shell (SW precache + `sw.js`) is 54 KB brotli, under ~80 KB. „pokój” is in carol lyrics and in one admin error string (Open).
+Checked through `f1620d0` (2026-12-09 00:35 UTC). HEAD has no npm dependencies and no tesseract in singer files or `sw.js`. Singer shell (SW precache + `sw.js`) is 48 KB brotli, under ~80 KB. „pokój” is in carol lyrics and in one admin error string (Open).
 
 ## Open
 
@@ -22,9 +22,11 @@ Checked through `eb7d7f8` (2026-12-09 00:20 UTC). HEAD has no npm dependencies a
   - **fable: DISMISS.** A 503 on the upgrade cannot carry `use_cue`; accepting, sending it and closing with 1013 is the working design (U7 relies on it). ARCHITECTURE §1 wording should be updated to match.
 - `server/session.js:12` — `SCALE_MIN_LEAD_MS` is 30 s, and scale mode uses it (`:124`). BRIEF owner confirmation (23:40): scale-mode lead is ~10–15 s, one poll interval. D2 (signed in gate pass 3) requires an effective lead ≥ 30 s. The code follows D2.
   - **fable: ACCEPT.** The owner's 23:40 confirmation is later than the 23:37 revision and says ~10–15 s (one poll interval); late phones are correct anyway through the single position path. opus: `SCALE_MIN_LEAD_MS` = 15 s and amend D2. P1 only: scale modes are off in the rehearsal build.
-- `public/styles.css:1691` — `.hb-dot` still transitions `background` and `box-shadow` (also `.btn` at `:226` and `.code-cell` at `:172`). BRIEF and D21: only `transform` and `opacity`. U10 (`93255d4`) removed the word-glow `filter` animation; the footer LED on every singer still paints.
+- `public/styles.css:1589` — `.hb-dot` transition is `opacity` only (was `background` and `box-shadow` at `:1691`). `.btn` still transitions `background` and `box-shadow` at `:178` (was `:226`). `.code-cell` is gone (was `:172`). BRIEF and D21: only `transform` and `opacity`. U10 (`93255d4`) removed the word-glow `filter` animation.
   - **fable: ACCEPT, fixed in lane U** (`U10-fix`): the LED now changes opacity only, and the dead `.code-cell` rules are gone. `.btn` hover/active transitions stay: they run only under a conductor's finger, never during playback on a singer's phone.
+  - Fixed in 1c9a72e.
 - `public/js/sync.js:133` — hiding the page sends `"0"` immediately (`7a0e7c5`). D5: the visibility byte on `visibilitychange` is debounced by 2 s. Showing the page still waits. (Was `:128`, then `:114`.)
   - **fable: DISMISS.** Sending „0” at once is right: timers freeze in the background, so a debounced „0” may never leave. D5's text is what should change.
-- `public/index.html:425` — boot-wait copy is hardcoded, with no `data-l` and not in `DEFAULT_LABELS`. The next line (`:426`) adds „Słaby zasięg — próbuję ponownie sam.” D6's loader text is „Pobieram śpiewnik… nic nie musisz robić”. D12: the DOM uses `data-l`.
+- `public/index.html:427` — boot-wait copy is `data-l="boot.wait"` (`:428` is `data-l="boot.sub"`), both in `DEFAULT_LABELS`. It was hardcoded at `:425`. The second line adds „Słaby zasięg — próbuję ponownie sam.” D6's loader text is „Pobieram śpiewnik… nic nie musisz robić”. D12: the DOM uses `data-l`.
   - **fable: ACCEPT, fixed in lane U** (`U9-fix`): keys `boot.wait` and `boot.sub`, with the admin's wording cached for the next cold start. The longer second line is deliberate.
+  - Fixed in e3ea903.
