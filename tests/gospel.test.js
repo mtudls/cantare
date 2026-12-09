@@ -13,40 +13,52 @@ const post = async (srv, body) => {
   return { status: r.status, body: await r.json() };
 };
 
-test('gospel text: the four passages, from the recorded source, spelling-only changes that can be re-applied', () => {
+test('gospel text: the four passages, quoted faithfully — identical to the saved Wikisource pages, original spelling', () => {
   assert.match(seed.translation, /Biblia Wujka.*1923/);
   assert.match(seed.source, /^https:\/\/pl\.wikisource\.org\/wiki\/Biblia_Wujka/);
+  assert.equal(seed.words, undefined, 'no spelling table: nothing is changed');
+  assert.equal(seed.letters, undefined);
   assert.deepEqual(seed.passages.map((p) => p.ref), ['Łk 2, 1–20', 'Mt 1, 18–25', 'Mt 2, 1–12', 'J 1, 1–14']);
-  assert.deepEqual(seed.passages.map((p) => p.verses.length), [20, 8, 12, 14]);
-  const L = '\\wąćęłńóśźżĄĆĘŁŃÓŚŹŻ';
-  const modern = (t) => {
-    for (const [a, b] of seed.letters) t = t.split(a).join(b);
-    for (const [a, b] of seed.words) {
-      const plain = seed.letters.reduce((x, [la, lb]) => x.split(la).join(lb), a);
-      t = t.replace(new RegExp(`(?<![${L}])${plain}(?![${L}])`, 'g'), b);
+  // The pages as fetched (rendered text of the recorded revisions), read here independently of the seed file.
+  const fixture = { 'ew-lk-2-1-20': ['lk-2.txt', 1, 20], 'ew-mt-1-18-25': ['mt-1.txt', 18, 25], 'ew-mt-2-1-12': ['mt-2.txt', 1, 12], 'ew-j-1-1-14': ['j-1.txt', 1, 14] };
+  const versesOf = (file) => {
+    const t = fs.readFileSync(new URL(`./fixtures/wujek-1923/${file}`, import.meta.url), 'utf8');
+    const lines = t.slice(t.indexOf('ROZDZIAŁ')).split('\n').map((l) => l.trim()).slice(2); // chapter heading, summary
+    const out = {};
+    let cur = 1;
+    let buf = [];
+    for (const l of lines) {
+      const m = /^(\d+)\s+(.*)$/.exec(l);
+      if (m && Number(m[1]) === cur + 1) {
+        out[cur] = buf.join(' ');
+        cur = Number(m[1]);
+        buf = [m[2]];
+      } else if (l && !/^\[\d+\]$/.test(l)) buf.push(l);
     }
-    return t;
+    out[cur] = buf.join(' ');
+    return out;
   };
-  let changed = 0;
+  // the only things left out: page markers of the scan ([872]) and the footnote marks after a chapter's last verse
+  const tidy = (x) => x.replace(/\[\d+\]/g, '').split(' ↑')[0].replace(/\s+/g, ' ').trim();
+  let n = 0;
   for (const p of seed.passages) {
     assert.ok(p.page.startsWith('Biblia Wujka (1923)/') && Number.isInteger(p.revid), 'source page and revision recorded');
+    const [file, from, to] = fixture[p.id];
+    const src = versesOf(file);
+    assert.equal(p.verses.length, to - from + 1);
     p.verses.forEach((v, i) => {
-      const src = p.sourceVerses[i];
-      assert.equal(v.n, src.n);
-      assert.equal(v.text, modern(src.text), `${p.ref} ${v.n}: only the listed spelling changes`);
-      assert.ok(v.text.length > 15 && !/[\[\]↑]|\d/.test(v.text), `${p.ref} ${v.n}: no page marks, footnote marks or digits`);
-      if (v.text !== src.text) changed += 1;
+      assert.equal(v.n, from + i, 'consecutive: nothing dropped, nothing merged');
+      assert.equal(v.text, tidy(src[v.n]), `${p.ref} ${v.n}: character for character`);
+      assert.ok(v.text.length > 15 && !/[\[\]↑]|\d/.test(v.text));
+      n += 1;
     });
-    // verse numbers are consecutive: nothing dropped, nothing merged
-    p.verses.forEach((v, i) => assert.equal(v.n, p.verses[0].n + i));
   }
-  assert.ok(changed > 10 && changed < 30, `${changed} verses touched by the spelling table`);
-  // anchors a reader would notice at once
-  const lk = seed.passages[0].verses;
-  assert.match(lk[0].text, /^I stało się w one dni, wyszedł dekret od Cesarza Augusta/);
-  assert.match(lk[6].text, /położyła go w żłobie/);
+  assert.equal(n, 54);
+  // original spelling is kept (these are the 1923 forms)
+  const all = seed.passages.flatMap((p) => p.verses.map((v) => v.text)).join(' ');
+  for (const w of ['Józeph', 'Bethlehem', 'Nazareth', 'Marya', 'téż', 'dobréj woléj', 'W niem był żywot', 'mirrhę']) assert.ok(all.includes(w), w);
+  assert.match(seed.passages[0].verses[0].text, /^I stało się w one dni, wyszedł dekret od Cesarza Augusta/);
   assert.match(seed.passages[3].verses[0].text, /^Na początku było Słowo, a Słowo było u Boga, a Bogiem było Słowo\.$/);
-  assert.match(seed.passages[3].verses[13].text, /^A Słowo ciałem się stało i mieszkało między nami/);
 });
 
 test('gospel in the pack: at the end, no `verses` (old shells skip it), never a carol', async () => {
