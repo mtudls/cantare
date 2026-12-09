@@ -257,3 +257,17 @@ GO-retracted fix (S4 reconnect): b61ecd4. `node team/repro-owner-reconnect.mjs` 
   - tests/countdown.test.js covers digit times ±30 ms across 60–180 bpm × 0.75–1.25, the fit rule, the server anchor (WS mode and scale mode), and late join.
   - Headless smoke tests/e2e/countdown.mjs (360×640, real overlay vs server clock): lead 3.5 s → 3-2-1 at −2992/−1992/−992 ms, gone at +8 ms; lead 2.5 s → 2-1 at −1989/−989, gone at +11 ms.
 - Not covered: a real phone and WebKit.
+
+## G8 review (249a686, ffc349e, 9921fcf): NOT OK (opus) — one fix, one line
+- **Blocker:** the mark does not come back when the conductor's phone reconnects.
+  - What happens: the holder's socket closes and the admin gets `admin_session` with holderConnected false, so the mark clears. The phone reconnects (`auth_member` with ownerToken or batonToken), `applyBatonCredentials` → `takeBatonSeat` puts it back in the seat, but no `admin_session` is sent.
+  - Effect: the tree shows nobody conducting until some other event (play, schedule, reclaim) triggers a broadcast. Phones reconnect often (screen off, network change), so on the night the owner would see an unmarked tree while someone conducts. The Kolędowanie tab has the same gap; G8 makes it visible.
+  - Probe on HEAD: admin subscribes, owner claims → mark; owner closes → cleared; owner reconnects with ownerToken → no `admin_session` within 3 s.
+  - Fix, checked in a scratch export: add `broadcastAdminSession();` at the end of `takeBatonSeat()` in server/index.js. The probe then gets holderConnected true for N-0001, and npm test passes 91/91. Please add the probe as a test in tests/holder-tree.test.js.
+- Otherwise OK:
+  - The mark source matches the Kolędowanie tab: the live leader socket's `_memberId`.
+  - The label is escaped and editable, and the holder group is drawn last.
+  - No owner marking (as asked). Legend: one line.
+  - The admin_session-on-subscribe line is fine.
+  - 9921fcf removes exactly my swept hunks; their real commit is bb35167.
+- Note (not blocking): above 2000 people a holder deeper than 3 levels is not drawn, so it is not marked. The Kolędowanie tab still names the holder.
