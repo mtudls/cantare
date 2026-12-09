@@ -281,3 +281,24 @@ Scope (owner, 12:41 and 12:42): the 3-2-1 countdown ticks once per second; /admi
 **DEPLOY STEP (required, or the owner sees ·-2-1 instead of 3-2-1):** a server whose saved session.json holds leadMs 2500 keeps 2.5 s. After the deploy, in /admin → Kolędowanie pick „3,5 s” and save, then check `/api/config` shows `leadMs` 3500.
 
 **RELEASE 0.17.4: GO d55e8f5**
+
+## Pass 12 — release 0.17.5 (15:14)
+Scope (owner, 12:58): /admin gets „Przejdź na telefon”, „Podgląd”, „Przejmij prowadzenie” (with the second-tap confirm, owner 13:08). Design: team/ADMIN-0175.md. Version „0.17.5”. Verified on a clean export of **b15ef31**; later commits are review notes, this gate and screenshots.
+
+- Takeover + preview TK1 21ca6ee … TK5b b9f51c8 (opus): **APPROVED** (diff read by fable). Mid-song takeover: singer words within 6 ms of the original anchor, no restart, no countdown, the new holder sends no select/play/seek, the old one no pause. Preview: lit word within 4 ms of the singers' clock, main thread under 0.5 % at 6× CPU, zero requests per word. Confirm tap: one tap sends nothing, a tap inside 300 ms is ignored, resets after 3 s, exactly one request.
+- QR login AQ1 e16c3be, AQ2 71098a6 (neon), reworked to the design in AQ3 ba5d8f4, AQ4 c4ae0a2 (fable, taken over at 14:43 on the coordinator's instruction): **APPROVED**, second review opus. One-time code in the URL fragment (never sent to a server), kept server-side as sha256 in memory, single use, 10 min, a new sheet or closing the sheet kills it; stripped from the address bar before use; no code or token in server output or data files (test). The laptop stays logged in and its sheet closes itself with „Telefon zalogowany”.
+- UX1 21e94e5, UX2 600db7b, UX3 b15ef31, bump 6c8ccc8, walkthrough 9a5f9a0 (fable): second review opus, „0.17.5 fable commits OK b15ef31” (6604b46), after one NOT OK round on layout.
+- Standing rule: nothing beyond the three actions. Details the owner did not word himself, all from the agreed design: the 300 ms guard on the confirm tap, the hint under „Odbierz prowadzenie”, „Przejdź na telefon” hidden below 700 px, the tab row wrapping at 360 px.
+- Evidence at b15ef31: `npm test` 103/103, bundle fresh. Browser runs, one at a time, no JS errors: admin175 walkthrough, admin-takeover, takeover, countdown, flow, join, reconnect, transfer, autoupdate, features, pack. Upgrade to 0.17.5 from production f553e6a and from 0.17.4: the page reloads itself, footer „0.17.5”, one stamped cache, offline start works.
+
+**UX walkthrough** (`tests/e2e/admin175.mjs`, laptop 1280×800 + phone 360×640 + singer; 21 screenshots `team/shots/a175-*.png`; every screen reviewed):
+1. Labels say what happens: the sheet is titled „Otwórz panel na telefonie” with „Zeskanuj aparatem telefonu. Kod działa 10 minut i tylko raz.”; Podgląd is headed „Podgląd — to widzą śpiewający”; the takeover has „Teraz prowadzi: Kasia” above and „To urządzenie zacznie prowadzić. Śpiew nie zostanie przerwany.” below.
+2. Found and fixed: „Przejmij prowadzenie” moved 25–32 px when a lyric wrapped or a song started, so the confirming second tap could miss; it now stays put (549.4 → 549.4 px) and ends at 605 px, above the fold at 360×640, 56 px high.
+3. Found and fixed: /admin scrolled sideways on a phone (tab row 449 px wide); „Odbierz prowadzenie” had no hint; „Przejdź na telefon” showed on the phone, where it has no use.
+4. Feedback is immediate and there is no dead end: the laptop sheet confirms the phone login and closes; a used or closed code gives a calm message above the PIN form; Back from the conductor screen returns to /admin still logged in.
+5. Worth knowing, not changed: after Back to /admin the phone no longer conducts („Nikt nie prowadzi”, the song keeps playing); two taps on „Przejmij prowadzenie” bring the conductor screen back. A second laptop opening the sheet kills the first one's code while its QR stays on screen. A carol title long enough to wrap at 360 px moves the button one line on a song change.
+
+- Not covered: a real phone and WebKit/iPhone (camera scan of the QR included); two admin devices pressing at once is covered by opus's test, not by the walkthrough.
+- **Deploy step still applies if not done for 0.17.4:** a saved session.json with leadMs 2500 keeps 2.5 s; pick „3,5 s” in /admin → Kolędowanie.
+
+**RELEASE 0.17.5: GO b15ef31**
