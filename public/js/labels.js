@@ -86,6 +86,11 @@ export const DEFAULT_LABELS = {
   'share.share': 'Udostępnij',
   'share.copied': 'Skopiowano link zaproszenia.',
 
+  'roles.admin': 'Admin',
+  'roles.conductor': 'Prowadzący',
+  'roles.me': 'Uczestnik',
+  'roles.aria': 'Widok: admin, prowadzący albo uczestnik',
+
   'conductor.role': 'Prowadzący kolędowanie',
   'conductor.mode.aria': 'Tryb prowadzenia',
   'conductor.mode.auto': 'Z rytmem',

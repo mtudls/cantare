@@ -208,6 +208,17 @@ let pendingHandoffTicket = null;
 let sessionJoined = false;
 let isOwner = false; // this phone may reclaim the baton
 let holding = false; // this phone conducts right now
+// Roles (team/ROLES.md): a device that conducts (or an admin's) can look at the regular participant view. Conducting
+// stays held on the server; this only decides what THIS screen shows, and nothing is sent.
+const VIEW_SINGER_KEY = 'cantare_view_singer_v1';
+let viewAsSinger = false;
+try {
+  viewAsSinger = sessionStorage.getItem(VIEW_SINGER_KEY) === '1';
+} catch {
+  /* private mode */
+}
+const conducting = () => holding && !viewAsSinger;
+const ownerView = () => isOwner && !viewAsSinger;
 let schedule = { startAt: null, endAt: null, leadMs: 3500, effectiveLeadMs: 3500 };
 
 let lastStateSyncAt = null;
@@ -329,11 +340,11 @@ function showToast(message) {
 }
 
 function isController() {
-  return holding;
+  return conducting();
 }
 
 function isAudioAllowedForMe() {
-  return holding || roomState.audioPolicy === 'all';
+  return conducting() || roomState.audioPolicy === 'all';
 }
 
 function shouldShowChords() {
@@ -379,6 +390,7 @@ function showOnly(view) {
   gateView.hidden = view !== gateView;
   waitView.hidden = view !== waitView;
   stageView.hidden = view !== stageView;
+  renderRoles();
 }
 
 function showGate(mode, message = '') {
@@ -439,7 +451,7 @@ function renderWaiting() {
 /** Decide which screen a member sees. Singers never choose: the schedule and the conductor do. */
 function refreshView() {
   if (!memberProfile) return;
-  const wantStage = sessionJoined && (holding || isOwner || isLiveNow());
+  const wantStage = sessionJoined && (conducting() || ownerView() || isLiveNow());
   armSwitchTimer();
   if (wantStage ? !stageView.hidden : !waitView.hidden) {
     if (!wantStage) {
@@ -564,6 +576,80 @@ function softIn() {
   lyricStack.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 450, easing: 'ease-out' });
 }
 
+// ==================== NAME AND ROLES (0.17.11, team/ROLES.md) ====================
+// Everyone sees the name they entered. An admin device gets „Admin · Prowadzący · imię”, a conductor „Prowadzący ·
+// imię”; a regular singer gets no fields. Only whether this browser holds an admin login and whether this device
+// conducts decide it; nothing is asked of the server.
+const ADMIN_TOKEN_KEY = 'cantare_admin_token_v1'; // admin.js ADMIN_TOKEN_STORAGE
+const MEMBER_NAME_KEY = 'cantare_member_name_v1'; // read by /admin for its third field
+const roleBar = $('role-bar');
+const roleBtns = Array.from(roleBar.querySelectorAll('.role-btn'));
+const whoEls = document.querySelectorAll('[data-who]');
+function isAdminDevice() {
+  try {
+    return Boolean(localStorage.getItem(ADMIN_TOKEN_KEY));
+  } catch {
+    return false;
+  }
+}
+/** Pure: which fields a device shows and which one is active on this page. */
+function roleFields({ admin, holding: holds, viewSinger }) {
+  if (!admin && !holds) return { fields: [], active: null };
+  const fields = admin ? ['admin', 'conductor', 'me'] : ['conductor', 'me'];
+  return { fields, active: holds && !viewSinger ? 'conductor' : 'me' };
+}
+function renderRoles() {
+  const name = memberProfile ? memberProfile.name || 'Anonim' : '';
+  for (const el of whoEls) if (el.textContent !== name) el.textContent = name;
+  const known = Boolean(memberProfile) && !memberProfile.provisional && !gateViewShown();
+  const { fields, active } = known ? roleFields({ admin: isAdminDevice(), holding, viewSinger: viewAsSinger }) : { fields: [], active: null };
+  for (const b of roleBtns) {
+    const role = b.dataset.role;
+    setHidden(b, !fields.includes(role));
+    if (role === 'me' && b.textContent !== name) b.textContent = name || t('roles.me');
+    b.setAttribute('aria-current', String(role === active));
+  }
+  setHidden(roleBar, fields.length === 0);
+  document.documentElement.classList.toggle('has-roles', fields.length > 0);
+}
+const gateViewShown = () => !gateView.hidden;
+/** Conducting was lost: the next time this device conducts it starts on the controls again. */
+function forgetViewAsSinger() {
+  viewAsSinger = false;
+  try {
+    sessionStorage.removeItem(VIEW_SINGER_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+function setViewAsSinger(on) {
+  viewAsSinger = on;
+  try {
+    if (on) sessionStorage.setItem(VIEW_SINGER_KEY, '1');
+    else sessionStorage.removeItem(VIEW_SINGER_KEY);
+  } catch {
+    /* ignore */
+  }
+  if (!stageView.hidden) renderRoleChrome();
+  refreshView();
+  renderRoles();
+  renderInstall();
+}
+roleBar.addEventListener('click', (e) => {
+  const b = e.target.closest('.role-btn');
+  if (!b) return;
+  const role = b.dataset.role;
+  if (role === 'admin') {
+    window.location.assign('/admin'); // this browser is already logged in there
+  } else if (role === 'me') {
+    setViewAsSinger(true); // the participant view; conducting stays held, nothing is sent
+  } else if (holding) {
+    setViewAsSinger(false); // back to the conductor controls
+  } else {
+    window.location.assign('/admin#session'); // an admin who does not conduct: „Przejmij prowadzenie” (two taps) is there
+  }
+});
+
 const peopleEls = document.querySelectorAll('[data-people]');
 function showPeople() {
   const n = String(participantCount);
@@ -582,16 +668,17 @@ function enterStage() {
 
 /** Singers: lyrics and the status footer, no controls. Conductor: the dock. Owner without the baton: one button. */
 function renderRoleChrome() {
-  stageView.classList.toggle('is-follower', !holding);
-  leaderDock.hidden = !holding;
-  reclaimDock.hidden = holding || !isOwner;
-  followerDock.hidden = holding || isOwner;
-  conductorHeaderActions.hidden = !holding;
-  btnHandoff.hidden = !(holding && isOwner);
-  btnOpenSongbook.hidden = !holding;
-  stageSongTitlePlain.hidden = holding;
+  renderRoles();
+  stageView.classList.toggle('is-follower', !conducting());
+  leaderDock.hidden = !conducting();
+  reclaimDock.hidden = conducting() || !ownerView();
+  followerDock.hidden = conducting() || ownerView();
+  conductorHeaderActions.hidden = !conducting();
+  btnHandoff.hidden = !(conducting() && isOwner);
+  btnOpenSongbook.hidden = !conducting();
+  stageSongTitlePlain.hidden = conducting();
   showPeople();
-  if (!holding) {
+  if (!conducting()) {
     songbookModal.hidden = true;
     handoffModal.hidden = true;
     inviteModal.hidden = true;
@@ -626,6 +713,15 @@ function updateMemberUi(profile) {
     waitInvite.hidden = false;
   }
   for (const b of shareOpenBtns) b.hidden = !profile.qrToken;
+  try {
+    if (!profile.provisional) {
+      localStorage.setItem(MEMBER_NAME_KEY, displayName);
+      if (profile.id) localStorage.setItem('cantare_member_id_v1', profile.id); // /admin: is it this device that conducts?
+    }
+  } catch {
+    /* ignore */
+  }
+  renderRoles();
   keepAddressPersonal();
 
   inviteStatsLine.textContent = t('invite.stats', {
@@ -763,6 +859,7 @@ function applySession(msg) {
   isOwner = msg.role === 'owner' || Boolean(msg.ownerCanReclaim);
   const wasHolding = holding;
   holding = msg.holder ? msg.holder === 'you' : msg.role === 'conductor' || msg.role === 'owner';
+  if (wasHolding && !holding) forgetViewAsSinger();
   if (msg.schedule) schedule = { ...schedule, ...msg.schedule };
   if (typeof msg.participantCount === 'number') participantCount = msg.participantCount;
   leaderConnected = msg.leaderConnected !== false;
@@ -866,6 +963,7 @@ const sync = new SyncClient({
     const wasHolding = holding;
     isOwner = Boolean(msg.ownerCanReclaim);
     holding = msg.holder === 'you';
+    if (wasHolding && !holding) forgetViewAsSinger();
     if (holding !== wasHolding) {
       if (holding) showToast(t(isOwner ? 'handoff.reclaimed' : 'handoff.gotIt'));
       else showToast(t(isOwner ? 'handoff.borrowed' : 'handoff.takenBack'));
@@ -1078,7 +1176,7 @@ function applyIncomingState(nextState) {
     // A stale nonce from a state snapshot (reload, late join) must not chime.
     if (!first && delayMs > -1500 && isAudioAllowedForMe() && audio.enabled) {
       audio.playKamerton(currentCarol, Math.max(0.02, delayMs / 1000));
-      if (holding) showToast(t('stage.kamerton.toast', { key: currentCarol.key || '' }));
+      if (conducting()) showToast(t('stage.kamerton.toast', { key: currentCarol.key || '' }));
     }
   }
 
@@ -1088,7 +1186,7 @@ function applyIncomingState(nextState) {
 }
 
 function dispatchLeaderAction(action, extra = {}) {
-  if (!holding) return;
+  if (!conducting()) return;
   sync.sendLeaderAction(action, extra);
 }
 
@@ -1118,7 +1216,7 @@ function updateStageChrome() {
 
 function renderVersePills() {
   versePillsEl.innerHTML = '';
-  if (!holding) return;
+  if (!conducting()) return;
   timeline.verseOffsets.forEach((v, idx) => {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -2134,7 +2232,7 @@ $('btn-close-share').addEventListener('click', () => {
 });
 
 btnOpenInviteStage.addEventListener('click', () => {
-  if (!memberProfile || !holding) return;
+  if (!memberProfile || !conducting()) return;
   inviteModal.hidden = false;
   updateMemberUi(memberProfile);
 });
@@ -2149,7 +2247,7 @@ createLinkForm.addEventListener('submit', (e) => {
 });
 
 btnOpenSongbook.addEventListener('click', () => {
-  if (!holding) return;
+  if (!conducting()) return;
   songbookModal.hidden = false;
   renderSongbookList();
 });
@@ -2178,7 +2276,7 @@ btnAudioToggle.addEventListener('click', () => {
 });
 
 btnHandoff.addEventListener('click', () => {
-  if (holding && isOwner) sync.handoffCreate();
+  if (conducting() && isOwner) sync.handoffCreate();
 });
 btnCloseHandoff.addEventListener('click', () => {
   handoffModal.hidden = true;
@@ -2248,7 +2346,7 @@ window.addEventListener('keydown', (e) => {
     shareModal.hidden = true;
     return;
   }
-  if (stageView.hidden || !holding) return;
+  if (stageView.hidden || !conducting()) return;
   if (!songbookModal.hidden || !handoffModal.hidden || !inviteModal.hidden || !shareModal.hidden) return;
 
   if (e.code === 'Space') {
@@ -2288,7 +2386,7 @@ function renderInstall() {
   for (const el of installIosEls) setHidden(el, !iosHint);
   // Between songs only: nothing playing or counting in, and in Dyrygent mode the carol not yet begun.
   const begun = roomState.mode === 'conductor' && (roomState.manualLineIndex > 0 || roomState.manualWordIndex >= 0);
-  const onStage = (canPrompt || iosHint) && !holding && !stageView.hidden && !isMidSong() && !begun;
+  const onStage = (canPrompt || iosHint) && !conducting() && !stageView.hidden && !isMidSong() && !begun;
   for (const el of stageInstallEls) setHidden(el, !onStage);
   keepAddressPersonal();
 }

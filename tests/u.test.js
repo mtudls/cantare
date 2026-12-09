@@ -310,7 +310,7 @@ test('U24: install pill — waiting screen and between songs only, out of the la
   assert.match(fn, /const installed = appInstalled \|\| isStandalone\(\);/);
   assert.match(fn, /canPrompt = !installed && Boolean\(deferredInstallPrompt\)/);
   assert.match(fn, /iosHint = !installed && !canPrompt && isIos\(\) && !iosHintDismissed/);
-  assert.match(fn, /!holding && !stageView\.hidden && !isMidSong\(\) && !begun/);
+  assert.match(fn, /!conducting\(\) && !stageView\.hidden && !isMidSong\(\) && !begun/);
   assert.match(app, /roomState = \{ \.\.\.roomState, \.\.\.nextState \};\n  renderInstall\(\);/, 'hidden the moment a song starts');
   assert.match(app, /addEventListener\('appinstalled'/);
   assert.match(app, /display-mode: standalone/);

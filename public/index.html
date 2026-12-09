@@ -38,6 +38,13 @@
     <div id="ambient-aura" class="ambient-aura" aria-hidden="true"><div id="aura-glow" class="aura-glow"></div></div>
 
     <!-- ==================== INVITE GATE VIEW ==================== -->
+    <!-- Roles (team/ROLES.md): admin device „Admin · Prowadzący · imię”, conductor „Prowadzący · imię”. Never for a regular singer. -->
+    <nav id="role-bar" class="role-bar" hidden data-l-aria="roles.aria">
+      <button type="button" class="role-btn" data-role="admin" hidden data-l="roles.admin">Admin</button>
+      <button type="button" class="role-btn" data-role="conductor" data-l="roles.conductor">Prowadzący</button>
+      <button type="button" class="role-btn" data-role="me"></button>
+    </nav>
+
     <main id="gate-view" class="view lobby-view" hidden>
       <div class="lobby-inner">
         <header class="brand">
@@ -111,6 +118,7 @@
 
     <!-- ==================== WAITING VIEW (singers, outside the scheduled time; no controls) ==================== -->
     <main id="wait-view" class="view lobby-view" hidden>
+      <span class="who-name who-wait" data-who></span>
       <div class="room-badge gospel-badge" id="gospel-badge" hidden>
         <span class="hb-dot" data-hb-dot aria-hidden="true"></span>
         <span class="participant-pill" data-people>1</span>
@@ -174,6 +182,9 @@
             <span class="participant-pill" id="participant-count">1</span>
           </div>
         </div>
+
+        <!-- The name entered at the start (ROLES): plain text for a singer; role devices get the row of fields above -->
+        <div class="header-mid"><span class="who-name" data-who></span></div>
 
         <div class="header-center">
           <!-- Singers see plain text; only the conductor gets the songbook button -->

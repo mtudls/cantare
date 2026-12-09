@@ -249,10 +249,10 @@ body {
 /* ==================== STAGE HEADER (GLOVE-FRIENDLY, ZERO WRAP) ==================== */
 .stage-header {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   grid-template-areas:
-    "left right"
-    "center center";
+    "left mid right"
+    "center center center";
   align-items: center;
   row-gap: 10px;
   column-gap: 10px;
@@ -2272,4 +2272,79 @@ body {
 }
 .view-fading {
   opacity: 0;
+}
+
+/* ==================== NAME AND ROLES (0.17.11, team/ROLES.md) ==================== */
+.header-mid {
+  grid-area: mid;
+  min-width: 0;
+  text-align: center;
+}
+.who-name {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-sans);
+  font-size: 0.86rem;
+  line-height: 30px; /* no taller than the share button's layout box: the header keeps its height */
+  color: var(--text-muted);
+}
+.who-wait {
+  position: absolute;
+  top: calc(max(12px, env(safe-area-inset-top)) + 8px);
+  left: 110px;
+  right: 80px;
+  text-align: center;
+}
+.lobby-view #wait-member {
+  display: none; /* the name is at the top of every screen now */
+}
+/* Role devices: one row of fields across the top; the screens start below it. */
+.role-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 5;
+  display: flex;
+  gap: 6px;
+  padding: max(6px, env(safe-area-inset-top)) 10px 6px;
+  background: #0b0e14;
+  border-bottom: 1px solid rgba(246, 241, 231, 0.08);
+}
+.role-bar[hidden] {
+  display: none;
+}
+.role-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 56px;
+  padding: 0 4px;
+  border-radius: 14px;
+  border: 1px solid rgba(246, 241, 231, 0.16);
+  background: rgba(246, 241, 231, 0.05);
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+  font-size: 0.86rem; /* „Prowadzący” must fit a third of 360 px */
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.role-btn[hidden] {
+  display: none;
+}
+.role-btn[aria-current='true'] {
+  border-color: var(--gold-main);
+  background: rgba(244, 199, 107, 0.16);
+  color: var(--gold-bright);
+}
+html.has-roles .view {
+  margin-top: calc(max(6px, env(safe-area-inset-top)) + 63px);
+  height: calc(100dvh - max(6px, env(safe-area-inset-top)) - 63px);
+}
+html.has-roles .who-name {
+  display: none; /* the name is a field in the row */
 }
