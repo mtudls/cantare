@@ -660,3 +660,56 @@ test('bcbee65-fix: hybrid/cue refused unless CANTARE_ENABLE_CUE=1; schedule repo
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('S4-fix: a reconnecting owner and borrower can act (ws in the session room); no silent drop (NOT_LEADER)', async () => {
+  const srv = await startServer({ ADMIN_KEY: KEY, ENV_FILE: '/nonexistent' });
+  const H = { 'x-admin-key': KEY };
+  try {
+    const stray = await srv.openWs();
+    stray.sendJson({ type: 'leader_action', action: 'play' });
+    assert.equal((await stray.nextMsg((m) => m.type === 'error')).code, 'NOT_LEADER', 'not in any room: answered, not dropped');
+    stray.close();
+
+    const g = await json(await fetch(`${srv.base}/api/admin/graph`, { headers: H }));
+    const ot = await json(await post(srv.base, '/api/admin/owner-ticket', {}, H));
+    const a = await srv.openWs();
+    a.sendJson({ type: 'auth_member', memberToken: g.rootMemberToken });
+    const { profile } = await a.nextMsg((m) => m.type === 'member_authed');
+    a.sendJson({ type: 'handoff_claim', ticket: ot.ticket });
+    const owned = await a.nextMsg((m) => m.type === 'session_joined' && m.ownerToken);
+    a.close();
+    await new Promise((r) => setTimeout(r, 150));
+
+    const singer = await srv.openWs();
+    singer.sendJson({ type: 'claim_invite', token: profile.qrToken, method: 'qr', anonymous: true });
+    await singer.nextMsg((m) => m.type === 'session_joined');
+
+    // owner comes back (reload / screen on): its press reaches the singer
+    const b = await srv.openWs();
+    b.sendJson({ type: 'auth_member', memberToken: g.rootMemberToken, ownerToken: owned.ownerToken });
+    const back = await b.nextMsg((m) => m.type === 'session_joined');
+    assert.equal(back.holder, 'you');
+    b.sendJson({ type: 'leader_action', action: 'play', beat: 0 });
+    await singer.nextMsg((m) => m.type === 'state_sync' && m.state.isPlaying);
+
+    // lend to a borrower, borrower reconnects with its batonToken and still leads
+    b.sendJson({ type: 'handoff_create' });
+    const bt = await b.nextMsg((m) => m.type === 'handoff_ticket');
+    const c = await srv.openWs();
+    c.sendJson({ type: 'claim_invite', token: bt.ticket, method: 'qr', name: 'Ola' });
+    const adm = await c.nextMsg((m) => m.type === 'invite_admitted');
+    c.sendJson({ type: 'handoff_claim', ticket: bt.ticket });
+    const bj = await c.nextMsg((m) => m.type === 'session_joined' && m.role === 'conductor');
+    c.close();
+    await new Promise((r) => setTimeout(r, 150));
+    const c2 = await srv.openWs();
+    c2.sendJson({ type: 'auth_member', memberToken: adm.memberToken, batonToken: bj.batonToken });
+    const cj = await c2.nextMsg((m) => m.type === 'session_joined');
+    assert.equal(cj.holder, 'you');
+    c2.sendJson({ type: 'leader_action', action: 'pause' });
+    await singer.nextMsg((m) => m.type === 'state_sync' && !m.state.isPlaying);
+    for (const w of [b, c2, singer]) w.close();
+  } finally {
+    await srv.stop();
+  }
+});

@@ -428,6 +428,19 @@ function setBaton(ws, holderKind) {
   broadcastAdminSession();
 }
 
+/**
+ * A reconnecting holder sits in the session as its leader. It must also be IN the session room
+ * (ws._roomCode): leader_action resolves the room from it (gate: GO retracted for f7f9077).
+ */
+function takeBatonSeat(ws) {
+  if (ws._roomCode && ws._roomCode !== SESSION_CODE) detachClientFromRoom(ws);
+  liveRoom.followers.delete(ws);
+  liveRoom.leaderWs = ws;
+  ws._roomCode = SESSION_CODE;
+  ws._role = 'leader';
+  liveRoom.lastActivity = Date.now();
+}
+
 /** Owner/borrower re-proves itself after a reconnect (auth_member carries ownerToken / batonToken). */
 function applyBatonCredentials(ws, msg) {
   const d = session.data;
@@ -435,18 +448,10 @@ function applyBatonCredentials(ws, msg) {
     ws._isOwner = true;
   }
   if (d.holder === 'borrower' && d.batonToken && msg.batonToken === d.batonToken) {
-    if (!holderOpen()) {
-      liveRoom.followers.delete(ws);
-      liveRoom.leaderWs = ws;
-      ws._role = 'leader';
-    }
+    if (!holderOpen()) takeBatonSeat(ws);
     return;
   }
-  if (ws._isOwner && d.holder === 'owner' && !holderOpen()) {
-    liveRoom.followers.delete(ws);
-    liveRoom.leaderWs = ws;
-    ws._role = 'leader';
-  }
+  if (ws._isOwner && d.holder === 'owner' && !holderOpen()) takeBatonSeat(ws);
 }
 
 function broadcastAdminSession() {
@@ -1441,7 +1446,11 @@ wss.on('connection', (ws) => {
 
     if (msg.type === 'leader_action') {
       const code = ws._roomCode;
-      if (!code) return;
+      if (!code) {
+        // Never drop a conductor's press silently: the client can show it and re-sync.
+        sendJson(ws, { type: 'error', code: 'NOT_LEADER', message: 'Tylko prowadzący może sterować śpiewnikiem.' });
+        return;
+      }
       const room = rooms.get(code);
       const staleEpoch = room?.isSession && typeof msg.epoch === 'number' && msg.epoch !== session.data.conductorEpoch;
       if (!room || room.leaderWs !== ws || staleEpoch) {
