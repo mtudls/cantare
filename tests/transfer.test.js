@@ -1,0 +1,143 @@
+// REQ-transfer: „Przenieś moją aplikację na inne urządzenie”. One-time /m/<token> (10 min, newest only) moves the
+// member's identity (same node) to another device; the old device is signed out and cannot come back.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { startServer, graphFiles } from './helpers.js';
+
+const KEY = 'transfer-key';
+const H = { 'x-admin-key': KEY };
+const send = (ws, m) => ws.send(JSON.stringify(m));
+const post = async (srv, p, body) => {
+  const r = await fetch(`${srv.base}${p}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  return { status: r.status, body: await r.json() };
+};
+const mint = (srv, memberToken) => post(srv, '/api/transfer', { memberToken });
+const claim = (srv, token) => post(srv, '/api/transfer/claim', { token });
+
+/** A singer admitted over HTTP (/api/join) with its own token, then signed in on a socket. */
+async function singer(srv, name) {
+  const g = await (await fetch(`${srv.base}/api/admin/graph`, { headers: H })).json();
+  const r = await srv.openWs();
+  send(r, { type: 'auth_member', memberToken: g.rootMemberToken });
+  const qr = (await r.nextMsg((m) => m.type === 'member_authed')).profile.qrToken;
+  r.close();
+  const memberToken = Buffer.from(crypto.getRandomValues(new Uint8Array(24))).toString('hex');
+  const j = await post(srv, '/api/join', { memberToken, invite: qr, method: 'qr', name, anonymous: !name });
+  assert.ok(j.status === 200 || j.status === 201, `join ${j.status}`);
+  const ws = await srv.openWs();
+  send(ws, { type: 'auth_member', memberToken });
+  const authed = await ws.nextMsg((m) => m.type === 'member_authed');
+  return { ws, memberToken, id: authed.profile.id, parentId: authed.profile.parentId, qr };
+}
+
+const closed = (ws) => new Promise((r) => (ws.readyState === 3 ? r() : ws.addEventListener('close', () => r())));
+
+test('T2 happy path: same node on the new device; old device signed out and cannot reconnect', async () => {
+  const srv = await startServer({ ADMIN_KEY: KEY });
+  try {
+    const old = await singer(srv, 'Kasia');
+    const before = (await (await fetch(`${srv.base}/api/admin/graph`, { headers: H })).json()).graph.nodes.length;
+
+    const m = await mint(srv, old.memberToken);
+    assert.equal(m.status, 200);
+    assert.match(m.body.path, /^\/m\/[A-Za-z0-9_-]{16,64}$/);
+    assert.ok(m.body.expiresAt - Date.now() > 9 * 60 * 1000 && m.body.expiresAt - Date.now() <= 10 * 60 * 1000);
+
+    const c = await claim(srv, m.body.token);
+    assert.equal(c.status, 200);
+    assert.equal(c.body.profile.id, old.id, 'same node id');
+    assert.equal(c.body.profile.name, 'Kasia');
+    assert.equal(c.body.profile.parentId, old.parentId, 'invite edge kept');
+    assert.notEqual(c.body.memberToken, old.memberToken);
+
+    // new device is admitted as that member and lands in the session
+    const nd = await srv.openWs();
+    send(nd, { type: 'auth_member', memberToken: c.body.memberToken });
+    assert.equal((await nd.nextMsg((x) => x.type === 'member_authed')).profile.id, old.id);
+    await nd.nextMsg((x) => x.type === 'session_joined');
+
+    // old device: told calmly, then closed
+    await old.ws.nextMsg((x) => x.type === 'member_moved');
+    await closed(old.ws);
+
+    // old credentials: WS, heartbeat, join and a new sheet all answer "moved"
+    const again = await srv.openWs();
+    send(again, { type: 'auth_member', memberToken: old.memberToken });
+    assert.equal((await again.nextMsg((x) => x.type === 'member_moved' || x.type === 'member_authed')).type, 'member_moved');
+    again.close();
+    const hb = await fetch(`${srv.base}/api/hb`, { method: 'POST', body: `${old.memberToken}:1` });
+    assert.equal(hb.status, 410);
+    const rejoin = await post(srv, '/api/join', { memberToken: old.memberToken, invite: old.qr, method: 'qr', anonymous: true });
+    assert.equal(rejoin.status, 410, 'an old token never becomes a new node');
+    assert.equal((await mint(srv, old.memberToken)).status, 410);
+
+    const after = (await (await fetch(`${srv.base}/api/admin/graph`, { headers: H })).json()).graph.nodes.length;
+    assert.equal(after, before, 'no new node');
+
+    // persisted: survives a restart (new token works, old one still "moved"); no device data stored
+    const files = await graphFiles(srv.dataDir);
+    assert(!files.text.includes('"device"') && !/userAgent|"ip"/i.test(files.text));
+    await srv.restart();
+    const r1 = await srv.openWs();
+    send(r1, { type: 'auth_member', memberToken: c.body.memberToken });
+    assert.equal((await r1.nextMsg((x) => x.type === 'member_authed')).profile.id, old.id);
+    send(r1, { type: 'auth_member', memberToken: old.memberToken });
+    await r1.nextMsg((x) => x.type === 'member_moved');
+    r1.close();
+    nd.close();
+  } finally {
+    await srv.stop();
+  }
+});
+
+test('T2 tokens: single use, newest only, expire, unknown member refused', async () => {
+  const srv = await startServer({ ADMIN_KEY: KEY, MOVE_TTL_MS: '400' });
+  try {
+    const s = await singer(srv, '');
+    // opening the sheet again invalidates the first token
+    const t1 = (await mint(srv, s.memberToken)).body.token;
+    const t2 = (await mint(srv, s.memberToken)).body.token;
+    assert.equal((await claim(srv, t1)).status, 404);
+    const ok = await claim(srv, t2);
+    assert.equal(ok.status, 200);
+    // reuse rejected
+    const reuse = await claim(srv, t2);
+    assert.equal(reuse.status, 404);
+    assert.equal(reuse.body.error, 'MOVE_INVALID');
+    // expired (MOVE_TTL_MS=400 in this server)
+    const t3 = (await mint(srv, ok.body.memberToken)).body.token;
+    await new Promise((r) => setTimeout(r, 600));
+    assert.equal((await claim(srv, t3)).status, 404);
+    // garbage and strangers
+    assert.equal((await claim(srv, 'x')).status, 404);
+    assert.equal((await mint(srv, 'f'.repeat(48))).status, 404);
+    s.ws.close();
+  } finally {
+    await srv.stop();
+  }
+});
+
+test('T2 a conductor who moves does not carry conducting: it is revoked as by the admin', async () => {
+  const srv = await startServer({ ADMIN_KEY: KEY });
+  try {
+    const s = await singer(srv, 'Prowadzący');
+    await s.ws.nextMsg((x) => x.type === 'session_joined');
+    const t = await (await fetch(`${srv.base}/api/admin/owner-ticket`, { method: 'POST', headers: H })).json();
+    send(s.ws, { type: 'handoff_claim', ticket: t.ticket });
+    await s.ws.nextMsg((m) => m.type === 'session_joined' && m.ownerToken);
+
+    const c = await claim(srv, (await mint(srv, s.memberToken)).body.token);
+    assert.equal(c.status, 200);
+    const view = await (await fetch(`${srv.base}/api/admin/session`, { headers: H })).json();
+    assert.equal(view.ownerMemberId, null);
+    assert.equal(view.holderConnected, false);
+    const nd = await srv.openWs();
+    send(nd, { type: 'auth_member', memberToken: c.body.memberToken });
+    const joined = await nd.nextMsg((x) => x.type === 'session_joined');
+    assert.notEqual(joined.holder, 'you');
+    assert.equal(joined.ownerCanReclaim, false);
+    nd.close();
+  } finally {
+    await srv.stop();
+  }
+});

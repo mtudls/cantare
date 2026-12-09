@@ -15,6 +15,7 @@ import { serveStatic } from './static.js';
 import { encodeCue } from './cue.js';
 import * as shed from './shed.js';
 import * as presence from './presence.js';
+import { createMoveTickets, MOVE_TOKEN_RE } from './move.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -47,6 +48,7 @@ const rooms = new Map();
 
 /** @type {Map<string, Set<any>>} memberId -> Set<ws> */
 const memberSockets = new Map();
+const moveTickets = createMoveTickets({ ttlMs: Number(process.env.MOVE_TTL_MS) || 10 * 60 * 1000 });
 
 /** @type {Set<any>} */
 const adminSockets = new Set();
@@ -213,6 +215,9 @@ function handleJoin(res, body) {
   if (!body || typeof body !== 'object') return sendHttpJson(res, 400, { ok: false, error: 'INVALID_JSON' });
   const memberToken = typeof body.memberToken === 'string' ? body.memberToken : '';
   if (!MEMBER_TOKEN_RE.test(memberToken)) return sendHttpJson(res, 400, { ok: false, error: 'BAD_TOKEN' });
+
+  // This credential moved to another device (REQ-transfer): never re-admit it as a new node.
+  if (graph.isMovedToken(memberToken)) return sendHttpJson(res, 410, { ok: false, error: 'MOVED' });
 
   // Retry of a join that already landed: same node, same answer.
   const existing = graph.findByMemberToken(memberToken);
@@ -432,6 +437,50 @@ function setBaton(ws, holderKind) {
  * A reconnecting holder sits in the session as its leader. It must also be IN the session room
  * (ws._roomCode): leader_action resolves the room from it (gate: GO retracted for f7f9077).
  */
+/**
+ * Nobody conducts until a new „Ustaw prowadzącego” code is used: borrower and owner alike lose it, ownership
+ * is revoked (token cleared, so a reconnect cannot regain it) and open codes die. Admin reclaim; also a
+ * conductor who moves the app to another device (REQ-transfer: the role is not carried over).
+ */
+function revokeAllConducting() {
+  tickets.revokeAll();
+  const exOwners = [...wss.clients].filter((w) => w._isOwner);
+  for (const w of exOwners) w._isOwner = false;
+  session.data.ownerToken = null;
+  session.data.ownerMemberId = null;
+  const prev = liveRoom.leaderWs;
+  setBaton(null, 'owner');
+  for (const w of exOwners) {
+    if (w === prev || w.readyState !== WS_OPEN) continue;
+    sendSessionJoined(w);
+    sendJson(w, { type: 'baton', ...batonView(w) });
+  }
+}
+
+/**
+ * REQ-transfer: same node, new device credential. The old device's sockets are told „member_moved” and
+ * closed; its token now answers "moved" on WS, /api/hb and /api/join. Conducting is NOT carried over: if this
+ * member owns or holds it, it is revoked as by the admin (simplest safe option; the admin issues a new code).
+ */
+function moveMemberToNewDevice(node) {
+  const conducts =
+    session.data.ownerMemberId === node.id ||
+    (liveRoom.leaderWs && liveRoom.leaderWs._memberId === node.id) ||
+    [...wss.clients].some((w) => w._isOwner && w._memberId === node.id);
+  moveTickets.revokeMember(node.id);
+  graph.moveMember(node);
+  const old = memberSockets.get(node.id);
+  if (old) {
+    for (const w of [...old]) {
+      unbindMemberSocket(w);
+      sendJson(w, { type: 'member_moved' });
+      setTimeout(() => w.close(4001), 50);
+    }
+  }
+  if (conducts) revokeAllConducting();
+  scheduleAdminGraph();
+}
+
 function takeBatonSeat(ws) {
   if (ws._roomCode && ws._roomCode !== SESSION_CODE) detachClientFromRoom(ws);
   liveRoom.followers.delete(ws);
@@ -736,7 +785,8 @@ const server = http.createServer((req, res) => {
       }
       const node = size <= 512 ? graph.findByMemberToken(token) : null;
       if (!node) {
-        res.writeHead(404, { 'Cache-Control': 'no-store', 'Content-Type': 'text/plain' });
+        const moved = size <= 512 && graph.isMovedToken(token);
+        res.writeHead(moved ? 410 : 404, { 'Cache-Control': 'no-store', 'Content-Type': 'text/plain' });
         res.end('0');
         return;
       }
@@ -891,19 +941,52 @@ const server = http.createServer((req, res) => {
     // Admin reclaim takes conducting away from EVERYONE: borrower and owner alike. Ownership itself is
     // revoked (token cleared, so a reconnect cannot regain it) and open codes die. Nobody conducts
     // until a new „Ustaw prowadzącego” code is used.
-    tickets.revokeAll();
-    const exOwners = [...wss.clients].filter((w) => w._isOwner);
-    for (const w of exOwners) w._isOwner = false;
-    session.data.ownerToken = null;
-    session.data.ownerMemberId = null;
-    const prev = liveRoom.leaderWs;
-    setBaton(null, 'owner');
-    for (const w of exOwners) {
-      if (w === prev || w.readyState !== WS_OPEN) continue;
-      sendSessionJoined(w);
-      sendJson(w, { type: 'baton', ...batonView(w) });
-    }
+    revokeAllConducting();
     return sendHttpJson(res, 200, { ok: true, ...adminSessionView() });
+  }
+
+  // REQ-transfer: "Przenieś moją aplikację na inne urządzenie". Body {memberToken}. A new token each time the
+  // sheet opens; the previous one dies. Valid 10 min, single use.
+  if (pathname === '/api/transfer' && req.method === 'POST') {
+    readJsonBody(req, 1024)
+      .catch(() => null)
+      .then((body) => {
+        const token = typeof body?.memberToken === 'string' ? body.memberToken : '';
+        const node = graph.findByMemberToken(token);
+        if (!node) {
+          const moved = graph.isMovedToken(token);
+          return sendHttpJson(res, moved ? 410 : 404, { ok: false, error: moved ? 'MOVED' : 'UNKNOWN_MEMBER' });
+        }
+        const t = moveTickets.mint(node.id);
+        sendHttpJson(res, 200, { ok: true, token: t.token, path: `/m/${t.token}`, expiresAt: t.expiresAt });
+      });
+    return;
+  }
+
+  // The other device opened /m/<token>: it becomes this member (same node), the old device is signed out.
+  if (pathname === '/api/transfer/claim' && req.method === 'POST') {
+    readJsonBody(req, 1024)
+      .catch(() => null)
+      .then((body) => {
+        const t = typeof body?.token === 'string' && MOVE_TOKEN_RE.test(body.token) ? body.token : '';
+        const memberId = t ? moveTickets.consume(t) : null;
+        const node = memberId ? graph.findById(memberId) : null;
+        if (!node) {
+          return sendHttpJson(res, 404, {
+            ok: false,
+            error: 'MOVE_INVALID',
+            message: 'Ten kod przeniesienia wygasł albo został już użyty. Otwórz go ponownie na starym urządzeniu.',
+          });
+        }
+        moveMemberToNewDevice(node);
+        sendHttpJson(res, 200, {
+          ok: true,
+          memberToken: node.memberToken,
+          profile: graph.getMemberProfile(node),
+          activeRoomCode: SESSION_CODE,
+        });
+      });
+    return;
   }
 
   if (pathname === '/api/config' && req.method === 'GET') {
@@ -1170,7 +1253,7 @@ wss.on('connection', (ws) => {
     if (msg.type === 'auth_member') {
       const node = graph.findByMemberToken(msg.memberToken);
       if (!node) {
-        sendJson(ws, { type: 'member_unauthed' });
+        sendJson(ws, { type: graph.isMovedToken(msg.memberToken) ? 'member_moved' : 'member_unauthed' });
         return;
       }
       bindMemberSocket(ws, node.id);

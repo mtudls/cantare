@@ -11,6 +11,11 @@ function ensureDataDir() {
   }
 }
 
+/** Retired device credentials are kept only as a hash (never the token itself). */
+function tokenHash(token) {
+  return crypto.createHash('sha256').update(String(token)).digest('hex').slice(0, 32);
+}
+
 export function sanitizeLabel(raw, maxLen = 60) {
   return String(raw || '')
     .trim()
@@ -136,6 +141,7 @@ export class InviteGraphStore {
     this._byId = new Map();
     this._byMemberToken = new Map();
     this._byQr = new Map();
+    this._byMoved = new Map();
     this._childCount = new Map();
     for (const n of this.data.nodes) this._indexNode(n);
     this._linkByToken = new Map();
@@ -152,6 +158,7 @@ export class InviteGraphStore {
     this._byId.set(n.id, n);
     if (n.memberToken) this._byMemberToken.set(n.memberToken, n);
     if (n.qrToken) this._byQr.set(n.qrToken, n);
+    if (Array.isArray(n.movedFrom)) for (const h of n.movedFrom) this._byMoved.set(h, n);
     if (n.parentId) this._childCount.set(n.parentId, (this._childCount.get(n.parentId) || 0) + 1);
   }
 
@@ -255,6 +262,29 @@ export class InviteGraphStore {
   findByMemberToken(token) {
     if (!token || typeof token !== 'string') return null;
     return this._byMemberToken.get(token) || null;
+  }
+
+  /**
+   * REQ-transfer: the member's app moves to another device. Same node (id, name, edges); only the device
+   * credential changes. The old token stops working at once and is remembered as a hash (last 5), so the old
+   * phone can be told calmly that it moved instead of being treated as a stranger.
+   */
+  moveMember(node) {
+    const old = node.memberToken;
+    if (old) {
+      this._byMemberToken.delete(old);
+      const h = tokenHash(old);
+      node.movedFrom = [h, ...(node.movedFrom || []).filter((x) => x !== h)].slice(0, 5);
+      this._byMoved.set(h, node);
+    }
+    node.memberToken = crypto.randomBytes(24).toString('hex');
+    this._byMemberToken.set(node.memberToken, node);
+    this._dirtyNodes.add(node.id);
+    return node.memberToken;
+  }
+
+  isMovedToken(token) {
+    return typeof token === 'string' && token.length > 0 && this._byMoved.has(tokenHash(token));
   }
 
   findByQrToken(qrToken) {

@@ -107,7 +107,7 @@ Contracts (fixed now, so the lanes do not wait on each other):
 
 ### Transfer (team/REQ-transfer.md, owner 09 Dec) — opus
 - [x opus] T1 Remove the 12-letter key: gate form, wait/invite key, labels, `findByTransferCode`, `recover_account`, tests. Stored `transferCode` fields are ignored. (this commit)
-- [ ] T2 Server: `POST /api/transfer` (one-time 10 min token, newest only) + `POST /api/transfer/claim` (same node gets a new memberToken; old token retired → "moved" on WS/hb/join); tests.
+- [x opus] T2 Server: `POST /api/transfer` (one-time 10 min token, newest only) + `POST /api/transfer/claim` (same node gets a new memberToken; old token retired → "moved" on WS/hb/join); tests. (this commit)
 - [ ] T3 Client: `/m/<token>` claim route + calm „Aplikacja przeniesiona…” screen on the old device.
 - [ ] T4 Client: discreet „Przenieś moją aplikację na inne urządzenie” link + lazy sheet (QR, link, copy, share).
 - [ ] T5 Headless smoke (two devices, 360×640) + singer bundle size check.
