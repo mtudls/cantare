@@ -58,6 +58,12 @@ const rooms = new Map();
 /** @type {Map<string, Set<any>>} memberId -> Set<ws> */
 const memberSockets = new Map();
 const moveTickets = createMoveTickets({ ttlMs: Number(process.env.MOVE_TTL_MS) || 10 * 60 * 1000 });
+// iPhone install (hotfix 0.17.8): a home-screen app has storage separate from Safari, so it starts with no account.
+// Safari keeps a one-time claim in its address (/q/<own invite>?a=<claim>); the installed app opens that address and
+// becomes the SAME member. Unlike a device move, the Safari copy is not signed out. Single use; 7 days, because the
+// app is often installed at home and first opened at the event.
+const installTickets = createMoveTickets({ ttlMs: Number(process.env.INSTALL_TTL_MS) || 7 * 24 * 60 * 60 * 1000 });
+const INSTALL_START_RE = /^\/q\/[A-Za-z0-9_-]{1,64}\?a=[A-Za-z0-9_-]{16,64}$/;
 
 /** @type {Set<any>} */
 const adminSockets = new Set();
@@ -531,6 +537,7 @@ function moveMemberToNewDevice(node, newToken = null) {
   const owns = d.ownerMemberId === node.id;
   const borrows = d.holder === 'borrower' && d.holderMemberId === node.id;
   moveTickets.revokeMember(node.id);
+  installTickets.revokeMember(node.id); // the account moved: an unused install claim dies with the old credential
   graph.moveMember(node, newToken);
   const old = [...(memberSockets.get(node.id) || [])];
   for (const w of old) {
@@ -747,7 +754,7 @@ function readJsonBody(req, maxBytes = 2 * 1024 * 1024) {
   });
 }
 
-function buildManifestJson() {
+function buildManifestJson(startUrl = '/') {
   const meta = getLogoMeta();
   const v = meta.version;
   const icons = [];
@@ -793,7 +800,7 @@ function buildManifestJson() {
     name: 'Cantare — śpiewniki na żywo',
     short_name: 'Cantare',
     description: 'Zsynchronizowane wspólne kolędowanie na żywo z ekspresyjnym tekstem i podkładem.',
-    start_url: '/',
+    start_url: startUrl,
     scope: '/',
     display: 'standalone',
     orientation: 'portrait-primary',
@@ -947,7 +954,9 @@ const server = http.createServer((req, res) => {
       'Content-Type': 'application/manifest+json; charset=utf-8',
       'Cache-Control': 'no-cache, no-store, must-revalidate',
     });
-    res.end(JSON.stringify(buildManifestJson(), null, 2));
+    // ?s=<claim address>: the manifest an iPhone reads at „Do ekranu początkowego” starts the app at that address.
+    const s = urlObj.searchParams.get('s') || '';
+    res.end(JSON.stringify(buildManifestJson(INSTALL_START_RE.test(s) ? s : '/'), null, 2));
     return;
   }
 
@@ -1106,6 +1115,41 @@ const server = http.createServer((req, res) => {
         }
         const t = moveTickets.mint(node.id);
         sendHttpJson(res, 200, { ok: true, token: t.token, path: `/m/${t.token}`, expiresAt: t.expiresAt });
+      });
+    return;
+  }
+
+  // iPhone install claim. Body {memberToken, have?}: `have` is the claim this Safari already keeps; if it is still
+  // unused it is returned again (a reload must not kill the address already saved on the home screen).
+  if (pathname === '/api/install-link' && req.method === 'POST') {
+    readJsonBody(req, 1024)
+      .catch(() => null)
+      .then((body) => {
+        const token = typeof body?.memberToken === 'string' ? body.memberToken : '';
+        const node = graph.findByMemberToken(token);
+        if (!node) {
+          const moved = graph.isMovedToken(token);
+          return sendHttpJson(res, moved ? 410 : 404, { ok: false, error: moved ? 'MOVED' : 'UNKNOWN_MEMBER' });
+        }
+        const have = typeof body?.have === 'string' && MOVE_TOKEN_RE.test(body.have) ? body.have : '';
+        if (have && installTickets.isLive(have, node.id)) {
+          return sendHttpJson(res, 200, { ok: true, token: have, expiresAt: installTickets.expiresAt(have) });
+        }
+        const t = installTickets.mint(node.id);
+        sendHttpJson(res, 200, { ok: true, token: t.token, expiresAt: t.expiresAt });
+      });
+    return;
+  }
+  // The installed app opened the claim address: it gets the same member credential. Nobody is signed out.
+  if (pathname === '/api/install-link/claim' && req.method === 'POST') {
+    readJsonBody(req, 1024)
+      .catch(() => null)
+      .then((body) => {
+        const t = typeof body?.token === 'string' && MOVE_TOKEN_RE.test(body.token) ? body.token : '';
+        const memberId = t ? installTickets.consume(t) : null;
+        const node = memberId ? graph.findById(memberId) : null;
+        if (!node) return sendHttpJson(res, 404, { ok: false, error: 'INSTALL_INVALID' });
+        sendHttpJson(res, 200, { ok: true, memberToken: node.memberToken, profile: graph.getMemberProfile(node), activeRoomCode: SESSION_CODE });
       });
     return;
   }
