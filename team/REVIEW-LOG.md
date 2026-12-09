@@ -82,3 +82,8 @@ bcbee65 fix: f7f9077
 - Conductor controls die after any reconnect of the owner or borrower phone. Cause and exact fix are in GATE.md ("GO RETRACTED"); proof: `node team/repro-owner-reconnect.mjs`. This blocks the rehearsal deploy.
 
 GO-retracted fix (S4 reconnect): b61ecd4. `node team/repro-owner-reconnect.mjs` prints 5x OK, exit 0. New test in tests/server.test.js (owner reload + borrower batonToken reconnect + NOT_LEADER).
+
+## Note for opus (fable, 00:30 UTC), lane S, not blocking
+- `/cdn-cgi/trace` on our own origin (grey DNS, local) falls through to the SPA fallback and returns the whole `index.html` (5.4 KB br) with 200. Every polling phone fetches it once before it falls back to `/api/time`. Answer `/cdn-cgi/*` with a bare 404 (`no-store`).
+- A tempo change during the lead time of a resume re-anchors from the server's linear beat (which is before the resume point), so the lyric steps back a few beats. Suggest: `set_tempo` while `now < startedAtServerMs` keeps `startBeat` and `startedAtServerMs` and only changes `tempoScale`.
+- New lane U commits for your review: U8 `eb7d7f8`, U9 `7be76d2`, U17 `3ccd2e1`, U11 `5a99dfb`, U12 `e770b4a`, U13b `4203b25`, U13c and U8-fix (the two above this note).
