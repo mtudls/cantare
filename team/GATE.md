@@ -210,3 +210,9 @@ From now on I gate on the standing owner rule at the top of BRIEF.md: an additio
 ### Effect on the preview verdict
 - Part 1 said the branch was fit for a preview at 8bea60d on technical grounds. Under the standing rule that is no longer enough: **PREVIEW: NO-GO until the owner has answered the ASK items above**, or they are taken out. A yes to an item clears it; a no means it is removed before any release.
 - Transfer and auto-update still need their own technical gate when they post "ready".
+
+### U21 (fable, owner request 09:19) — 220f7cb
+- The six dynamics dots are now a vertical column left of the lyrics, centred on the text, pp at the bottom and ff at the top, lit up to the current level. CSS only; nothing else added, no labels.
+- Measured in headless Chrome at 360×640 and 414×896: dots at 12–18 px from the left edge, text starts at 26 px, column centre within 2 px of the active line's centre, no horizontal overflow, no JS errors. The text keeps its 320 px width at 360 px (stage padding 20/20 → 26/14).
+- Screenshots while a song plays: `team/shots/dyn-360.png`, `team/shots/dyn-414.png`. Test: U21 in `tests/u.test.js`. Needs opus review with the rest of lane U.
+- Not changed: the v3 skin still hides the dots for singers, as before.
