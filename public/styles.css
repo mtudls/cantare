@@ -1880,3 +1880,102 @@ body {
   color: var(--text-muted);
   max-width: 300px;
 }
+
+/* ==================== UX VARIANTS (html[data-v]) ====================
+   One engine, one timing path. v1 = the specification. Singers only: the conductor's dock is unchanged. */
+
+/* ---- v2 "Zimowa czytelność": bigger, higher contrast, the next line readable at arm's length ---- */
+[data-v='2'] .stage-view.is-follower .lyric-active {
+  font-size: clamp(2.5rem, 9.4vw, 4.4rem);
+}
+
+[data-v='2'] .stage-view.is-follower .lyric-next {
+  font-size: clamp(1.6rem, 5.4vw, 2.5rem);
+  color: rgba(246, 241, 231, 0.72);
+}
+
+[data-v='2'] .stage-view.is-follower .lyric-prev {
+  display: none; /* what was sung is gone; the room goes to what comes next */
+}
+
+[data-v='2'] .stage-view.is-follower .wb {
+  opacity: 0.72;
+}
+
+[data-v='2'] .stage-view.is-follower .word.sung .wb {
+  opacity: 0.5;
+}
+
+[data-v='2'] .stage-view.is-follower .word.active .wb {
+  opacity: 0;
+}
+
+[data-v='2'] .stage-view.is-follower .stage-header {
+  background: none;
+  border-bottom-color: transparent;
+  backdrop-filter: none;
+}
+
+[data-v='2'] .stage-view.is-follower .stage-meta {
+  font-size: 0.95rem;
+}
+
+[data-v='2'] .stage-view.is-follower .lyric-stack {
+  gap: clamp(26px, 5.5vh, 52px);
+}
+
+/* ---- v3 "Blask świec": every phone is a candle; the whole screen breathes with each word ---- */
+.candle {
+  display: none;
+}
+
+[data-v='3'] .candle {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+  background:
+    radial-gradient(ellipse 120% 70% at 50% 58%, rgba(255, 196, 96, 0.5), rgba(232, 148, 68, 0.2) 45%, transparent 78%),
+    linear-gradient(180deg, rgba(244, 199, 107, 0.1), rgba(232, 148, 68, 0.16));
+}
+
+[data-v='3'] .stage-view.is-follower .stage-header,
+[data-v='3'] .stage-view.is-follower .follower-dock {
+  background: none;
+  border-color: transparent;
+  backdrop-filter: none;
+}
+
+[data-v='3'] .stage-view.is-follower .room-badge,
+[data-v='3'] .stage-view.is-follower .progress-track,
+[data-v='3'] .stage-view.is-follower .expression-meter,
+[data-v='3'] .stage-view.is-follower .sync-status {
+  display: none;
+}
+
+[data-v='3'] .stage-view.is-follower .stage-meta {
+  opacity: 0.7;
+}
+
+[data-v='3'] .stage-view.is-follower .lyric-prev {
+  display: none;
+}
+
+[data-v='3'] .stage-view.is-follower .lyric-active {
+  font-size: clamp(2.6rem, 10vw, 4.8rem);
+}
+
+[data-v='3'] .stage-view.is-follower .lyric-next {
+  color: rgba(246, 241, 231, 0.5);
+}
+
+[data-v='3'] .stage-view.is-follower .status-strip {
+  opacity: 0.55;
+}
+
+[data-tier='calm'] .candle,
+[data-tier='lite'] .candle {
+  display: none;
+}
