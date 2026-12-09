@@ -125,3 +125,12 @@ test('Q3 admin carol list: same module, lazy, hits filled from text nodes', asyn
   assert(/\$\{hit \? '' : esc\(c\.title\)\}/.test(src), 'a hit title is never put into the HTML template');
   assert(src.includes('renderMarked(document, hit.snippet)'));
 });
+
+test('Q4 sliced build gives the same index', async () => {
+  const { buildIndexAsync } = await import('../public/js/carol-search.js');
+  const a = buildIndex(CORPUS.concat(CAROLS));
+  const b = await buildIndexAsync(CORPUS.concat(CAROLS), 0);
+  assert.deepEqual(b.words, a.words);
+  assert.deepEqual(b.postings, a.postings);
+  assert.deepEqual(search(b, 'zlobie lez').results.map((r) => r.carol.id), search(a, 'zlobie lez').results.map((r) => r.carol.id));
+});

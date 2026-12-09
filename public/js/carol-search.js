@@ -24,14 +24,12 @@ function foldChar(ch) {
 export function foldPl(s) {
   s = String(s ?? '');
   const lower = s.toLowerCase();
-  if (lower.length === s.length && !/[^\x00-\x7f]/.test(lower)) return lower;
-  let out = '';
-  for (let i = 0; i < s.length; i += 1) {
-    const c = s.charCodeAt(i);
-    out += c < 128 ? (c >= 65 && c <= 90 ? String.fromCharCode(c + 32) : s[i]) : foldChar(s[i]);
-  }
-  return out;
+  // One native replace (not per-character concatenation, which leaves a rope of cons strings in the index).
+  if (lower.length === s.length) return lower.replace(NON_ASCII, foldChar);
+  return s.replace(ANY_CHAR, (ch) => foldChar(ch));
 }
+const NON_ASCII = /[^\x00-\x7f]/g;
+const ANY_CHAR = /[^]/g;
 
 /** Folded query terms; `last` is matched as a prefix unless the query ends with a space. */
 export function parseQuery(q) {
@@ -58,6 +56,26 @@ function carolLines(c) {
   return lines;
 }
 
+function addDoc(docs, post, carol, i) {
+  const title = String(carol.title || '');
+  const lines = carolLines(carol);
+  const lyricsF = foldPl(lines.join('\n'));
+  const lineStart = new Int32Array(lines.length);
+  for (let k = 1, at = 0; k < lines.length; k += 1) lineStart[k] = at += lines[k - 1].length + 1;
+  const titleF = foldPl(title);
+  docs.push({ carol, i, title, titleF, lines, lyricsF, lineStart, firstLen: lines.length ? lines[0].length : 0 });
+  for (const w of new Set((titleF + ' ' + lyricsF).match(WORD) || [])) {
+    const p = post.get(w);
+    if (p) p.push(i);
+    else post.set(w, [i]);
+  }
+}
+
+function finish(docs, post) {
+  const words = [...post.keys()].sort();
+  return { docs, words, postings: words.map((w) => post.get(w)), stamp: new Uint32Array(docs.length), gen: 0 };
+}
+
 /**
  * Build the index. `carols` keeps its order (it is the tie-break) and each item is returned as-is in results.
  * Vocabulary is a sorted array of folded words with doc postings, so a prefix is one binary search plus a range.
@@ -65,22 +83,30 @@ function carolLines(c) {
 export function buildIndex(carols) {
   const docs = [];
   const post = new Map();
-  carols.forEach((carol, i) => {
-    const title = String(carol.title || '');
-    const lines = carolLines(carol);
-    const lyricsF = foldPl(lines.join('\n'));
-    const lineStart = new Int32Array(lines.length);
-    for (let k = 1, at = 0; k < lines.length; k += 1) lineStart[k] = at += lines[k - 1].length + 1;
-    const titleF = foldPl(title);
-    docs.push({ carol, i, title, titleF, lines, lyricsF, lineStart, firstLen: lines.length ? lines[0].length : 0 });
-    for (const w of new Set((titleF + ' ' + lyricsF).match(WORD) || [])) {
-      const p = post.get(w);
-      if (p) p.push(i);
-      else post.set(w, [i]);
+  carols.forEach((c, i) => addDoc(docs, post, c, i));
+  return finish(docs, post);
+}
+
+/** Same index, built in slices of about `sliceMs` so a slow phone never gets one long task (6× CPU: ~100 ms). */
+export async function buildIndexAsync(carols, sliceMs = 8) {
+  const docs = [];
+  const post = new Map();
+  let t = performance.now();
+  for (let i = 0; i < carols.length; i += 1) {
+    addDoc(docs, post, carols[i], i);
+    if (performance.now() - t > sliceMs) {
+      await new Promise((r) => setTimeout(r, 0));
+      t = performance.now();
     }
-  });
-  const words = [...post.keys()].sort();
-  return { docs, words, postings: words.map((w) => post.get(w)), stamp: new Uint32Array(docs.length), gen: 0 };
+  }
+  const ix = finish(docs, post);
+  // Warm the JIT and the snippet path off the keystroke path, one search per task (cold first keystrokes
+  // were the only ones over 16 ms at 6× CPU).
+  for (const q of ['a', 'w zl', 'bog sie r']) {
+    await new Promise((r) => setTimeout(r, 0));
+    search(ix, q);
+  }
+  return ix;
 }
 
 function lowerBound(arr, x) {
@@ -135,30 +161,47 @@ export const SNIPPET_MAX = 72;
 const SNIPPET_LEAD = 24;
 
 /**
- * One line of lyrics around the first match: the line holding the most terms (earliest on a tie), cut to
- * SNIPPET_MAX characters with "…" on a cut side. marks are [start, end) in snippet.text.
+ * One line of lyrics around the first match. Candidates are the lines holding each term's first match; the one
+ * holding the most terms wins (the earliest on a tie). Cut to SNIPPET_MAX characters with "…" on a cut side.
+ * marks are [start, end) in snippet.text.
  */
+function lineOf(doc, pos) {
+  let lo = 0;
+  let hi = doc.lineStart.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >>> 1;
+    if (doc.lineStart[mid] <= pos) lo = mid;
+    else hi = mid - 1;
+  }
+  return lo;
+}
+
 function makeSnippet(doc, res) {
   if (!doc.lines.length) return { text: '', marks: [] };
   let best = 0;
   let bestCount = 0;
   let bestAt = -1;
-  for (let k = 0; k < doc.lines.length; k += 1) {
+  const tried = new Set();
+  for (const first of res) {
+    const p = firstAt(first, doc.lyricsF);
+    if (p < 0) continue;
+    const k = lineOf(doc, p);
+    if (tried.has(k)) continue;
+    tried.add(k);
     const lineF = doc.lyricsF.slice(doc.lineStart[k], doc.lineStart[k] + doc.lines[k].length);
     let count = 0;
     let at = Infinity;
     for (const re of res) {
-      const p = firstAt(re, lineF);
-      if (p >= 0) {
+      const q = firstAt(re, lineF);
+      if (q >= 0) {
         count += 1;
-        if (p < at) at = p;
+        if (q < at) at = q;
       }
     }
-    if (count > bestCount) {
+    if (count > bestCount || (count === bestCount && k < best)) {
       best = k;
       bestCount = count;
       bestAt = at;
-      if (count === res.length) break;
     }
   }
   const line = doc.lines[best];
