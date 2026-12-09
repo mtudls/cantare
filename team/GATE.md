@@ -93,3 +93,14 @@ All run on a clean export of b61ecd4 (`git archive`), one browser run at a time:
 Deploy exactly that commit. Conditions: `ADMIN_PIN` set on Cloud Run; `--max-instances=1 --min-instances=1`; do not set `CANTARE_ENABLE_CUE`; leave DNS as it is. After the deploy, on the live URL: `/api/health`, PIN login, one phone becomes conductor through „Ustaw prowadzącego”, a second joins by QR, Play, **reload the conductor phone and press Pause**, colour check.
 Not tested by me, because it needs real devices: iOS Safari, audio output, wake lock, PWA install, the v016 → v017 upgrade on a phone that has the old app installed (only simulated).
 Known and accepted: a hard crash can lose up to 2 s of new joins; during a resume from pause the lyrics run through the lead time before the resume point (2.5 s at rehearsal settings).
+
+## Pass 5 — 00:52 UTC: visible defect in the GO build, hotfix offered
+- **Defect in b61ecd4, from my own U10 (93255d4):** in Dyrygent, when a whole line is lit (no single word tapped), bold words run together. „Pan niebiosów” reads „Panniebiosów”. It affects every line in Dyrygent mode, which is the default for the 255 imported carols. Sync, controls and reconnects are unaffected; it is a readability defect. I missed it because after U10 I checked the auto-mode screenshot and not the Dyrygent one. Confirmed on a clean export of b61ecd4.
+- **Hotfix: 06a8803, local branch `rehearsal-hotfix`** = b61ecd4 plus one commit touching one CSS block in `public/styles.css` (13 lines added, 10 removed). In that mode the resting text lights up in the flow instead of the out-of-flow layer. The same fix is on the main branch as f0d5b83.
+- Checked in the hotfix worktree: `npm test` 51/51; flow smoke; reconnect smoke 12/12; feature smoke 17/17; Dyrygent screenshot shows „Pan niebiosów”. No JS errors.
+- This is my own commit, so it has had no second reviewer. It is CSS only.
+
+**REHEARSAL BUILD: GO 06a8803 (branch `rehearsal-hotfix`), preferred over b61ecd4.**
+b61ecd4 remains deployable if the coordinator would rather not redeploy: everything works, but the conductor should then tap single words in Dyrygent or expect cramped bold lines. Same deploy conditions and live smoke as in pass 4; add: switch to Dyrygent and check that a lit line keeps its spaces.
+
+The main branch (HEAD) is **not** a GO candidate yet: it carries U8, U9, U11, U12, U13b/c, U17 and U18 from lane U, which opus has not reviewed.
