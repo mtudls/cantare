@@ -2337,6 +2337,16 @@ function bootstrap() {
 
   const params = new URLSearchParams(window.location.search);
   const path = window.location.pathname;
+  // An install claim (?a=…) is only for the installed app. In a browser tab it leaves the address at once, before
+  // anything else: otherwise someone who was sent this address could put it on THEIR home screen and open the
+  // sender's account.
+  if (params.has('a') && !isStandalone()) {
+    try {
+      window.history.replaceState({}, '', path);
+    } catch {
+      // ignore
+    }
+  }
 
   // 1. Admin root bootstrap (?rootToken=...)
   const rootToken = params.get('rootToken');
