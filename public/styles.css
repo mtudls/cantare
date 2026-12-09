@@ -754,22 +754,20 @@ body {
   to { opacity: 1; }
 }
 
-/* Conductor whole-line illumination when no specific word is picked */
+/* Dyrygent, whole line lit (no single word picked): the resting layer itself lights up, in the flow,
+   so bold words keep their spacing. The lit layers stay off. */
 .lyric-active.conductor-line .wb {
-  opacity: 0;
-}
-
-.lyric-active.conductor-line .wl {
   opacity: 1;
   color: var(--gold-bright);
-  font-style: normal;
-  font-weight: inherit;
-  letter-spacing: normal;
   text-shadow: 0 0 24px rgba(244, 199, 107, 0.42);
 }
 
-.lyric-active.conductor-line .dyn-f .wl,
-.lyric-active.conductor-line .dyn-ff .wl {
+.lyric-active.conductor-line .wl {
+  opacity: 0;
+}
+
+.lyric-active.conductor-line .dyn-f .wb,
+.lyric-active.conductor-line .dyn-ff .wb {
   font-weight: 700;
   color: #ffffff;
   text-shadow:
@@ -1953,4 +1951,9 @@ body {
 
 .reclaim-dock .status-strip-stage {
   flex-basis: auto;
+}
+
+[data-tier='calm'] .lyric-active.conductor-line .wb,
+[data-tier='lite'] .lyric-active.conductor-line .wb {
+  text-shadow: none;
 }
