@@ -3,9 +3,11 @@ import crypto from 'node:crypto';
 
 export const BORROW_TTL_MS = 120 * 1000;
 export const OWNER_TTL_MS = 10 * 60 * 1000;
+/** ADMIN 0.17.5 „Przejmij prowadzenie”: /admin goes straight to /c/<ticket> in the same tab, so a minute is plenty. */
+export const TAKEOVER_TTL_MS = 60 * 1000;
 
 export function createTickets() {
-  /** @type {Map<string,{kind:'owner'|'borrow', issuerId:string, expiresAt:number, epoch:number}>} */
+  /** @type {Map<string,{kind:'owner'|'borrow'|'takeover', issuerId:string, expiresAt:number, epoch:number}>} */
   const tickets = new Map();
 
   function sweep(now) {
@@ -13,13 +15,13 @@ export function createTickets() {
   }
 
   return {
-    /** @param {'owner'|'borrow'} kind */
+    /** @param {'owner'|'borrow'|'takeover'} kind */
     mint(kind, issuerId, epoch, now = Date.now()) {
       sweep(now);
       // One open borrow ticket at a time: a new one replaces the old.
       if (kind === 'borrow') for (const [t, e] of tickets) if (e.kind === 'borrow') tickets.delete(t);
       const ticket = crypto.randomBytes(12).toString('base64url');
-      const expiresAt = now + (kind === 'owner' ? OWNER_TTL_MS : BORROW_TTL_MS);
+      const expiresAt = now + (kind === 'owner' ? OWNER_TTL_MS : kind === 'takeover' ? TAKEOVER_TTL_MS : BORROW_TTL_MS);
       tickets.set(ticket, { kind, issuerId, expiresAt, epoch });
       return { ticket, expiresAt };
     },
@@ -43,9 +45,12 @@ export function createTickets() {
     revokeBorrow() {
       for (const [t, e] of tickets) if (e.kind === 'borrow') tickets.delete(t);
     },
-    /** Drop every open ticket, owner codes included (admin reclaim). */
+    /**
+     * Drop every open ticket, owner codes included (admin reclaim). Takeover tickets stay: they are bound to the
+     * epoch they were minted at, so a claim after any baton change is refused with its own message.
+     */
     revokeAll() {
-      tickets.clear();
+      for (const [t, e] of tickets) if (e.kind !== 'takeover') tickets.delete(t);
     },
   };
 }

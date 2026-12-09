@@ -1055,6 +1055,15 @@ const server = http.createServer((req, res) => {
     return sendHttpJson(res, 200, { ok: true, ...adminSessionView() });
   }
 
+  // ADMIN 0.17.5 „Przejmij prowadzenie”: a one-time ticket bound to the current epoch. /admin goes to /c/<ticket> in
+  // the same tab; the revoke happens when that device's socket claims (handoff_claim), not here, so a tap that never
+  // loads leaves the current conductor conducting.
+  if (pathname === '/api/admin/takeover' && req.method === 'POST') {
+    if (!isAdminAuthorized(req, urlObj)) return sendHttpJson(res, 401, { ok: false, error: 'UNAUTHORIZED' });
+    const t = tickets.mint('takeover', graph.getRoot().id, session.data.conductorEpoch);
+    return sendHttpJson(res, 200, { ok: true, ...t, path: `/c/${t.ticket}` });
+  }
+
   // Owner request 09:23: the admin picks the conductor in the tree, no QR. Same revoke path as admin reclaim
   // (previous owner and borrower lose it), then the member's online device becomes the owner at once.
   if (pathname === '/api/admin/assign-conductor' && req.method === 'POST') {
@@ -1522,6 +1531,21 @@ wss.on('connection', (ws) => {
         return;
       }
       const t = tickets.consume(msg.ticket);
+      if (t && t.kind === 'takeover') {
+        // Already this device's (a second tap, a reload): nothing to revoke, the conductor screen just opens.
+        if (liveRoom.leaderWs === ws && ws._isOwner) {
+          sendSessionJoined(ws, { ownerToken: session.data.ownerToken });
+          return;
+        }
+        // First claim wins: any baton change since the tap (another admin device, a hand-off) makes it stale.
+        if (t.epoch !== session.data.conductorEpoch) {
+          sendJson(ws, { type: 'error', code: 'TAKEOVER_STALE', message: 'Prowadzi teraz inne urządzenie.' });
+          return;
+        }
+        revokeAllConducting();
+        giveOwnership(ws);
+        return;
+      }
       if (!t) {
         sendJson(ws, { type: 'error', code: 'HANDOFF_INVALID', message: 'Ten kod przekazania wygasł. Poproś o nowy.' });
         return;

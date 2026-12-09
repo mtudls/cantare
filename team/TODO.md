@@ -121,3 +121,10 @@ Contracts (fixed now, so the lanes do not wait on each other):
 ### Countdown (owner, 12:41: „UX byłby lepszy gdyby licznik (3,2,1) szedł co 1 s.”) — opus
 - [x opus] CD1 Server: DEFAULT_LEAD_MS 2500 → 3500 (admin small-group preset 3,5 s); a start from the top lands the first word exactly one lead after the press (the 3 count-in beats sit inside the lead); `/api/config` carries `effectiveLeadMs`. Scale mode untouched (30 s). Note: these server/index.js hunks were first swept into fable's 249a686 and taken out again in 9921fcf.
 - [x opus] CD2 Client: the 3-2-1 overlay ticks once per wall-clock second, anchored to the song start ("1" ends at the start); only digits that fit in the lead; late joiners still skip it; tests/countdown.test.js (±30 ms). Headless smoke tests/e2e/countdown.mjs: lead 3.5 s → 3-2-1, lead 2.5 s → 2-1, each digit within 15 ms of its second, overlay gone at the start. (this commit)
+
+### Admin takeover + preview (ADMIN 0.17.5, team/ADMIN-0175.md §1–2) — opus
+- [x opus] TK1 Server: `POST /api/admin/takeover` → one-time ticket bound to the epoch (60 s); claimed on the device's own socket (`handoff_claim`): revoke at claim (`revokeAllConducting` + `giveOwnership`), first claim wins (`TAKEOVER_STALE`), the holder claiming again is a no-op; admin reclaim does not drop takeover tickets (the epoch makes them stale). tests/takeover.test.js: mid-song state untouched, old holder revoked for good, first claim wins, single use, reload keeps the holder. (this commit)
+- [ ] TK2 Prototype (before UI): headless mid-song takeover — singer word continuity ±30 ms, no countdown, new holder sends no select/play/seek, old holder sends no pause.
+- [ ] TK3 Admin state: `admin_session` on every state change (play, pause, seek, song, tempo) + `serverTime`.
+- [ ] TK4 Client: `TAKEOVER_STALE` → „Prowadzi teraz inne urządzenie” (editable label).
+- [ ] TK5 /admin Kolędowanie: Podgląd card + „Przejmij prowadzenie” (identity: keep the device's member token, else root token in localStorage).
