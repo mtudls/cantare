@@ -146,15 +146,13 @@ try {
   await I.reload(3000);
   check('iPhone: stays dismissed after a reload', !(await vis(I, HINT)) && (await vis(I, '#stage-view')));
 
-  // 7. waiting screen
+  // 7. kolędowanie not active: the Gospel screen has no install pill (owner 15:29: „Zainstaluj” is hidden there)
   await fetch(srv.base + '/api/admin/session', { method: 'POST', headers: { ...H, 'Content-Type': 'application/json' }, body: JSON.stringify({ startAt: new Date(Date.now() + 3600e3).toISOString(), endAt: new Date(Date.now() + 7200e3).toISOString() }) });
   await sleep(2500);
-  const W = await page('new-singer'); await join(W, 'Ewa'); await W.ev(FIRE); await sleep(200);
-  check('waiting screen: pill shown', (await vis(W, '#wait-view')) && (await vis(W, '#wait-view [data-install-btn]')) && (await box(W, '#wait-view [data-install-btn]')).h >= 56);
-  await W.ev(`document.querySelector('#wait-view [data-install-btn]').scrollIntoView({block:'center'})`); await sleep(200);
-  await shot(W, 'waiting-screen');
-  await tap(W, '#wait-view [data-install-btn]'); await sleep(200);
-  check('waiting screen: tap calls prompt()', (await W.ev('window.__prompted')) === 1);
+  const W = await page('new-singer'); await join(W, 'Ewa'); await W.ev(FIRE);
+  let gospel = false; for (let i = 0; i < 40 && !gospel; i++) { gospel = await W.ev(`document.getElementById('wait-view').classList.contains('gospel-on')`); await sleep(250); }
+  check('not active: Gospel screen, and the install pill is not shown there', gospel && !(await vis(W, '#wait-view [data-install-btn]')) && !(await vis(W, '#wait-view [data-install-ios]')));
+  await shot(W, 'gospel-screen-no-pill');
   check('no JS errors', errors.length === 0, errors.join(' | '));
   console.log('screenshots:', OUT);
 } finally {
