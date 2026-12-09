@@ -111,3 +111,7 @@ Contracts (fixed now, so the lanes do not wait on each other):
 - [x opus] T3 Client: `/m/<token>` claim route + calm „Aplikacja przeniesiona…” screen on the old device. (this commit)
 - [x opus] T4 Client: discreet „Przenieś moją aplikację na inne urządzenie” link + lazy sheet (QR, link, copy, share). Link in the singer footer: waiting screen, and the stage dock only between songs (hidden while a carol plays, absolutely placed: no layout shift). Note: part of T4 was swept into 0676d18 from the shared working tree; this commit completes it. (this commit)
 - [x opus] T5 Headless smoke (two devices, 360×640) + singer bundle size check. `tests/e2e/transfer.mjs` 21 OK; +455 B br (BENCH.md). (this commit)
+
+### Tree-assign (owner, 09:23) — opus
+- [x opus] A1 Server: `POST /api/admin/assign-conductor {memberId}` (admin auth; online WS device only, else 409 OFFLINE): admin-reclaim revoke path, then that device owns and conducts (epoch bumped); tests/assign.test.js. (this commit)
+- [ ] A2 /admin inspector: „Ustaw jako prowadzącego” (editable label) for online members only.

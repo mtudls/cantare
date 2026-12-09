@@ -504,6 +504,25 @@ function revokeAllConducting() {
   }
 }
 
+/** This socket becomes the owner and conducts (owner code from /admin, or the admin's pick in the tree). */
+function giveOwnership(ws) {
+  // New owner device: previous owner sockets lose owner rights.
+  for (const w of sessionSockets()) if (w !== ws) w._isOwner = false;
+  session.data.ownerToken = newSecret();
+  session.data.ownerMemberId = ws._memberId;
+  ws._isOwner = true;
+  tickets.revokeBorrow();
+  setBaton(ws, 'owner');
+  sendSessionJoined(ws, { ownerToken: session.data.ownerToken });
+}
+
+/** The member's live device: its most recently opened socket that is still open (null when offline). */
+function liveSocketOf(memberId) {
+  let found = null;
+  for (const w of memberSockets.get(memberId) || []) if (w.readyState === WS_OPEN) found = w;
+  return found;
+}
+
 /**
  * REQ-transfer: same node, new device credential. The old device's sockets are told „member_moved” and
  * closed; its token now answers "moved" on WS, /api/hb and /api/join. Conducting is NOT carried over: if this
@@ -1014,6 +1033,24 @@ const server = http.createServer((req, res) => {
     return sendHttpJson(res, 200, { ok: true, ...adminSessionView() });
   }
 
+  // Owner request 09:23: the admin picks the conductor in the tree, no QR. Same revoke path as admin reclaim
+  // (previous owner and borrower lose it), then the member's online device becomes the owner at once.
+  if (pathname === '/api/admin/assign-conductor' && req.method === 'POST') {
+    if (!isAdminAuthorized(req, urlObj)) return sendHttpJson(res, 401, { ok: false, error: 'UNAUTHORIZED' });
+    readJsonBody(req, 1024)
+      .catch(() => null)
+      .then((body) => {
+        const memberId = typeof body?.memberId === 'string' ? body.memberId : '';
+        if (!memberId || !graph.findById(memberId)) return sendHttpJson(res, 404, { ok: false, error: 'UNKNOWN_MEMBER' });
+        const target = liveSocketOf(memberId);
+        if (!target) return sendHttpJson(res, 409, { ok: false, error: 'OFFLINE' });
+        revokeAllConducting();
+        giveOwnership(target);
+        sendHttpJson(res, 200, { ok: true, ...adminSessionView() });
+      });
+    return;
+  }
+
   // REQ-transfer: "Przenieś moją aplikację na inne urządzenie". Body {memberToken}. A new token each time the
   // sheet opens; the previous one dies. Valid 10 min, single use.
   if (pathname === '/api/transfer' && req.method === 'POST') {
@@ -1469,14 +1506,7 @@ wss.on('connection', (ws) => {
         return;
       }
       if (t.kind === 'owner') {
-        // New owner device: previous owner sockets lose owner rights.
-        for (const w of sessionSockets()) if (w !== ws) w._isOwner = false;
-        session.data.ownerToken = newSecret();
-        session.data.ownerMemberId = ws._memberId;
-        ws._isOwner = true;
-        tickets.revokeBorrow();
-        setBaton(ws, 'owner');
-        sendSessionJoined(ws, { ownerToken: session.data.ownerToken });
+        giveOwnership(ws);
       } else {
         if (ws._isOwner) {
           setBaton(ws, 'owner');
