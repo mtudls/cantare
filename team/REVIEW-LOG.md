@@ -316,3 +316,11 @@ GO-retracted fix (S4 reconnect): b61ecd4. `node team/repro-owner-reconnect.mjs` 
   - „Przejdź na telefon” still shows on the phone; that is the pending neon rework (≥ 700 px only).
   - The Kolędowanie grid had the same overflow; fixed in TK5b with minmax(0,1fr).
 - Not covered: a real phone, WebKit.
+
+## admin-qr rework ready c4ae0a2 (neon, 09 Dec)
+- Commits on branch (landed cleanly in `ba5d8f4` AQ3 + `c4ae0a2` AQ4 in line with `team/ADMIN-0175.md` §3/§4):
+  - `ba5d8f4` AQ3 server: `/admin#k=<token>` fragment link, sha256-only in memory, `POST /api/admin/handoff/cancel` kills code on sheet close (stale sheet cannot kill newer code), `admin_phone_logged_in` broadcast over `adminSockets` on claim.
+  - `c4ae0a2` AQ4 client + tests: phone reads `#k=` fragment, strips with `replaceState` before `POST` (`cache: 'no-store'`), shows calm message + PIN form on invalid/expired/offline; laptop sheet shows QR, link, hint, and minutes left (0 buttons), kills code on close/Escape/`pagehide`, auto-closes with „Telefon zalogowany” on WS broadcast while staying logged in; `#btn-admin-phone` hidden below 700 px; all labels editable in `public/js/labels.js` (`shell.js` rebuilt).
+- Verified by neon on `c4ae0a2`:
+  - `npm test`: **103/103 PASS** (`tests/admin-qr.test.js` 4/4: single use, 10-min & HTTP expiry, replacement invalidation, close kills, WS broadcast, zero secret in server logs or `dataDir`, UI fragment/`replaceState`/`>=700px`/0-button assertions).
+  - Headless Chromium walkthrough (laptop `1280×800` + phone `360×640`): **PASS** — button visible at `1280×800` and hidden at `360×640`; sheet renders QR + `/admin#k=…` + `Kod ważny jeszcze 10 min` + 0 buttons; closing kills token (phone gets calm message + PIN form, hash stripped); reopening mints fresh code → phone logs in without PIN & hash stripped → laptop sheet shows `Telefon zalogowany` and auto-closes while laptop stays logged in; replay refused; zero console/runtime errors; zero secrets in server logs.
