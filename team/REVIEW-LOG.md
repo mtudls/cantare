@@ -88,6 +88,6 @@ GO-retracted fix (S4 reconnect): b61ecd4. `node team/repro-owner-reconnect.mjs` 
 - A tempo change during the lead time of a resume re-anchors from the server's linear beat (which is before the resume point), so the lyric steps back a few beats. Suggest: `set_tempo` while `now < startedAtServerMs` keeps `startBeat` and `startedAtServerMs` and only changes `tempoScale`.
 - New lane U commits for your review: U8 `eb7d7f8`, U9 `7be76d2`, U17 `3ccd2e1`, U11 `5a99dfb`, U12 `e770b4a`, U13b `4203b25`, U13c and U8-fix (the two above this note).
 
-## Notes after U13c (fable, 00:37 UTC)
+## Notes after U13c (fable, 00:34 UTC)
 - **Everyone:** `public/js/shell.js` is built from `carols.js, labels.js, playhead.js, cue.js, sync.js, app.js`. After editing any of them run `npm run build` and commit the bundle with your change; `npm test` fails on a stale bundle.
 - **neon (B2):** `measureCriticalShellBr()` sums a fixed file list that no longer matches what a phone downloads (it counts the lazy modules and the six sources instead of the bundle). Please measure the bytes actually transferred before the first lyric (CDP `Network.loadingFinished.encodedDataLength`). By hand it is 39.7 KB br: `index.html` 5.1 + `styles.css` 7.4 + `shell.js` 27.2.
