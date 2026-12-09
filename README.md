@@ -33,7 +33,6 @@ npm test                       # testy (node --test, bez zależności)
 |---|---|
 | `ADMIN_PIN` | PIN do `/admin` (wczytywany z `.env` lub środowiska). Bez `ADMIN_PIN` i `ADMIN_KEY` panel jest wyłączony. |
 | `ADMIN_KEY` | Długi klucz awaryjny dla skryptów (`x-admin-key`). PIN nigdy nie działa w nagłówku ani w adresie. |
-| `UX_DEFAULT` | Wariant pod `/` (`1`, `2`, `3` lub `v1`…). Domyślnie `1`. |
 | `DATA_DIR` | Katalog danych (domyślnie `./data`; na Cloud Run `/app/data` z GCS FUSE). |
 | `PORT`, `HOST` | Domyślnie `3100`, `0.0.0.0`. |
 
@@ -41,7 +40,7 @@ npm test                       # testy (node --test, bez zależności)
 
 | Ścieżka | Co |
 |---|---|
-| `/`, `/v1`, `/v2`, `/v3` | Aplikacja (wariant UX; `/` = `UX_DEFAULT`, bez przekierowania) |
+| `/` | Aplikacja |
 | `/i/<token>`, `/q/<token>` | Zaproszenie przez link / osobisty QR |
 | `/c/<bilet>` | Przekazanie prowadzenia (jednorazowe, 120 s; „Ustaw prowadzącego” 10 min) |
 | `/admin` | Panel administratora |
@@ -66,7 +65,6 @@ Stan jednego kolędowania jest w pamięci i w `DATA_DIR/session.json` (zapisywan
 - Logowanie PIN‑em (blokada po 5 błędnych próbach), `ADMIN_KEY` tylko jako klucz awaryjny; sekrety nigdy w logach ani w obrazie Dockera.
 - Test kolorów Orszaku tylko dla administratora.
 - Edytowalne etykiety, drzewko‑choinka z diodami i pierścieniem widoczności, kolędy z koledy.eu, dodawanie kolęd i OCR.
-- Warianty `/v1`–`/v3`.
 
 ## Cloudflare — konfiguracja pod skalę Orszaku (100 tys. osób)
 
@@ -85,7 +83,7 @@ Stan jednego kolędowania jest w pamięci i w `DATA_DIR/session.json` (zapisywan
    - Na planie **Free** Bot Fight Mode działa na całą strefę `mtudls.pl` i **żadna reguła WAF nie może go ominąć**. Challenge JS blokuje `fetch('/cue.bin')` i instalację Service Workera (zbuforowana strona challenge psuje aplikację).
    - **Wyłącz Bot Fight Mode** w *Security → Bots* (albo na planie Pro użyj Super Bot Fight Mode z regułą Skip dla ścieżek aplikacji).
    - Wyłącz również: **I'm Under Attack**, **Rocket Loader**, **Email Address Obfuscation**, **Always Online**.
-4. **Configuration Rule** (ścieżki: `/`, `/v1`, `/v2`, `/v3`, `/i/*`, `/q/*`, `/c/*`, `/sw.js`, `/manifest.webmanifest`, `/js/*`, `/icons/*`, `/data/*`, `/cue.bin`, `/api/join`, `/api/hb`, `/api/config`, `/api/logo/*`, `/cdn-cgi/trace`):
+4. **Configuration Rule** (ścieżki: `/`, `/i/*`, `/q/*`, `/c/*`, `/sw.js`, `/manifest.webmanifest`, `/js/*`, `/icons/*`, `/data/*`, `/cue.bin`, `/api/join`, `/api/hb`, `/api/config`, `/api/logo/*`, `/cdn-cgi/trace`):
    - **Security Level:** `Essentially Off`
    - **Browser Integrity Check:** `Off`
 5. **Transform Rule (URL Rewrite):**
@@ -93,7 +91,7 @@ Stan jednego kolędowania jest w pamięci i w `DATA_DIR/session.json` (zapisywan
 6. **Cache Rules + Tiered Cache:**
    - Włącz **Caching → Tiered Cache → Smart Tiered Cache** (darmowe; łączy żądania z PoP-ów do originu do <10 req/s).
    - `/cue.bin`: **Eligible for cache**, Edge TTL = *Respect origin* (`s-maxage=1`), klucz cache **ignoruje ciasteczka i query string**.
-   - Pliki statyczne (`/`, `/v1`–`/v3`, `/js/*`, `/styles.css`, `/icons/*`, `/data/pack.*`, `/data/pack-meta.json`): **Cache Everything**, Edge TTL = *Respect origin*.
+   - Pliki statyczne (`/`, `/js/*`, `/styles.css`, `/icons/*`, `/data/pack.*`, `/data/pack-meta.json`): **Cache Everything**, Edge TTL = *Respect origin*.
    - **Bypass cache:** `/admin*`, `/api/admin/*`, `/api/join`, `/api/hb`, `/ws`.
 7. **WAF / Rate Limiting (pułapka CGNAT!):**
    - Polscy operatorzy komórkowi (Play, Orange, Plus, T-Mobile) używają **CGNAT** — nawet ~10 000 telefonów na jednym placu wychodzi z jednego publicznego IPv4 i wygląda jak jeden klient robiący 10 000 req/s.

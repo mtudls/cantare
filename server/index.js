@@ -180,17 +180,15 @@ function unbindMemberSocket(ws) {
   }
 }
 
-const UX_DEFAULT = (/^v?([123])$/i.exec(process.env.UX_DEFAULT || '') || [null, '1'])[1]; // accepts 2 or v2
-
-function serveIndex(req, res, variant, urlObj) {
+function serveIndex(req, res, urlObj) {
   const info = buildTracker.getInfo();
   const versioned = Boolean(urlObj?.searchParams?.has('v'));
   const ok = serveStatic(req, res, path.join(PUBLIC_DIR, 'index.html'), {
-    key: `index.html#v${variant}`,
+    key: 'index.html',
     stamp: info.build,
     contentType: 'text/html; charset=utf-8',
     cacheControl: versioned ? 'public, max-age=31536000, immutable' : 'public, max-age=0, must-revalidate',
-    transform: (html) => stampIndexHtml(html, { variant, ...info }),
+    transform: (html) => stampIndexHtml(html, info),
   });
   if (!ok) {
     res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
@@ -1224,10 +1222,7 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // UX variants (D19): one index.html, variant injected; `/` serves UX_DEFAULT without a redirect.
-  const variantMatch = /^\/v([123])\/?$/.exec(pathname);
-  if (variantMatch) return serveIndex(req, res, variantMatch[1], urlObj);
-  if (pathname === '/' || pathname === '/index.html') return serveIndex(req, res, UX_DEFAULT, urlObj);
+  if (pathname === '/' || pathname === '/index.html') return serveIndex(req, res, urlObj);
 
   // Static file resolution with traversal protection
   const normalized = path.normalize(pathname);
@@ -1239,7 +1234,7 @@ const server = http.createServer((req, res) => {
   }
 
   // SPA fallback for /i/LINK_TOKEN, /q/QR_TOKEN, /c/HANDOFF_TICKET (and legacy /r/CODE)
-  if (!path.extname(pathname)) return serveIndex(req, res, UX_DEFAULT, urlObj);
+  if (!path.extname(pathname)) return serveIndex(req, res, urlObj);
 
   res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
   res.end('Not found');

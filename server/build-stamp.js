@@ -112,17 +112,17 @@ export function createBuildStampTracker(publicDir, { pkgPath = path.join(ROOT, '
 }
 
 /**
- * Stamp index.html with variant, release version, build stamp, and `?v=<stamp>` on shell assets.
+ * Stamp index.html with release version, build stamp, and `?v=<stamp>` on shell assets.
  * @param {string} html
- * @param {{variant:string, version:string, stamp:string}} info
+ * @param {{version:string, stamp:string}} info
  */
-export function stampIndexHtml(html, { variant, version, stamp }) {
+export function stampIndexHtml(html, { version, stamp }) {
   let out = html.replace(/<html\b([^>]*)>/i, (m, attrs) => {
     const cleaned = attrs
       .replace(/\sdata-v="[^"]*"/g, '')
       .replace(/\sdata-ver="[^"]*"/g, '')
       .replace(/\sdata-build="[^"]*"/g, '');
-    return `<html${cleaned} data-v="${variant}" data-ver="${version}" data-build="${stamp}">`;
+    return `<html${cleaned} data-ver="${version}" data-build="${stamp}">`;
   });
   out = out.replace(/href="\/styles\.css(?:\?v=[^"]*)?"/, `href="/styles.css?v=${stamp}"`);
   out = out.replace(/'\/js\/shell\.js(?:\?v=[^']*)?'/, `'/js/shell.js?v=${stamp}'`);

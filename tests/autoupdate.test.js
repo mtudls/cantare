@@ -76,13 +76,13 @@ test('AU1: createBuildStampTracker detects live file modifications automatically
 });
 
 test('AU1: stamp helpers inject matching build stamp into index.html, sw.js, admin.html and local JS imports', () => {
-  const info = { variant: '2', version: '0.17.3', stamp: 'deadbeef' };
+  const info = { version: '0.17.3', stamp: 'deadbeef' };
 
   const idx = stampIndexHtml(
     '<html lang="pl"><link rel="stylesheet" href="/styles.css" /><script>if (tries === 1) load(\'?r=\' + Date.now()); s.src = \'/js/shell.js\' + q;</script></html>',
     info
   );
-  assert.match(idx, /data-v="2"/);
+  assert.doesNotMatch(idx, /data-v=/);
   assert.match(idx, /data-ver="0\.17\.3"/);
   assert.match(idx, /data-build="deadbeef"/);
   assert.ok(idx.includes('href="/styles.css?v=deadbeef"'));

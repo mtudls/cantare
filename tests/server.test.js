@@ -272,22 +272,19 @@ test('labels: /api/config, admin edit, pokój guard, config_changed, persisted',
   }
 });
 
-test('variants /v1 /v2 /v3, / serves UX_DEFAULT, SPA paths incl. /c/<ticket>', async () => {
+test('one skin: no variant routes or data-v; old /v2 and /v3 links and SPA paths incl. /c/<ticket> open the app', async () => {
   const srv = await startServer({ ENV_FILE: '/nonexistent', UX_DEFAULT: 'v2' });
   try {
-    const v = async (p) => {
+    const bodies = [];
+    for (const p of ['/', '/index.html', '/v1', '/v2/', '/v3', '/c/abcDEF123', '/q/xyz']) {
       const r = await fetch(srv.base + p, { redirect: 'manual' });
       assert.equal(r.status, 200, p);
-      const m = /<html[^>]*data-v="(\d)"/.exec(await r.text());
-      return m && m[1];
-    };
-    assert.equal(await v('/v1'), '1');
-    assert.equal(await v('/v2/'), '2');
-    assert.equal(await v('/v3'), '3');
-    assert.equal(await v('/'), '2');
-    assert.equal(await v('/index.html'), '2');
-    assert.equal(await v('/c/abcDEF123'), '2');
-    assert.equal(await v('/q/xyz'), '2');
+      const html = await r.text();
+      assert.doesNotMatch(html, /data-v=/, p);
+      assert.match(html, /id="stage-view"/, p);
+      bodies.push(html);
+    }
+    assert.ok(bodies.every((b) => b === bodies[0]), 'every path serves the same document');
     assert.equal((await fetch(`${srv.base}/v4`)).status, 200); // plain SPA fallback
     assert.equal((await fetch(`${srv.base}/nope.css`)).status, 404);
   } finally {
@@ -351,7 +348,7 @@ test('X1 pack wired: meta, brotli pack, admin add bumps pack in config_changed',
   }
 });
 
-test('S13 static cache: brotli/gzip, ETag 304, revalidating unversioned, immutable ?v=, per-variant HTML', async () => {
+test('S13 static cache: brotli/gzip, ETag 304, revalidating unversioned, immutable ?v=', async () => {
   const srv = await startServer({ ENV_FILE: '/nonexistent' });
   const raw = (p, h = {}) => fetch(srv.base + p, { headers: h });
   try {
@@ -369,11 +366,6 @@ test('S13 static cache: brotli/gzip, ETag 304, revalidating unversioned, immutab
     assert.equal(nm.status, 304);
     const v = await raw('/js/app.js?v=017');
     assert.match(v.headers.get('cache-control'), /immutable/);
-    const i1 = await (await raw('/v1')).text();
-    const i3 = await (await raw('/v3')).text();
-    assert.match(i1, /data-v="1"/);
-    assert.match(i3, /data-v="3"/);
-    assert.notEqual((await raw('/v1')).headers.get('etag'), (await raw('/v3')).headers.get('etag'));
     const png = await raw('/icons/icon-192.png', { 'accept-encoding': 'br' });
     assert.equal(png.headers.get('content-encoding'), null, 'no re-compression of PNG');
   } finally {
