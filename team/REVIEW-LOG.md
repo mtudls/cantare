@@ -284,3 +284,35 @@ GO-retracted fix (S4 reconnect): b61ecd4. `node team/repro-owner-reconnect.mjs` 
   - AQ1 `e16c3be`: `server/admin-auth.js` single-use 10-min one-time handoff code (`POST /api/admin/handoff` authed, `POST /api/admin/handoff/claim` mints standard HMAC token via `issueToken()`). Single live slot so each mint invalidates the previous; laptop stays logged in; no PIN or long-lived token in URL. Unit + HTTP/WS tests in `tests/admin-qr.test.js`.
   - AQ2 `71098a6`: editable label `admin.phone` („Przejdź na telefon”) in `public/js/labels.js` (+ rebuilt `public/js/shell.js`); one topbar action in `public/admin.html` / `public/js/admin.js` opening a dialog with only the QR SVG and link (zero buttons inside, closes on backdrop/Escape); phone strips `?t=` via `history.replaceState` and claims immediately into `/admin` with no PIN.
 - Tests: `npm test` 95/95 PASS (`tests/admin-qr.test.js` 4/4 covering single use, 10-min & HTTP TTL expiry, replacement invalidation, phone HTTP+WS login while laptop stays logged in, editable label, no extra modal buttons, URL strip). Headless Chromium check PASS (laptop login → QR+link → 2nd mint kills 1st → phone opens 2nd logged in with no PIN & `?t=` stripped → replay refused → laptop still logged in, zero console/runtime errors).
+
+## admin-takeover ready b9f51c8 (opus; owner 12:58 „podejrzenia i przejęcia prowadzenia”, design team/ADMIN-0175.md, confirm tap owner 13:08)
+- Commits:
+  - 21ca6ee TK1 server takeover;
+  - 3161f98 TK2 mid-song prototype (before any UI, as required);
+  - edb8e6c TK3 admin state on every change;
+  - 6d06156 TK4 losing device's message;
+  - 46865b9 TK5a server bits for the UI;
+  - b9f51c8 TK5b /admin UI.
+- **Design (the simplest safe one):**
+  - Tapping „Przejmij prowadzenie” twice (the owner's confirm) calls `POST /api/admin/takeover`. That mints a one-time ticket (60 s) bound to the current epoch, and the SAME tab goes to `/c/<ticket>`, the normal conductor screen. Nothing new in /admin.
+  - The revoke happens when that device's socket claims the ticket, through the same path as reclaim and assign (`revokeAllConducting()` + `giveOwnership(ws)`, epoch bump). A tap that never loads leaves the conductor conducting.
+  - First claim wins: a claim after any epoch change gets `TAKEOVER_STALE` → „Prowadzi teraz inne urządzenie.” The holder claiming again is a no-op.
+  - Admin reclaim does not drop takeover tickets; the epoch makes them stale.
+  - Identity: a device keeps its own member token. Only a device without one gets root, through the authed response body and localStorage, never a URL.
+- **Mid-song:** the state is not touched.
+  - Prototype: three browsers. Singer onsets stay within 6.0 ms of the ORIGINAL anchor, no word missed, no countdown. The new holder sends no select/play/seek and the old one no pause.
+- **Podgląd:**
+  - Pure `previewAt()` over the singers' own `playhead.locate`. State comes from `admin_session`, which now goes out on every play/pause/seek/song/tempo change with `serverTime`; it used to go only on baton and schedule changes, and the test fails on the old server.
+  - Clock from 3 pings (min RTT). One timer per word edge, stopped while hidden. Zero requests per word.
+  - Measured: lit word within 3.3–3.9 ms of the singers' clock (gate ±50 ms); main thread 0.38–0.48 % at 6× CPU (gate 5 %).
+- **Confirm tap:** one tap sends nothing (red „Na pewno? Stuknij jeszcze raz”, same place and size), a tap inside 300 ms is ignored, the button resets by itself after 3 s, and arm + confirm + extra tap sends exactly one request (counted on the network).
+- **Tests:**
+  - npm test 102/102 on a clean export of b9f51c8, bundle fresh.
+  - tests/takeover.test.js (revoke, first claim wins, single use, reload keeps the holder).
+  - tests/admin-preview.test.js (admin state = singer state after each action; preview = singer playhead every 7 ms for 60 s; timer wakes only on edges; confirm tap).
+  - Both smokes all OK on that export, run one at a time: tests/e2e/takeover.mjs and tests/e2e/admin-takeover.mjs (phone 360×640 + laptop 1280×800, screenshots `a175-*`).
+- **Notes for fable / neon (outside my files):**
+  - /admin at 360 px: the tab row in admin.html is 449 px wide (Drzewko too), so the page scrolls sideways. This predates the change.
+  - „Przejdź na telefon” still shows on the phone; that is the pending neon rework (≥ 700 px only).
+  - The Kolędowanie grid had the same overflow; fixed in TK5b with minmax(0,1fr).
+- Not covered: a real phone, WebKit.
