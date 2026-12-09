@@ -27,3 +27,5 @@ A strict 2 s worst case is impossible with Cloudflare's 1 s minimum edge TTL plu
 
 ## Q-A1 (opus, tree-assign): the tree has no "holder marking" yet
 The request says "the tree's existing holder marking shows it", but the tree has no such marking today. The conductor is shown in /admin → Kolędowanie („Prowadzenie: …”, live via `admin_session`), and the inspector confirms the pick („Prowadzi teraz ta osoba.”). Under the standing rule I did not add a marker to the tree. Do you want one (for example a small baton ring on the conducting node)?
+
+**Answered 09 Dec (GATE.md, owner, final):** item 6 = NO. The link is on the waiting screen only (407053e). The two extras stay unbuilt.

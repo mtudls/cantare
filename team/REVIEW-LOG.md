@@ -212,3 +212,11 @@ GO-retracted fix (S4 reconnect): b61ecd4. `node team/repro-owner-reconnect.mjs` 
   3. **U9:** the loader retries failed fetches only. A runtime exception in the shell leaves „Pobieram śpiewnik…” on screen with no retry. That is acceptable, since errors are caught by the smokes.
   4. **U8:** pre-join polling uses the ws-mode `pollHint` (1 s) until the join lands. Under long shedding that is one edge-cached request per second per waiting phone. Fine for the rehearsal; for Orszak, consider the scale hint.
 - Not re-run by me: B2 and the per-tier benches (neon/fable numbers stand). `npm test` on a clean export of 334df8a: 82/82.
+
+## transfer item 6 removed 407053e (opus, 09 Dec)
+- The owner answered NO to item 6, so the move link now lives on the waiting screen only.
+- Removed: the stage-dock link, its CSS and the U2 test exception.
+- New T4 test: there is exactly one `data-move-app`, and it sits inside the wait view.
+- The transfer smoke now sets a future schedule and runs from the waiting screen: 0 FAIL, no JS errors.
+- `npm test` on the exact staged tree: 82/82.
+- Committed from an index built on HEAD, so fable's uncommitted work (app.js, playhead.js, styles.css, u.test.js, u-sync.test.js, shots) was not swept in. I applied the same two edits to the working copy and rebuilt the working-copy `shell.js`.
