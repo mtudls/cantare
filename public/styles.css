@@ -706,22 +706,20 @@ body {
   to { opacity: 1; }
 }
 
-/* Conductor whole-line illumination when no specific word is picked */
+/* Dyrygent, whole line lit (no single word picked): the resting layer itself lights up, in the flow,
+   so bold words keep their spacing. The lit layers stay off. */
 .lyric-active.conductor-line .wb {
-  opacity: 0;
-}
-
-.lyric-active.conductor-line .wl {
   opacity: 1;
   color: var(--gold-bright);
-  font-style: normal;
-  font-weight: inherit;
-  letter-spacing: normal;
   text-shadow: 0 0 24px rgba(244, 199, 107, 0.42);
 }
 
-.lyric-active.conductor-line .dyn-f .wl,
-.lyric-active.conductor-line .dyn-ff .wl {
+.lyric-active.conductor-line .wl {
+  opacity: 0;
+}
+
+.lyric-active.conductor-line .dyn-f .wb,
+.lyric-active.conductor-line .dyn-ff .wb {
   font-weight: 700;
   color: #ffffff;
   text-shadow:
@@ -1978,4 +1976,35 @@ body {
 [data-tier='calm'] .candle,
 [data-tier='lite'] .candle {
   display: none;
+}
+
+/* Conductor: the dock takes more than half the screen, so the lyric area shows two lines, smaller. */
+.stage-view:not(.is-follower) .lyric-prev {
+  display: none;
+}
+
+.stage-view:not(.is-follower) .lyric-stack {
+  gap: 12px;
+}
+
+.stage-view:not(.is-follower) .lyric-active {
+  font-size: clamp(1.7rem, 6.2vw, 3rem);
+}
+
+.stage-view:not(.is-follower) .lyric-next {
+  font-size: clamp(1.1rem, 3.6vw, 1.6rem);
+}
+
+.stage-view:not(.is-follower) .lyric-stage {
+  padding-top: 26px;
+  padding-bottom: 24px;
+}
+
+.stage-view:not(.is-follower) .expression-meter {
+  bottom: 6px;
+}
+
+[data-tier='calm'] .lyric-active.conductor-line .wb,
+[data-tier='lite'] .lyric-active.conductor-line .wb {
+  text-shadow: none;
 }
