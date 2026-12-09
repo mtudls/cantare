@@ -316,3 +316,16 @@ Scope (owner 14:24, „to najpilniejsze”): „Dla każdego kolędnika dodajmy 
 - Not covered: a real phone and WebKit/iPhone (a real camera scan, the native share sheet, the clipboard prompt). Upgrade from 0.17.5 was not re-run for this release (same auto-update code as 0.17.5, where it passed).
 
 **RELEASE 0.17.6: GO 405db82**
+
+## Pass 14 — release 0.17.7 (15:51)
+Scope (owner 14:43): „I jeszcze nie ma przycisku zainstaluj (na panelu zwykłego użytkownika)”. Ships alone. Version „0.17.7”. Verified on a clean export of **96fd0a5**; later commits are review notes, this gate and screenshots.
+
+- Cause: the install pill only existed on the waiting screen. With an empty schedule (kolędowanie live all the time) singers go straight to the lyrics and never see that screen; iPhones had nothing at all.
+- U24 (`git log --grep=U24`), bump 96fd0a5 (fable; second review opus, „U24 OK 96fd0a5”, 0d4ad47): **APPROVED.**
+- What it is: „Zainstaluj aplikację” (editable label `wait.install`) on the waiting screen and, between songs only, floating above the singer's dock. Android/Chrome: shown once the browser offers installation, a tap opens the browser's install prompt. iPhone: a short hint „Aby zainstalować: stuknij Udostępnij, potem „Do ekranu początkowego”.” with ✕, dismissed for good. Hidden when the app already runs installed. Not on the conductor's screen.
+- Never mid-song, never shifting the lyrics: the stage copy is out of the layout (header, lyric area, lyric line and dock at identical positions with and without it); it disappeared 3 ms after the play press and never showed while a song played.
+- Standing rule: nothing beyond the request.
+- Evidence at 96fd0a5, run in parallel: `npm test` 105/105, bundle fresh; `tests/e2e/install.mjs` all OK (shown/hidden with a faked beforeinstallprompt, prompt() called once, appinstalled and standalone hide it, iPhone hint and dismissal survive a reload, waiting screen); share, flow, reconnect, features smokes OK; no JS errors. Walkthrough at 360×640: `team/shots/install-*.png`.
+- Not covered: a real Android install prompt (Chrome decides when to offer it; opus saw no installability errors for /) and a real iPhone. Headless cannot emulate an installed app, so „standalone” was tested by answering the media query in the test.
+
+**RELEASE 0.17.7: GO 96fd0a5**
