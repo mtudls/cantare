@@ -10,15 +10,10 @@ const SHELL = [
   '/styles.css',
   '/icons/icon.svg',
   '/icons/badge-monochrome.png',
-  '/js/app.js',
-  '/js/carols.js',
+  '/js/shell.js', // carols + labels + playhead + cue + sync + app, built by scripts/build-shell.mjs
   '/js/audio.js',
-  '/js/sync.js',
   '/js/qr.js',
-  '/js/labels.js',
   '/js/carol-timing.js',
-  '/js/playhead.js',
-  '/js/cue.js',
 ];
 const VARIANTS = ['/v1', '/v2', '/v3'];
 const BYPASS = ['/cue.bin', '/cdn-cgi/', '/api/', '/ws', '/admin', '/manifest.webmanifest', '/sw.js'];

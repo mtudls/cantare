@@ -459,7 +459,7 @@
         function load(q) {
           var s = document.createElement('script');
           s.type = 'module';
-          s.src = '/js/app.js' + (q || '');
+          s.src = '/js/shell.js' + (q || '');
           s.onerror = fail;
           document.head.appendChild(s);
         }

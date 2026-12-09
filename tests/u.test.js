@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_LABELS, t, setLabelOverrides } from '../public/js/labels.js';
+import { buildShell, SHELL_OUT } from '../scripts/build-shell.mjs';
 
 const PUB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../public');
 const read = (f) => fs.readFileSync(path.join(PUB, f), 'utf8');
@@ -77,9 +78,10 @@ test('U5: service worker v017 — shell list exists on disk, live paths bypassed
   assert(html.includes(`cantare-pwa-${ver}`), 'purge script names the current cache');
   const shell = /const SHELL = \[([\s\S]*?)\];/.exec(sw)[1].match(/'[^']+'/g).map((s) => s.slice(1, -1));
   for (const f of shell) assert(fs.existsSync(path.join(PUB, f)), `${f} missing`);
-  // every module the app imports is precached, so a warm start needs no network
-  for (const m of app.matchAll(/(?:from |import\()'\.\/([\w-]+\.js)'/g)) assert(shell.includes(`/js/${m[1]}`), `${m[1]} not precached`);
-  // ...and so is everything those modules import in turn (a missing one breaks the offline start)
+  // the page loads one bundle; everything the bundle loads lazily is precached too (offline start)
+  assert(shell.includes('/js/shell.js') && /s\.src = '\/js\/shell\.js'/.test(html));
+  const bundle = read('js/shell.js');
+  assert(!/^import\s/m.test(bundle) && !/^export\s/m.test(bundle), 'the bundle has no static imports or exports');
   for (const f of shell.filter((x) => x.startsWith('/js/'))) {
     for (const m of read(f.slice(1)).matchAll(/(?:from |import\()'\.\/([\w-]+\.js)'/g)) {
       assert(shell.includes(`/js/${m[1]}`), `${m[1]} (imported by ${f}) not precached`);
@@ -165,4 +167,8 @@ test('U11/U12: variants are skins on one engine', () => {
   assert(/VARIANT !== '3' \|\| tierIdx !== 2/.test(app));
   const timing = app.slice(app.indexOf('function renderAuto'), app.indexOf('// ---- Scheduler ----'));
   assert(!/VARIANT/.test(timing), 'the timing path does not know about variants');
+});
+
+test('U13c: public/js/shell.js is the current build of the shell modules', () => {
+  assert.equal(fs.readFileSync(SHELL_OUT, 'utf8'), buildShell(), 'stale bundle: run `npm run build` and commit public/js/shell.js');
 });
