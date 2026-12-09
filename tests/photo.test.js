@@ -128,3 +128,44 @@ test('Q-P1 default: switching a verse off while that carol is sung reaches phone
     await srv.stop();
   }
 });
+
+// ---- client, pure (public/js/admin-carols.js) ----
+import { normalizeOcrText, ocrToDraft, splitVerseText, saveDraft, loadDraft, clearDraft, DRAFT_KEY } from '../public/js/admin-carols.js';
+
+// What tesseract (PL) gives for a photographed page: ragged spaces, CRLF, a stray empty line run, trailing blanks.
+const SAMPLE_OCR = 'Bóg się rodzi\r\n\r\nBóg się rodzi,  moc truchleje,\r\nPan niebiosów obnażony;  \r\n\r\n\r\n\r\nOgień krzepnie, blask ciemnieje,\r\nma granice Nieskończony.\r\n\r\n   \r\nWzgardzony, okryty chwałą,\r\nśmiertelny Król nad wiekami!\r\n';
+
+test('normalize + draft on a sample photo text: title, verses split on blank lines, Polish letters kept', () => {
+  const n = normalizeOcrText(SAMPLE_OCR);
+  assert.ok(!/\r|  |\n{3,}/.test(n), 'no CR, double spaces or runs of blank lines');
+  const d = ocrToDraft(SAMPLE_OCR);
+  assert.equal(d.title, 'Bóg się rodzi');
+  assert.deepEqual(d.verses, [
+    'Bóg się rodzi, moc truchleje,\nPan niebiosów obnażony;',
+    'Ogień krzepnie, blask ciemnieje,\nma granice Nieskończony.',
+    'Wzgardzony, okryty chwałą,\nśmiertelny Król nad wiekami!',
+  ]);
+  // a title already typed: everything is verses
+  assert.equal(ocrToDraft(SAMPLE_OCR, { hasTitle: true }).title, '');
+  assert.equal(ocrToDraft(SAMPLE_OCR, { hasTitle: true }).verses.length, 4);
+  assert.deepEqual(ocrToDraft('   '), { title: '', verses: [] });
+  assert.deepEqual(splitVerseText('a\nb\n \nc'), ['a\nb', 'c']);
+});
+
+test('the draft survives a reload (localStorage) and goes when saved or cleared', () => {
+  const mem = new Map();
+  const storage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+  const draft = { editingId: null, title: 'Bóg się rodzi', refrain: '', verses: [{ text: 'a', active: true }, { text: 'b', active: false }] };
+  saveDraft(storage, draft);
+  assert.ok(mem.has(DRAFT_KEY));
+  assert.deepEqual(loadDraft(storage), draft);
+  saveDraft(storage, { editingId: null, title: ' ', refrain: '', verses: [{ text: '', active: true }] });
+  assert.equal(loadDraft(storage), null, 'an empty editor leaves no draft');
+  saveDraft(storage, draft);
+  clearDraft(storage);
+  assert.equal(loadDraft(storage), null);
+  mem.set(DRAFT_KEY, '{broken');
+  assert.equal(loadDraft(storage), null, 'a broken draft is ignored, never a crash');
+  const full = { getItem: () => null, setItem: () => { throw new Error('QuotaExceeded'); }, removeItem: () => {} };
+  assert.doesNotThrow(() => saveDraft(full, draft));
+});

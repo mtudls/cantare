@@ -26,11 +26,6 @@ function esc(str) {
     .replace(/"/g, '&quot;');
 }
 
-function versesToText(verses) {
-  if (!Array.isArray(verses)) return '';
-  return verses.map((v) => (Array.isArray(v) ? v.join('\n') : String(v || ''))).join('\n\n');
-}
-
 /**
  * Clean raw OCR output into editable title + verses text (preserving blank-line stanza breaks).
  */
@@ -38,10 +33,10 @@ export function normalizeOcrText(raw) {
   const cleaned = String(raw || '')
     .replace(/\r\n?/g, '\n')
     .replace(/[ \t]+/g, ' ')
-    .replace(/\n{3,}/g, '\n\n')
     .split('\n')
     .map((l) => l.trim())
     .join('\n')
+    .replace(/\n{3,}/g, '\n\n') // after trimming, so a line of spaces does not leave an extra blank line
     .trim();
   return cleaned;
 }
@@ -56,7 +51,24 @@ function injectStyles() {
     .cp-head h2 { margin: 0; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.5rem; color: var(--gold-bright, #fff4d6); }
     .cp-meta { font-size: 0.78rem; color: var(--muted, rgba(246,241,231,0.58)); }
     .cp-grid { display: grid; grid-template-columns: minmax(320px, 1.05fr) minmax(360px, 1fr); gap: 18px; align-items: start; }
-    @media (max-width: 960px) { .cp-grid { grid-template-columns: 1fr; } }
+    @media (max-width: 960px) { .cp-grid { grid-template-columns: minmax(0, 1fr); } }
+    /* REQ-photo: on a phone the editor (photo, draft, verses) comes first, with glove-sized targets. */
+    @media (max-width: 699px) {
+      .cp-wrap { padding: 12px; }
+      .cp-editor { order: -1; padding: 10px; }
+      .cp-ocr-laptop { display: none !important; }
+      .cp-editor .btn, .cp-sm-btn { min-height: 56px; }
+    }
+    @media (min-width: 700px) { .cp-ocr-phone { display: none !important; } }
+    .cp-ocr-phone { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 64px; width: 100%; border-radius: 14px; background: var(--gold, #f4c76b); color: #1b1408; font-weight: 700; font-size: 1.05rem; cursor: pointer; }
+    .cp-verse { border: 1px solid rgba(246,241,231,0.1); border-radius: 12px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+    .cp-verse.off textarea { opacity: 0.45; }
+    .cp-verse-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.8rem; color: var(--muted); }
+    .cp-verse-toggle { min-height: 56px; min-width: 132px; border-radius: 12px; border: 1px solid var(--emerald, #6ee7b7); background: rgba(110,231,183,0.12); color: var(--emerald, #6ee7b7); font: inherit; font-weight: 600; cursor: pointer; }
+    .cp-verse-toggle[aria-pressed='false'] { border-color: rgba(246,241,231,0.2); background: transparent; color: var(--muted); }
+    .cp-verse textarea { min-height: 120px; font-size: 1rem; }
+    .cp-editor-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .cp-editor-actions .btn { flex: 1 1 140px; min-height: 48px; }
     .cp-toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
     .cp-toolbar .input { margin-bottom: 0; flex: 1; min-width: 180px; height: 38px; font-size: 0.86rem; }
     .cp-filters { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -90,6 +102,63 @@ function injectStyles() {
     .cp-status.ok { color: var(--emerald, #6ee7b7); }
   `;
   document.head.appendChild(style);
+}
+
+/** Split one verse text on blank lines (a pasted or OCR'd block may hold several verses). */
+export function splitVerseText(text) {
+  return String(text || '')
+    .replace(/\r\n?/g, '\n')
+    .split(/\n[ \t]*\n+/)
+    .map((v) => v.trim())
+    .filter(Boolean);
+}
+
+/**
+ * REQ-photo step 2: OCR text → draft. The first line is the title when it is short and more lines follow (and no
+ * title was typed yet); the rest is split into verses on blank lines.
+ */
+export function ocrToDraft(raw, { hasTitle = false } = {}) {
+  const text = normalizeOcrText(raw);
+  if (!text) return { title: '', verses: [] };
+  const lines = text.split('\n');
+  if (!hasTitle && lines.length > 1 && lines[0].length <= 80 && lines[1] !== undefined) {
+    return { title: lines[0], verses: splitVerseText(lines.slice(1).join('\n')) };
+  }
+  return { title: '', verses: splitVerseText(text) };
+}
+
+// The draft survives a reload or a phone call (REQ-photo step 2). Only on this admin device; the photo itself is never
+// stored or uploaded (OCR runs in the browser).
+export const DRAFT_KEY = 'cantare_carol_draft_v1';
+export function saveDraft(storage, draft) {
+  try {
+    const empty = !draft.title.trim() && !draft.refrain.trim() && draft.verses.every((v) => !v.text.trim());
+    if (empty) storage.removeItem(DRAFT_KEY);
+    else storage.setItem(DRAFT_KEY, JSON.stringify(draft));
+  } catch {
+    /* private mode or full: the draft lives in the page only */
+  }
+}
+export function loadDraft(storage) {
+  try {
+    const d = JSON.parse(storage.getItem(DRAFT_KEY) || 'null');
+    if (!d || !Array.isArray(d.verses)) return null;
+    return {
+      editingId: typeof d.editingId === 'string' ? d.editingId : null,
+      title: String(d.title || ''),
+      refrain: String(d.refrain || ''),
+      verses: d.verses.map((v) => ({ text: String(v?.text || ''), active: v?.active !== false })),
+    };
+  } catch {
+    return null;
+  }
+}
+export function clearDraft(storage) {
+  try {
+    storage.removeItem(DRAFT_KEY);
+  } catch {
+    /* ignore */
+  }
 }
 
 export function mountCarolsAdmin(container, opts = {}) {
@@ -136,7 +205,11 @@ export function mountCarolsAdmin(container, opts = {}) {
           </div>
 
           <div class="cp-ocr-box" id="cp-ocr-drop">
-            <div class="cp-ocr-row">
+            <label class="cp-ocr-phone">
+              📷 Zrób zdjęcie tekstu
+              <input type="file" id="cp-ocr-camera" accept="image/*" capture="environment" hidden />
+            </label>
+            <div class="cp-ocr-row cp-ocr-laptop">
               <label class="btn btn-gold" style="height:34px;font-size:0.8rem;margin:0;cursor:pointer;">
                 📷 Skanuj ze zdjęcia (OCR · PL)
                 <input type="file" id="cp-ocr-file" accept="image/*" hidden />
@@ -155,8 +228,8 @@ export function mountCarolsAdmin(container, opts = {}) {
           </div>
 
           <div>
-            <label for="cp-verses">Tekst zwrotek (oddziel zwrotki pustą linią)</label>
-            <textarea id="cp-verses" class="cp-textarea" placeholder="Pierwszy wers zwrotki 1&#10;Drugi wers zwrotki 1&#10;&#10;Pierwszy wers zwrotki 2&#10;Drugi wers zwrotki 2" required></textarea>
+            <label>Zwrotki (pusta linia dzieli zwrotkę; śpiewane są tylko aktywne)</label>
+            <div id="cp-verse-list" style="display:flex;flex-direction:column;gap:8px;"></div>
           </div>
 
           <div>
@@ -164,9 +237,10 @@ export function mountCarolsAdmin(container, opts = {}) {
             <textarea id="cp-refrain" class="cp-textarea" style="min-height:64px;" placeholder="Opcjonalny refren…"></textarea>
           </div>
 
-          <div style="display:flex;gap:8px;">
-            <button type="submit" class="btn btn-gold" id="cp-btn-save" style="flex:1;height:40px;">Zapisz kolędę</button>
-            <button type="button" class="btn btn-ghost" id="cp-btn-reset" style="height:40px;">Wyczyść</button>
+          <div class="cp-editor-actions">
+            <button type="submit" class="btn btn-gold" id="cp-btn-save">Zapisz</button>
+            <button type="button" class="btn btn-gold" id="cp-btn-save-playlist">Zapisz i dodaj do playlisty</button>
+            <button type="button" class="btn btn-ghost" id="cp-btn-reset">Wyczyść</button>
           </div>
           <div class="cp-status" id="cp-save-status"></div>
         </form>
@@ -182,7 +256,9 @@ export function mountCarolsAdmin(container, opts = {}) {
   const headingEl = root.querySelector('#cp-editor-heading');
   const editingIdEl = root.querySelector('#cp-editing-id');
   const titleEl = root.querySelector('#cp-title');
-  const versesEl = root.querySelector('#cp-verses');
+  const verseListEl = root.querySelector('#cp-verse-list');
+  const ocrCameraEl = root.querySelector('#cp-ocr-camera');
+  const btnSavePlaylist = root.querySelector('#cp-btn-save-playlist');
   const refrainEl = root.querySelector('#cp-refrain');
   const saveStatusEl = root.querySelector('#cp-save-status');
   const btnNew = root.querySelector('#cp-btn-new');
@@ -196,17 +272,82 @@ export function mountCarolsAdmin(container, opts = {}) {
   let carols = [];
   let filterMode = 'active';
   let editingId = null;
-  let editorBaseline = { title: '', verses: '', refrain: '' };
   let ocrBusy = false;
+  let verseCards = []; // [{text, active}] mirrored from the textareas
+
+  // ---- verse cards (REQ-photo step 2/3): one big textarea per verse, the „aktywna” toggle above it ----
+  function readCards() {
+    verseCards = [...verseListEl.querySelectorAll('.cp-verse')].map((el) => ({
+      text: el.querySelector('textarea').value,
+      active: el.querySelector('.cp-verse-toggle').getAttribute('aria-pressed') !== 'false',
+    }));
+    return verseCards;
+  }
+  function renderCards(cards) {
+    const list = cards.length ? cards : [{ text: '', active: true }];
+    verseListEl.replaceChildren(
+      ...list.map((v, i) => {
+        const card = document.createElement('div');
+        card.className = `cp-verse${v.active ? '' : ' off'}`;
+        const head = document.createElement('div');
+        head.className = 'cp-verse-head';
+        const label = document.createElement('span');
+        label.textContent = `Zwrotka ${i + 1}`;
+        const toggle = document.createElement('button');
+        toggle.type = 'button';
+        toggle.className = 'cp-verse-toggle';
+        toggle.setAttribute('aria-pressed', String(v.active));
+        toggle.textContent = v.active ? '✓ aktywna' : 'wyłączona';
+        head.append(label, toggle);
+        const ta = document.createElement('textarea');
+        ta.className = 'cp-textarea';
+        ta.value = v.text;
+        ta.setAttribute('aria-label', `Zwrotka ${i + 1}`);
+        card.append(head, ta);
+        return card;
+      })
+    );
+    readCards();
+  }
+  function editorState() {
+    return { editingId, title: titleEl.value, refrain: refrainEl.value, verses: readCards() };
+  }
+  let editorBaseline = JSON.stringify({ title: '', refrain: '', verses: [{ text: '', active: true }] });
+  const snapshot = (st) => JSON.stringify({ title: st.title, refrain: st.refrain, verses: st.verses });
 
   function syncCarolsDirty() {
-    const dirty =
-      ocrBusy ||
-      titleEl.value !== editorBaseline.title ||
-      versesEl.value !== editorBaseline.verses ||
-      refrainEl.value !== editorBaseline.refrain;
-    setAdminDirty('carols', dirty);
+    const st = editorState();
+    const changed = snapshot(st) !== editorBaseline;
+    setAdminDirty('carols', ocrBusy || changed);
+    if (changed) saveDraft(localStorage, st);
+    else clearDraft(localStorage);
   }
+  verseListEl.addEventListener('click', (e) => {
+    const tg = e.target.closest('.cp-verse-toggle');
+    if (!tg) return;
+    const on = tg.getAttribute('aria-pressed') === 'false';
+    const cards = readCards();
+    if (!on && cards.filter((c) => c.active && c.text.trim()).length <= 1) {
+      setStatus(saveStatusEl, 'Co najmniej jedna zwrotka musi zostać aktywna.', 'err');
+      return;
+    }
+    tg.setAttribute('aria-pressed', String(on));
+    tg.textContent = on ? '✓ aktywna' : 'wyłączona';
+    tg.closest('.cp-verse').classList.toggle('off', !on);
+    syncCarolsDirty();
+  });
+  verseListEl.addEventListener('input', syncCarolsDirty);
+  // A blank line inside a verse makes a new verse when the field is left (paste of a whole carol, OCR edits).
+  verseListEl.addEventListener('focusout', (e) => {
+    if (!e.target.matches('textarea')) return;
+    const cards = readCards();
+    if (!cards.some((c) => splitVerseText(c.text).length > 1)) return;
+    renderCards(cards.flatMap((c) => {
+      const parts = splitVerseText(c.text);
+      return parts.length > 1 ? parts.map((text) => ({ text, active: c.active })) : [c];
+    }));
+    syncCarolsDirty();
+  });
 
   function setStatus(el, text, cls = '') {
     el.textContent = text;
@@ -218,9 +359,10 @@ export function mountCarolsAdmin(container, opts = {}) {
     headingEl.textContent = 'Dodaj nową kolędę';
     editingIdEl.textContent = '';
     titleEl.value = '';
-    versesEl.value = '';
+    renderCards([]);
     refrainEl.value = '';
-    editorBaseline = { title: '', verses: '', refrain: '' };
+    editorBaseline = snapshot(editorState());
+    clearDraft(localStorage);
     setStatus(saveStatusEl, '');
     syncCarolsDirty();
   }
@@ -230,10 +372,11 @@ export function mountCarolsAdmin(container, opts = {}) {
     headingEl.textContent = `Edycja: ${c.title}`;
     editingIdEl.textContent = `#${c.n} · ${c.id}`;
     titleEl.value = c.title || '';
-    versesEl.value = versesToText(c.verses);
+    const off = new Set(Array.isArray(c.inactive) ? c.inactive : []);
+    renderCards((c.verses || []).map((v, i) => ({ text: Array.isArray(v) ? v.join('\n') : String(v || ''), active: !off.has(i) })));
     refrainEl.value = Array.isArray(c.refrain) ? c.refrain.join('\n') : '';
-    editorBaseline = { title: titleEl.value, verses: versesEl.value, refrain: refrainEl.value };
-    setStatus(saveStatusEl, 'Wprowadź poprawki i kliknij „Zapisz kolędę”.');
+    editorBaseline = snapshot(editorState());
+    setStatus(saveStatusEl, 'Wprowadź poprawki i kliknij „Zapisz”.');
     syncCarolsDirty();
     titleEl.focus();
   }
@@ -286,9 +429,10 @@ export function mountCarolsAdmin(container, opts = {}) {
         : c.source === 'custom'
           ? '<span class="cp-badge cp-badge-custom">Własna</span>'
           : '<span class="cp-badge">koledy.eu</span>';
+    const toPlaylist = c.hidden ? '' : `<button type="button" class="cp-sm-btn" data-act="playlist" data-id="${esc(c.id)}">+ do playlisty</button>`;
     const actions = c.protected
-      ? '<span style="font-size:0.72rem;color:var(--muted);">Chroniona</span>'
-      : `
+      ? `<span style="font-size:0.72rem;color:var(--muted);">Chroniona</span>${toPlaylist}`
+      : `${toPlaylist}
         <button type="button" class="cp-sm-btn" data-act="edit" data-id="${esc(c.id)}">Edytuj</button>
         ${
           c.hidden
@@ -304,7 +448,7 @@ export function mountCarolsAdmin(container, opts = {}) {
           <div class="cp-row-sub">
             <span>#${c.n}</span>
             ${badge}
-            ${c.versesCount ? `<span>${c.versesCount} zwr.</span>` : ''}
+            ${c.versesCount ? `<span>${c.inactive?.length ? `${c.versesCount - c.inactive.length} z ${c.versesCount}` : c.versesCount} zwr.</span>` : ''}
             ${c.hidden ? '<span>(ukryta)</span>' : ''}
           </div>
           ${hit && hit.snippet.text ? '<div class="cp-row-snip"></div>' : ''}
@@ -394,28 +538,24 @@ export function mountCarolsAdmin(container, opts = {}) {
       const result = await worker.recognize(file);
       await worker.terminate();
 
-      const text = normalizeOcrText(result?.data?.text || '');
-      if (!text) {
+      const draft = ocrToDraft(result?.data?.text || '', { hasTitle: Boolean(titleEl.value.trim()) });
+      if (!draft.title && !draft.verses.length) {
         setStatus(ocrStatusEl, 'Nie rozpoznano tekstu na zdjęciu. Spróbuj wyraźniejszego ujęcia.', 'err');
         return;
       }
 
-      // Populate editor for admin review/correction before saving
-      const lines = text.split('\n');
-      if (!titleEl.value.trim() && lines.length > 1 && lines[0].length <= 80) {
-        titleEl.value = lines[0];
-        versesEl.value = lines.slice(1).join('\n').trim();
-      } else {
-        versesEl.value = versesEl.value.trim() ? `${versesEl.value.trim()}\n\n${text}` : text;
-      }
+      // The draft: editable, nothing published until „Zapisz”.
+      if (draft.title) titleEl.value = draft.title;
+      const kept = readCards().filter((c) => c.text.trim());
+      renderCards(kept.concat(draft.verses.map((text) => ({ text, active: true }))));
       ocrProgressBar.style.width = '100%';
-      setStatus(ocrStatusEl, 'Rozpoznano tekst — sprawdź polskie znaki poniżej i kliknij „Zapisz kolędę”.', 'ok');
-      versesEl.focus();
+      setStatus(ocrStatusEl, 'Rozpoznano tekst — popraw polskie znaki, wybierz aktywne zwrotki i kliknij „Zapisz”.', 'ok');
     } catch (err) {
       setStatus(ocrStatusEl, `Błąd OCR: ${err.message}`, 'err');
     } finally {
       ocrBusy = false;
       ocrFileEl.value = '';
+      ocrCameraEl.value = '';
       syncCarolsDirty();
     }
   }
@@ -442,6 +582,11 @@ export function mountCarolsAdmin(container, opts = {}) {
 
     if (act === 'edit') {
       loadIntoEditor(found);
+      return;
+    }
+
+    if (act === 'playlist') {
+      addToPlaylist(found.id, found.title, btn);
       return;
     }
 
@@ -478,17 +623,32 @@ export function mountCarolsAdmin(container, opts = {}) {
   });
 
   titleEl.addEventListener('input', syncCarolsDirty);
-  versesEl.addEventListener('input', syncCarolsDirty);
   refrainEl.addEventListener('input', syncCarolsDirty);
 
-  formEl.addEventListener('submit', async (e) => {
-    e.preventDefault();
+  // REQ-photo step 4: the playlist itself is fable's (admin.js listens and answers with 'cantare:playlist-added').
+  let playlistNoteEl = null;
+  function addToPlaylist(id, title, nearEl) {
+    playlistNoteEl = nearEl;
+    window.dispatchEvent(new CustomEvent('cantare:playlist-add', { detail: { id, title } }));
+  }
+  window.addEventListener('cantare:playlist-added', (e) => {
+    const d = e.detail || {};
+    setStatus(saveStatusEl, d.message || '', d.ok === false ? 'err' : 'ok');
+    if (playlistNoteEl && playlistNoteEl.isConnected && playlistNoteEl.dataset.act === 'playlist') {
+      playlistNoteEl.textContent = d.ok === false ? '+ do playlisty' : '✓ na playliście';
+    }
+    playlistNoteEl = null;
+  });
+
+  async function saveCarol(thenPlaylist) {
     setStatus(saveStatusEl, 'Zapisuję…');
     try {
+      const parts = readCards().flatMap((c) => splitVerseText(c.text).map((text) => ({ text, active: c.active })));
       const payload = {
         ...(editingId ? { id: editingId } : {}),
         title: titleEl.value.trim(),
-        verses: versesEl.value,
+        verses: parts.map((p) => p.text),
+        active: parts.map((p) => p.active),
         refrain: refrainEl.value.trim() || undefined,
       };
       const res = await fetch('/api/admin/carols', {
@@ -503,9 +663,17 @@ export function mountCarolsAdmin(container, opts = {}) {
       await refresh();
       opts.onChanged?.(data.pack);
       notifyAdminSaved('carols');
+      if (thenPlaylist) addToPlaylist(data.carol.id, data.carol.title, null);
     } catch (err) {
-      setStatus(saveStatusEl, `Błąd: ${err.message}`, 'err');
+      setStatus(saveStatusEl, err.message === 'NO_ACTIVE_VERSE' ? 'Co najmniej jedna zwrotka musi zostać aktywna.' : `Błąd: ${err.message}`, 'err');
     }
+  }
+  formEl.addEventListener('submit', (e) => {
+    e.preventDefault();
+    saveCarol(false);
+  });
+  btnSavePlaylist.addEventListener('click', () => {
+    if (formEl.reportValidity()) saveCarol(true);
   });
 
   btnNew.addEventListener('click', () => {
@@ -516,6 +684,10 @@ export function mountCarolsAdmin(container, opts = {}) {
 
   ocrFileEl.addEventListener('change', () => {
     const f = ocrFileEl.files?.[0];
+    if (f) runOcrOnFile(f);
+  });
+  ocrCameraEl.addEventListener('change', () => {
+    const f = ocrCameraEl.files?.[0];
     if (f) runOcrOnFile(f);
   });
 
@@ -540,6 +712,21 @@ export function mountCarolsAdmin(container, opts = {}) {
       }
     }
   });
+
+  // A draft left by a reload, a crash or a phone call comes back as it was.
+  const saved = loadDraft(localStorage);
+  renderCards(saved ? saved.verses : []);
+  if (saved) {
+    editingId = saved.editingId;
+    titleEl.value = saved.title;
+    refrainEl.value = saved.refrain;
+    if (editingId) {
+      headingEl.textContent = `Edycja: ${saved.title}`;
+      editingIdEl.textContent = editingId;
+    }
+    setStatus(saveStatusEl, 'Przywrócono niezapisany szkic. Nic nie zostało opublikowane.', 'ok');
+  }
+  syncCarolsDirty();
 
   refresh();
   return { refresh, resetEditor };
