@@ -15,3 +15,7 @@ Scope:
 - Passages: Łk 2,1–20; Mt 1,18–25; Mt 2,1–12; J 1,1–14.
 - Text: copyright matters. Biblia Tysiąclecia is under copyright. A public-domain Polish translation is needed (Wujek 1599/1923 or Gdańska); the owner decides. Prepare with Wujek, modernised spelling only. The text goes in the cached pack: no extra requests.
 - Nothing else (standing rules: ask before adding; no voids).
+
+## Owner answer (15:29)
+"Niech dzielenie się zostanie": „Podziel się” stays visible on the Gospel screen. „Zainstaluj” is hidden there. The people count and the connection dot stay.
+Still open: the translation (default: Wujek, modernised spelling) and whether to add Łk 1,26–38 (default: not added).
