@@ -29,3 +29,6 @@ Hide the „Przenieś moją aplikację na inne urządzenie” UI everywhere: wai
 
 ## Owner answers (16:19): "B tak / C teraz co jest."
 b = YES: „Zakończ kolędowanie” stops a playing song for everyone at the same scheduled instant. c = release now what is ready (0.17.9, without Gospel). Gospel = 0.17.10.
+
+## Owner (17:0x): "go with Original Spelling"
+Łk 2,14 keeps „dobrej wolej” (no grammar change). Whether to drop the spelling modernisation altogether (é, Józeph, Bethlehem…) has been asked; until he answers, it stays as built.
