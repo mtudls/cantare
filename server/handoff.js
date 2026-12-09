@@ -43,6 +43,10 @@ export function createTickets() {
     revokeBorrow() {
       for (const [t, e] of tickets) if (e.kind === 'borrow') tickets.delete(t);
     },
+    /** Drop every open ticket, owner codes included (admin reclaim). */
+    revokeAll() {
+      tickets.clear();
+    },
   };
 }
 

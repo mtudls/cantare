@@ -249,7 +249,7 @@ export function mountSessionAdmin(root, { getAuthHeaders, onUnauthorized } = {})
   $('ss-reclaim').addEventListener('click', async () => {
     try {
       render(await api('/api/admin/reclaim', 'POST', {}));
-      say('ss-owner-msg', 'Prowadzenie wróciło do właściciela.');
+      say('ss-owner-msg', 'Odebrano. Nikt nie prowadzi, dopóki ktoś nie użyje nowego kodu „Ustaw prowadzącego”.');
     } catch (e) {
       say('ss-owner-msg', e.message, true);
     }
