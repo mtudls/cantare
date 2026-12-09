@@ -347,6 +347,49 @@
         line-height: 1.45;
         padding-top: 10px;
       }
+      .phone-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(6, 8, 13, 0.78);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        z-index: 40;
+      }
+      .phone-card {
+        width: 100%;
+        max-width: 340px;
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 20px;
+        padding: 22px;
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 14px;
+      }
+      .phone-card h2 {
+        margin: 0;
+        font-family: 'Cormorant Garamond', Georgia, serif;
+        font-size: 1.5rem;
+        color: var(--gold-bright);
+      }
+      .phone-qr {
+        width: 220px;
+        height: 220px;
+        background: #0b0e14;
+        border-radius: 12px;
+        padding: 10px;
+      }
+      .phone-qr svg { width: 100%; height: 100%; }
+      .phone-link {
+        color: var(--gold);
+        font-size: 0.82rem;
+        word-break: break-all;
+        text-decoration: underline;
+      }
     </style>
   </head>
   <body>
@@ -382,6 +425,7 @@
           <a id="btn-enter-root" href="/" class="btn btn-gold">
             ✦ Wejdź jako Założyciel (N-0001)
           </a>
+          <button type="button" id="btn-admin-phone" class="btn btn-ghost">Przejdź na telefon</button>
           <button type="button" id="btn-logout" class="btn btn-ghost">Wyloguj</button>
         </div>
       </header>
@@ -503,6 +547,15 @@
       </div>
       <div class="tab-page" data-page="labels" hidden>
         <section class="pane" id="labels-panel" aria-label="Etykiety"></section>
+      </div>
+    </div>
+
+    <div id="phone-modal" class="phone-backdrop" hidden>
+      <div class="phone-card" role="dialog" aria-modal="true" aria-labelledby="phone-modal-title">
+        <h2 id="phone-modal-title">Przejdź na telefon</h2>
+        <div id="phone-qr" class="phone-qr"></div>
+        <a id="phone-modal-link" class="phone-link" href="#"></a>
+        <p id="phone-modal-err" class="err" hidden></p>
       </div>
     </div>
 

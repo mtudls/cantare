@@ -1,8 +1,10 @@
 // Admin phone QR handoff tests (owner request 12:58): single use, expiry, replacement invalidation, phone login.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { startServer, json } from './helpers.js';
 import * as adminAuth from '../server/admin-auth.js';
+import { DEFAULT_LABELS } from '../public/js/labels.js';
 
 const PIN = '739104';
 
@@ -143,4 +145,19 @@ test('AQ1 HTTP expiry: token rejected after TTL elapses', async () => {
   } finally {
     await srv.stop();
   }
+});
+
+test('AQ2 UI: editable label admin.phone, dialog shows only QR + link (no extra buttons), URL stripped on claim', () => {
+  assert.equal(DEFAULT_LABELS['admin.phone'], 'Przejdź na telefon');
+  const html = fs.readFileSync(new URL('../public/admin.html', import.meta.url), 'utf8');
+  const js = fs.readFileSync(new URL('../public/js/admin.js', import.meta.url), 'utf8');
+  assert.match(html, /id="btn-admin-phone"/);
+  const modalMatch = /<div id="phone-modal"[\s\S]*?<\/div>\s*<\/div>/.exec(html);
+  assert.ok(modalMatch, 'phone-modal present');
+  assert(!/<button\b/.test(modalMatch[0]), 'phone modal must have no buttons inside (only QR and link)');
+  assert.match(modalMatch[0], /id="phone-qr"/);
+  assert.match(modalMatch[0], /id="phone-modal-link"/);
+  assert.match(js, /t\('admin\.phone'\)/);
+  assert.match(js, /u\.searchParams\.delete\('t'\)/);
+  assert.match(js, /history\.replaceState/);
 });

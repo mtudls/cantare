@@ -157,6 +157,7 @@ export const DEFAULT_LABELS = {
   'admin.assign': 'Ustaw jako prowadzącego',
   'admin.assign.done': 'Prowadzi teraz ta osoba.',
   'admin.assign.offline': 'Ten telefon nie jest teraz połączony.',
+  'admin.phone': 'Przejdź na telefon',
   'admin.reclaim.done': 'Odebrano. Nikt nie prowadzi, dopóki ktoś nie użyje nowego kodu „Ustaw prowadzącego”.',
 
   'error.generic': 'Wystąpił błąd.',

@@ -14,7 +14,13 @@ const pinInput = $('admin-pin-input');
 const authErr = $('auth-err');
 const liveStatus = $('live-status');
 const btnEnterRoot = $('btn-enter-root');
+const btnAdminPhone = $('btn-admin-phone');
 const btnLogout = $('btn-logout');
+const phoneModal = $('phone-modal');
+const phoneModalTitle = $('phone-modal-title');
+const phoneQr = $('phone-qr');
+const phoneModalLink = $('phone-modal-link');
+const phoneModalErr = $('phone-modal-err');
 
 const sTotal = $('s-total');
 const sOnline = $('s-online');
@@ -133,9 +139,17 @@ fetch('/api/config')
     if (!cfg?.labels) return;
     setLabelOverrides(cfg.labels);
     showHolderLegend();
+    applyPhoneLabel();
     if (lastGraph) renderGraph(lastGraph);
   })
   .catch(() => {});
+
+function applyPhoneLabel() {
+  const lbl = t('admin.phone');
+  if (btnAdminPhone) btnAdminPhone.textContent = lbl;
+  if (phoneModalTitle) phoneModalTitle.textContent = lbl;
+}
+applyPhoneLabel();
 
 // G8 (owner request 12:42): the device that conducts now is marked in the tree. Null when nobody conducts.
 let holderId = null;
@@ -424,7 +438,82 @@ btnLogout.addEventListener('click', () => {
   pinInput.value = '';
 });
 
-if (adminToken()) {
+// ==================== ADMIN PHONE QR HANDOFF ====================
+async function openAdminPhoneQr() {
+  if (!adminToken() || !phoneModal) return;
+  applyPhoneLabel();
+  phoneQr.innerHTML = '';
+  phoneModalLink.textContent = '';
+  phoneModalLink.removeAttribute('href');
+  phoneModalLink.hidden = true;
+  phoneModalErr.hidden = true;
+  phoneModal.hidden = false;
+  try {
+    const [res, qr] = await Promise.all([
+      fetch('/api/admin/handoff', { method: 'POST', headers: authHeaders() }),
+      import('./qr.js'),
+    ]);
+    if (res.status === 401) {
+      phoneModal.hidden = true;
+      return forceLogin();
+    }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.path) throw new Error(data.error || `Błąd ${res.status}`);
+    const url = `${window.location.origin}${data.path}`;
+    phoneQr.innerHTML = qr.renderQrSvg(url, { fg: '#f6f1e7', label: t('admin.phone') });
+    phoneModalLink.href = url;
+    phoneModalLink.textContent = url;
+    phoneModalLink.hidden = false;
+  } catch (err) {
+    phoneModalErr.textContent = err.message || 'Nie udało się utworzyć kodu.';
+    phoneModalErr.hidden = false;
+  }
+}
+
+btnAdminPhone?.addEventListener('click', openAdminPhoneQr);
+phoneModal?.addEventListener('click', (e) => {
+  if (e.target === phoneModal) phoneModal.hidden = true;
+});
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && phoneModal && !phoneModal.hidden) phoneModal.hidden = true;
+});
+
+async function claimAdminHandoff(code) {
+  try {
+    const u = new URL(window.location.href);
+    u.searchParams.delete('t');
+    history.replaceState(null, '', u.pathname + u.search + u.hash);
+  } catch {
+    /* ignore */
+  }
+  try {
+    const res = await fetch('/api/admin/handoff/claim', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.token) {
+      if (!adminToken()) {
+        authErr.textContent = 'Ten kod wygasł albo został już użyty.';
+        authErr.hidden = false;
+      } else {
+        connectAdminWs();
+      }
+      return;
+    }
+    localStorage.setItem(ADMIN_TOKEN_STORAGE, data.token);
+    authErr.hidden = true;
+    connectAdminWs();
+  } catch {
+    if (adminToken()) connectAdminWs();
+  }
+}
+
+const initialHandoffCode = new URLSearchParams(window.location.search).get('t');
+if (initialHandoffCode) {
+  claimAdminHandoff(initialHandoffCode);
+} else if (adminToken()) {
   connectAdminWs();
 }
 
