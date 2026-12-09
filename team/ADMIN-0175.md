@@ -37,3 +37,7 @@ neon: `server/admin-auth.js`, top bar in `admin.html`/`admin.js`. opus: `server/
 
 ## OWNER QUESTIONS
 1. „Przejmij prowadzenie” is built as ONE tap, as requested. A stray tap takes the song from the conductor in front of everyone. Do you want a second tap to confirm („Na pewno? Stuknij jeszcze raz”, 3 s)? Not built unless you say yes; it does not block the build.
+
+## OWNER ANSWERS (13:08)
+1. YES: „Przejmij prowadzenie” needs a second tap to confirm („Na pewno? Stuknij jeszcze raz”, 3 s), as an editable label.
+2. Release 0.17.5 approved: the coordinator deploys right after the GO.
