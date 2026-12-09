@@ -250,6 +250,10 @@ test('T4 the move sheet loads on demand; the key is gone from the singer path', 
   assert(!/function openMoveSheet/.test(shell), 'sheet code is not in the bundle');
   assert(!/transferCode|recover_account|wait-key|btn-toggle-transfer/.test(shell + read('public/index.html')));
   assert(read('public/sw.js').includes("'/js/move-sheet.js'"));
+  // owner, item 6: the link is on the waiting screen only, never on the singing screen
+  const html = read('public/index.html');
+  assert.equal((html.match(/data-move-app/g) || []).length, 1);
+  assert(/<main id="wait-view"[\s\S]*data-move-app[\s\S]*<\/main>\s*<!-- =+ STAGE VIEW/.test(html), 'link sits in the waiting view');
   const { DEFAULT_LABELS } = await import('../public/js/labels.js');
   assert.equal(DEFAULT_LABELS['move.open'], 'Przenieś moją aplikację na inne urządzenie');
   assert.equal(DEFAULT_LABELS['moved.title'], 'Aplikacja przeniesiona na inne urządzenie');

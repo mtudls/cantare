@@ -1640,14 +1640,13 @@ function clearOutbox() {
 }
 
 // ==================== DEVICE MOVE (REQ-transfer) ====================
-// The discreet „Przenieś moją aplikację…” link in the singer's footer (waiting screen, or the stage dock between
-// songs; never while a carol plays).
+// The discreet „Przenieś moją aplikację…” link: on the waiting screen only (owner, item 6: not on the singing screen).
 // Its sheet loads on the first tap.
 const moveLinks = Array.from(document.querySelectorAll('[data-move-app]'));
-/** Shown to a real member; on the stage only while no carol plays. */
+/** Shown to a real member. The sheet never stays over the singing screen once a carol plays. */
 function updateMoveLinks() {
   const off = !memberProfile || memberProfile.provisional;
-  for (const b of moveLinks) b.hidden = off || (roomState.isPlaying && !b.closest('#wait-view'));
+  for (const b of moveLinks) b.hidden = off;
   if (roomState.isPlaying) {
     const sheet = document.querySelector('.move-sheet');
     if (sheet && !stageView.hidden) sheet.hidden = true; // the move sheet never stays over a song

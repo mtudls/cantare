@@ -52,35 +52,26 @@ const adm = await (await fetch(srv.base + '/api/admin/graph', { headers: { 'x-ad
 const rootWs = await srv.openWs(); rootWs.send(JSON.stringify({ type: 'auth_member', memberToken: adm.rootMemberToken }));
 const rootProfile = (await rootWs.nextMsg((m) => m.type === 'member_authed')).profile; rootWs.close();
 
+// Outside the scheduled time singers wait on the waiting screen, where the link lives (owner, item 6).
+await fetch(srv.base + '/api/admin/session', { method: 'POST', headers: { 'x-admin-key': 'smoke-key', 'Content-Type': 'application/json' }, body: JSON.stringify({ startAt: Date.now() + 3600e3, endAt: Date.now() + 7200e3 }) });
 const A = await page('old-phone');
 await A.go('/q/' + rootProfile.qrToken); await sleep(400);
 await A.ev(`document.getElementById('gate-name-input').value='Kasia'`); await A.click('#btn-gate-enter'); await sleep(2500);
 const n0 = await nodes();
 const idA = await A.ev(`document.getElementById('wait-member').textContent`);
-check('old phone: singer in the kolędowanie', JSON.parse(await A.state()).stage, idA);
-check('discreet link visible on the stage between songs', await vis(A, '#follower-dock [data-move-app]'));
+check('old phone: singer on the waiting screen', JSON.parse(await A.state()).wait, idA);
+check('discreet link visible on the waiting screen', await vis(A, '#wait-view [data-move-app]'));
+check('no move link on the singing screen', !(await A.ev(`!!document.querySelector('#stage-view [data-move-app]')`)));
 check('no 12-letter key anywhere', !(await A.ev(`document.body.innerText`)).match(/[A-Z]{4}-[A-Z]{4}-[A-Z]{4}|Klucz konta/));
-check('link is a 48 px touch target', (await A.ev(`document.querySelector('#follower-dock [data-move-app]').getBoundingClientRect().height`)) >= 48);
-// a WS conductor plays: the link disappears from the singer's stage during the song, comes back on pause
-const cond = await srv.openWs();
-cond.send(JSON.stringify({ type: 'auth_member', memberToken: adm.rootMemberToken })); await cond.nextMsg((m) => m.type === 'member_authed');
-const ot = await (await fetch(srv.base + '/api/admin/owner-ticket', { method: 'POST', headers: { 'x-admin-key': 'smoke-key' } })).json();
-cond.send(JSON.stringify({ type: 'handoff_claim', ticket: ot.ticket })); await cond.nextMsg((m) => m.type === 'session_joined' && m.ownerToken);
-cond.send(JSON.stringify({ type: 'leader_action', action: 'play', beat: 0 })); await sleep(3500);
-check('link hidden while a carol plays', !(await vis(A, '#follower-dock [data-move-app]')), JSON.parse(await A.state()).active || '');
-await A.shot('49-singing-no-link');
-cond.send(JSON.stringify({ type: 'leader_action', action: 'pause' })); await sleep(800);
-check('link back after pause', await vis(A, '#follower-dock [data-move-app]'));
-const cls = await A.ev(`new Promise(r=>{let v=0;new PerformanceObserver(l=>{for(const e of l.getEntries()) if(!e.hadRecentInput) v+=e.value}).observe({type:'layout-shift',buffered:true}); setTimeout(()=>r(v),100)})`);
-log('CLS so far (old phone)', cls);
+check('link is a 48 px touch target', (await A.ev(`document.querySelector('#wait-view [data-move-app]').getBoundingClientRect().height`)) >= 48);
 log('sheet loaded before tap', await A.ev(`performance.getEntriesByType('resource').some(r=>r.name.includes('move-sheet'))`));
-log('tap', await A.click('#follower-dock [data-move-app]')); await sleep(800);
+log('tap', await A.click('#wait-view [data-move-app]')); await sleep(800);
 check('sheet open with a QR code', await vis(A, '.move-sheet') && (await A.ev(`!!document.querySelector('.move-sheet .move-qr svg')`)));
 const url1 = await A.ev(`document.querySelector('.move-sheet .move-link-url').textContent`);
 check('link is /m/<token> on this origin', url1.startsWith(srv.base + '/m/'), url1);
 await A.shot('50-move-sheet');
 await A.click('.move-sheet .icon-btn'); await sleep(200);
-await A.click('#follower-dock [data-move-app]'); await sleep(800);
+await A.click('#wait-view [data-move-app]'); await sleep(800);
 const url2 = await A.ev(`document.querySelector('.move-sheet .move-link-url').textContent`);
 check('reopening makes a new link', url2 !== url1 && url2.startsWith(srv.base + '/m/'));
 

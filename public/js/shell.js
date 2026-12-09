@@ -3954,7 +3954,7 @@ function clearOutbox() {
 const moveLinks = Array.from(document.querySelectorAll('[data-move-app]'));
 function updateMoveLinks() {
   const off = !memberProfile || memberProfile.provisional;
-  for (const b of moveLinks) b.hidden = off || (roomState.isPlaying && !b.closest('#wait-view'));
+  for (const b of moveLinks) b.hidden = off;
   if (roomState.isPlaying) {
     const sheet = document.querySelector('.move-sheet');
     if (sheet && !stageView.hidden) sheet.hidden = true; // the move sheet never stays over a song

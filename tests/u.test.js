@@ -57,9 +57,7 @@ test('U2: v1 shell has no codes, no lobby, and no singer controls', () => {
     assert(!app.includes(gone), `${gone} still in app.js`);
   }
   const followerDock = /<footer id="follower-dock"[\s\S]*?<\/footer>/.exec(html)[0];
-  // REQ-transfer: the discreet „Przenieś moją aplikację…” link is the only exception (hidden while a song plays).
-  const withoutMove = followerDock.replace(/<button type="button" class="move-app-link move-app-stage" data-move-app hidden[^>]*>[^<]*<\/button>/, '');
-  assert(!/<button|<input|<a /.test(withoutMove), 'singer footer must have no controls');
+  assert(!/<button|<input|<a /.test(followerDock), 'singer footer must have no controls');
   assert(/id="conductor-header-actions" hidden/.test(html), 'header actions start hidden');
   assert(/id="btn-open-songbook"[^>]*hidden/.test(html), 'songbook button exists only for the conductor');
   // Every control on the stage (outside the follower dock) starts hidden: a singer's stage has zero buttons.

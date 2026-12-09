@@ -1228,18 +1228,6 @@ body {
   cursor: pointer;
 }
 
-.follower-dock {
-  position: relative;
-}
-
-.move-app-link.move-app-stage {
-  position: absolute;
-  bottom: 100%;
-  left: 0;
-  right: 0;
-  margin: 0 auto;
-}
-
 .move-sheet .move-qr {
   margin: 10px auto;
 }
