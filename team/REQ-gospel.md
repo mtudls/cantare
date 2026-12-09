@@ -19,3 +19,6 @@ Scope:
 ## Owner answer (15:29)
 "Niech dzielenie się zostanie": „Podziel się” stays visible on the Gospel screen. „Zainstaluj” is hidden there. The people count and the connection dot stay.
 Still open: the translation (default: Wujek, modernised spelling) and whether to add Łk 1,26–38 (default: not added).
+
+## Owner answer (15:29): translation
+"Przekład Biblia Wujka." Use the Wujek Bible (public domain), with modernised spelling only. Łk 1,26–38 has not been answered, so it is not added.
