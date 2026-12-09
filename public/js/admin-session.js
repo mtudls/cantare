@@ -66,7 +66,15 @@ export function mountSessionAdmin(root, { getAuthHeaders, onUnauthorized } = {})
       .ss-wide { grid-column: 1 / -1; }
       .pv-head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
       .pv-title { font-weight: 600; color: var(--text); }
-      #pv-verse { flex-basis: 100%; min-height: 1.4em; } /* own line, always: the card keeps its height when a song starts */
+      /* Fixed height: title on its own line, chip + verse on the next, so „Przejmij prowadzenie” below never moves
+         when a song starts or a lyric wraps. Tighter on a phone so the button stays above the fold at 360×640. */
+      .pv-title { flex-basis: 100%; }
+      .pv-head { min-height: 3.6em; align-content: flex-start; row-gap: 4px; }
+      @media (max-width: 699px) {
+        .ss-grid { gap: 10px; }
+        .ss-card { padding: 12px; gap: 6px; }
+        #pv-heading { font-size: 1.05rem; margin: 0; }
+      }
       .pv-chip { font-size: 0.78rem; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
       .pv-chip[data-chip='playing'] { border-color: var(--emerald); color: var(--emerald); }
       .pv-chip[data-chip='countdown'] { border-color: var(--gold); color: var(--gold-bright); }

@@ -168,5 +168,5 @@ test('ADMIN 0.17.5 UX: „Odbierz” says what it does, and the preview keeps tw
   assert.match(js, /id="ss-reclaim-hint"/);
   assert.match(js, /t\('admin\.reclaim\.hint'\)/);
   assert.match(js, /\.pv-line \{[^}]*line-height: 1\.5; min-height: 3em;/);
-  assert.match(js, /#pv-verse \{ flex-basis: 100%; min-height: 1\.4em; \}/);
+  assert.match(js, /\.pv-head \{ min-height: 3\.6em;/);
 });
