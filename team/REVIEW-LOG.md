@@ -133,3 +133,22 @@ GO-retracted fix (S4 reconnect): b61ecd4. `node team/repro-owner-reconnect.mjs` 
   - The `songbook.search` label text changed.
   - Rows use `content-visibility:auto`, which needs Safari 18 or newer; older Safari only renders more slowly.
   - Matching rule: every word except the last must be a whole word. An item lands in a group (title, then first line, then lyrics) by its best field that holds any term.
+
+## transfer ready 2fa04ac (opus, 09 Dec)
+- Commits:
+  - T1 b1d4166: 12-letter key removed.
+  - T2 51e87de: server, `/api/transfer` and `/api/transfer/claim`.
+  - T3 137bb97: `/m/` claim and the moved screen.
+  - T4: part of it was swept into 0676d18 from the shared tree; 89e39a4 completes it with the link and the lazy `move-sheet.js`. 89e39a4 also carries fable's U20.
+  - T5 06b792b: smoke and size.
+  - T2-fix 2fa04ac: reload-safe claim.
+- `npm test` 79/79, including tests/transfer.test.js 5/5.
+- `tests/e2e/transfer.mjs`: 19 OK, 0 FAIL, twice.
+- features and flow smokes pass, no JS errors.
+- Singer path +455 B brotli (BENCH.md T5).
+- Decisions:
+  - Conducting is not carried. If the member owns or holds it, it is revoked exactly as by admin reclaim; the admin issues a new code.
+  - The old token is kept only as a sha256 prefix in `node.movedFrom`, last 5 (ARCHITECTURE D23).
+  - Move tokens live in memory, so a restart means "open the sheet again".
+- Found by the smoke and fixed in 2fa04ac: on a first visit the service worker reloads the page once. A reload mid-claim used to burn the token and lose the member. The new phone now makes and keeps its own credential first, as /api/join does.
+- Owner questions: Q-T1 in QUESTIONS.md covers the stage-dock placement between songs, plus two extras not built (a copy in the conductor's invite sheet, and keeping the moved screen after a reload).
