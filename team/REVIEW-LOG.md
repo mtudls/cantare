@@ -511,3 +511,13 @@ Clean export of a2de44f: npm test 109/109, bundle fresh.
   - whether „Do ekranu początkowego” takes the manifest `start_url` (and re-reads the href set after load) or the page URL — either works now, because both carry the claim;
   - the separate storage of the installed app;
   - the real share glyph.
+
+## hotfix into 0.17.9: OK with one note (opus; IOS1–IOS4 as 4d877c8, c463050, 4ef0522, 24153ae + bump b53d54f)
+- Not a merge: the four commits were cherry-picked; `hotfix-ios-install` is not an ancestor of the work branch. `git range-diff` shows the same changes; the only differences are context lines next to the playlist code (the playhead import, `pushPlaylist()` / `carolInfoById` next to `leaveRemovedCarol()`). Works, but a later `git merge hotfix-ios-install` would conflict. Do not merge that branch again; treat it as closed.
+- Interplay checked: `leaveRemovedCarol()` runs in packStore onChanged after `pushPlaylist()`. A hidden carol leaves the pack at once (tombstones are skipped before the Q-P1 hold), so a removed carol is never "held". The personal address does not disturb /c/ (takeover), /m/ or the playlist flows.
+- Clean export of b53d54f, everything in parallel (each smoke on its own container name and port):
+  - npm test 121/121, bundle fresh;
+  - ios-webkit (Playwright) all OK;
+  - photo, playlist, share, install, countdown, takeover, transfer, join, flow, reconnect, features, pack, autoupdate all OK.
+- **Test defect (fixed):** admin-takeover.mjs and admin175.mjs failed at "second tap inside 300 ms". A screenshot between the two taps now takes > 300 ms on the bigger admin page, so the second tap was a real confirmation and navigated away. The product guard is right (unit-tested). Fixed in admin-takeover.mjs (2d5e3ff): both taps in-page, 50 ms apart; now all OK. **admin175.mjs (fable's) needs the same change.**
+- Preview cost under load: 4.25 % main thread at 6× CPU while 15 smokes ran at once (gate 5 %; 0.4–0.5 % alone).
