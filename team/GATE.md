@@ -216,3 +216,16 @@ From now on I gate on the standing owner rule at the top of BRIEF.md: an additio
 - Measured in headless Chrome at 360×640 and 414×896: dots at 12–18 px from the left edge, text starts at 26 px, column centre within 2 px of the active line's centre, no horizontal overflow, no JS errors. The text keeps its 320 px width at 360 px (stage padding 20/20 → 26/14).
 - Screenshots while a song plays: `team/shots/dyn-360.png`, `team/shots/dyn-414.png`. Test: U21 in `tests/u.test.js`. Needs opus review with the rest of lane U.
 - Not changed: the v3 skin still hides the dots for singers, as before.
+## Owner answers on the pass 9 extras list (09:28–09:36 UTC), final
+- Search 1–4: yes. The snippet, the highlight, the admin list search and the 50 cap with the note all ship.
+- Transfer 5 (Kopiuj link / Udostępnij): yes.
+- Transfer 6 (move link on the singing screen between songs): NO. Show it only on the waiting screen.
+- Transfer 7 (old phone signed out, „Aplikacja przeniesiona…”): yes.
+- Transfer 8: his way. Conducting moves WITH the account (opus is building this).
+- Skins 9 (/v2, /v3): NO. „niech zostanie obecna skórka”. Remove the v2/v3 skins and their routes in granular commits; git history keeps the code.
+- 10 (the U8 pill when many people join): yes.
+- 11 (the U9 „Pobieram śpiewnik…” screen): yes.
+- Auto-update build stamp on tap/hold: not asked for, so remove it (neon).
+- Transfer `move.note` line: yes (it is part of 5–8).
+
+Release 0.17.3 = search + device move + auto-update + U20 (one dot plus people count) + U21 (dynamics dots on the left) + tree-assign + full version „0.17.3”. Fable gates it. It goes to a PREVIEW first; live traffic moves only after the owner's OK.
