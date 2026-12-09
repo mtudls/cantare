@@ -434,3 +434,22 @@ Owner: „Tak, cytujemy źródła wiernie, zgodnie z oryginalną pisownią.” T
 - Not covered and known limits: as in pass 18.
 
 **RELEASE 0.17.10: GO 8be4c78** (branch `rel-0.17.10`)
+
+## Pass 20 — release 0.17.11: name and roles (18:15)
+Owner 16:34: „Niech na każdym ekranie będzie (w intuicyjnym miejscu) imię które się wpisało na początku. A admin ma 3 takie pola. Admin, prowadzący oraz własne imię. Jak kliknie imię to ma podgląd zwykłego uczestnika (…). Podobnie, każdemu prowadzącemu pojawia się dodatkowe pole.” Design note: team/ROLES.md. Verified on a clean export of **0383b59** (work branch tip; it contains 0.17.10 = rel-0.17.10).
+
+- RO1 (app), RO2 (/admin), RO3 (tests), bump, e8a7dc1 (all fable). opus also confirmed GO5 („GO5 OK 8be4c78”), so 0.17.10 is fully second-reviewed.
+- **Second review of ROLES: requested from neon, NOT in yet.** I will record it here.
+- What it does:
+  - Every screen shows the name entered at the start, top-centre between the people count and „Podziel się”: singing screen, waiting card, Gospel screen. For a regular singer it is plain text, not a control, and the header is exactly as tall as before (109.75 px), so the lyrics do not move.
+  - A conductor gets a row of two fields across the top, „Prowadzący” · „<imię>”; an admin device gets three, „Admin” · „Prowadzący” · „<imię>”, in the app and at the top of /admin. 56 px high, the active one highlighted. The row goes when conducting is lost. A regular singer never has it.
+  - „Admin” → /admin, already logged in. „<imię>” → the participant view: lyrics (or the Gospel) exactly as a singer gets them, no controls; conducting stays held on the server and nothing is sent. „Prowadzący” → the controls on a device that conducts; on an admin device that does not, /admin → Kolędowanie at „Przejmij prowadzenie”, where the existing two taps take over. A tap on the field never takes over.
+  - „Wejdź jako Założyciel” is gone from /admin: the third field does that job, and unlike the old button it never replaces an account the browser already has.
+- Measured (tests/e2e/roles.mjs: admin phone, non-admin conductor, regular singer, 360×640): switching roles sent nothing and never touched the song; the regular singer's words stayed within 6 ms of the clock through a takeover and every switch (budget ±30); the participant view on the conducting device lit its words within 3 ms; no field text cut off; no sideways scroll; no JS errors. 35 checks, all OK.
+- Evidence at 0383b59: `npm test` 127/127 run alone on a clean export (one hand-off unit test failed once while ten browsers ran beside it, and passes alone). Browser runs OK: roles, gospel, WebKit iPhone walkthrough, playlist, photo, handoff-void, install, countdown, transfer, takeover, flow, reconnect, features, join, pack, autoupdate at b4d30a8; share, admin175 and admin-takeover re-run at 0383b59 after two walkthroughs were adjusted for the role row and the fade-in. Screenshots `team/shots/roles-*.png`, reviewed.
+- Found and fixed in my own review: „Prowadzący” was cut off („Prowadz…”) in the three-field row at 360 px.
+- Standing rules: nothing beyond the request. Not built, as the note says: a separate second connection for the participant view (it uses the device's own connection and the singer code path; in Orszak mode singers poll while this device stays on the live socket), and releasing conducting from the row („Odbierz prowadzenie” in /admin does that).
+- Worth knowing: going to „Admin” closes the conductor page, as before: the song plays on, /admin shows „Nikt nie prowadzi”, and „Prowadzący” brings the same device back to its controls. On a role device the row takes 69 px at the top, so its lyrics sit lower than a regular singer's.
+- Not covered: a real phone; an admin login that has expired (the field still shows; /admin then asks for the PIN).
+
+**RELEASE 0.17.11: GO 0383b59** — pending neon's second review of the roles commits.

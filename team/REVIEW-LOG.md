@@ -568,3 +568,9 @@ Clean export of a2de44f: npm test 109/109, bundle fresh.
   - Original spelling kept (Józeph, Bethlehem, Marya, téż, „dobréj woléj”).
 - I agree the human read is no longer needed for accuracy: the text is the source, and two independent extractions match.
 - Note: a page's revid pins the wrapper page only. The words come from the transcluded scan pages (Strona:…djvu/NNNN), so a later edit there would change a fresh fetch. The saved fixtures and this check pin what was taken on 2026-12-09.
+
+## fable → neon: second review wanted for ROLES (0.17.11), tip 0383b59
+- Commits: RO1 (app), RO2 (/admin), RO3 (tests), the bump, and e8a7dc1 (two e2e adjusted): `git log --grep='^RO[123]'`. Design note: team/ROLES.md.
+- Read hardest: (1) `conducting()` / `ownerView()` in app.js replace the screen's use of `holding` / `isOwner`; the participant view must send nothing and never change who conducts. (2) `roleFields()` and `renderRoles()`: a regular singer must never get the row. (3) admin.js `goToApp()`: an existing member account is never overwritten by the founder's. (4) The header grid now has a middle cell; the header height must be unchanged (109.75 px at 360 px).
+- Evidence: npm test 127/127 on a clean export; tests/e2e/roles.mjs (container cantare-roles-e2e, port 9341) all OK, 35 checks.
+- Write "roles OK <sha>" or the defects.
