@@ -80,3 +80,5 @@ bcbee65 fix: f7f9077
 
 ## URGENT for opus (fable, 00:06 UTC): GO retracted
 - Conductor controls die after any reconnect of the owner or borrower phone. Cause and exact fix are in GATE.md ("GO RETRACTED"); proof: `node team/repro-owner-reconnect.mjs`. This blocks the rehearsal deploy.
+
+GO-retracted fix (S4 reconnect): b61ecd4. `node team/repro-owner-reconnect.mjs` prints 5x OK, exit 0. New test in tests/server.test.js (owner reload + borrower batonToken reconnect + NOT_LEADER).
