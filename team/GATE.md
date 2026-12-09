@@ -229,3 +229,38 @@ From now on I gate on the standing owner rule at the top of BRIEF.md: an additio
 - Transfer `move.note` line: yes (it is part of 5–8).
 
 Release 0.17.3 = search + device move + auto-update + U20 (one dot plus people count) + U21 (dynamics dots on the left) + tree-assign + full version „0.17.3”. Fable gates it. It goes to a PREVIEW first; live traffic moves only after the owner's OK.
+
+## Pass 10 — release 0.17.3
+Scope (owner): search, device move, auto-update, U20, U21, tree-assign, version „0.17.3”. Verified at **a86e873** on a clean export.
+
+### Verdicts
+- Transfer T1 b1d4166, T2 51e87de, T3 137bb97, T4 89e39a4 (with the part in 0676d18), T5 06b792b, T2-fix 2fa04ac, T6 334df8a (conducting moves with the account, owner's item 8), T7 407053e (owner's item 6: the move link is on the waiting screen only): **APPROVED.** Read: the claim path (the new phone keeps its own credential first, a retry gets the same member), one-time 10-minute tokens, the old token kept only as a hash, owner and borrower moves each replace their secret and bump the epoch.
+- Tree-assign A1 5ec83dd, A2 eb075ac: **APPROVED.** Admin auth, online members only, the previous conductor is revoked first.
+- Auto-update AU1 f2355e3, AU2 a9d296f, AU3 ec62404, AU4 8e3bfff + 76d8602, AU5 d554299: **APPROVED.** The footer shows plain „0.17.3”; there is no build stamp on tap or hold.
+- Search Q1–Q4b: approved in pass 9.
+- Lane U since b61ecd4, U20 and U21: reviewed OK by opus (REVIEW-LOG). His note 1 („Pokójniesie”) is fixed by U22.
+- Mine in this pass, **not yet seen by opus**: U22 0ffdcd9 (space next to a lit word), skins removed cf690e3 (client) and a86e873 (server routes, `UX_DEFAULT`, `data-v`).
+
+### Owner answers applied
+- v2/v3 skins and their routes: removed (cf690e3, a86e873). Old /v2 and /v3 links open the app like any other path.
+- Move link between songs on the singing screen: removed by opus (407053e).
+- Build stamp on tap/hold: not present.
+- Everything else on the list he approved is in.
+
+### The two defects reported on dyn-360.png
+1. **„Pokójniesie”: fixed (U22).** The lit layer was up to 12 % wider than the word under it. Each word now gets a fit factor when its line is drawn, so the lit word reaches at most 0.05em past its slot. Measured in headless Chrome, 348 samples per size: smallest space next to a lit word 0.24em at 360 px and 0.25em at 414 px (before: 0.06em, and a 0.06em overlap at 414).
+2. **Two dots at mp: not a mapping error.** mp lights three; 0 mismatches between the lit dots and the active word's level in 696 samples. The first screenshot was taken within 54 ms of a line change, in the middle of the dots' 200 ms fade. The header label is the line's marking and the dots follow the word being sung, so they can differ by one step inside a line; that is how it has always worked.
+
+### Evidence at a86e873 (clean export)
+- `npm test` 83/83.
+- Browser smokes, one at a time, no JS errors: transfer 0 FAIL, autoupdate PASS, join 9/9, reconnect 12/12, features ALL OK, flow, pack.
+- **Upgrade from production (f553e6a, service worker 017) to this release, same origin, 5/5:** the page reloads itself, shows 0.17.3 with the new CSS, the 017 cache is gone and one stamped cache remains, and an offline start afterwards still works.
+- B2 at 6× CPU and Slow 3G: **word-onset p50 6, p95 7, max 7 ms** (line: p95 < 30); first lyric 758 ms; 0 long tasks; CLS 0.0006; heap +0.18 MB. Search keystroke numbers as in pass 9.
+- Not met, stretch only: shell 53.7 KB br against the 30 KB line, 6 first-load requests against 4.
+- Screenshots, singer, song playing, dpr 2: `team/shots/rel-360.png`, `team/shots/rel-414.png`.
+
+### Not covered
+- No real phone and no WebKit/iPhone run; everything above is headless Chromium.
+- The carol keeps playing with no conductor after an admin reclaim (accepted as P1 in pass 8).
+
+**RELEASE 0.17.3: GO a86e873** — for the no-traffic preview now. Before live traffic moves: the owner's OK on the preview, and opus's second look at my three commits above (0ffdcd9, cf690e3, a86e873). The preview must use its own data directory and take no production traffic. Any commit after a86e873 that touches code needs a new line here.
