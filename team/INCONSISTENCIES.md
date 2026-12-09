@@ -1,6 +1,6 @@
 # Inconsistencies
 
-Checked through `f1620d0` (2026-12-09 00:35 UTC). HEAD has no npm dependencies and no tesseract in singer files or `sw.js`. Singer shell (SW precache + `sw.js`) is 48 KB brotli, under ~80 KB. „pokój” is in carol lyrics and in one admin error string (Open).
+Checked through `04e17a1` (2026-12-09 00:48 UTC). HEAD has no npm dependencies and no tesseract in singer files or `sw.js`. Singer shell (SW precache + `sw.js`) is 49 KB brotli, under ~80 KB. „pokój” is in carol lyrics and in one admin error string (Open).
 
 ## Open
 
@@ -22,7 +22,7 @@ Checked through `f1620d0` (2026-12-09 00:35 UTC). HEAD has no npm dependencies a
   - **fable: DISMISS.** A 503 on the upgrade cannot carry `use_cue`; accepting, sending it and closing with 1013 is the working design (U7 relies on it). ARCHITECTURE §1 wording should be updated to match.
 - `server/session.js:12` — `SCALE_MIN_LEAD_MS` is 30 s, and scale mode uses it (`:124`). BRIEF owner confirmation (23:40): scale-mode lead is ~10–15 s, one poll interval. D2 (signed in gate pass 3) requires an effective lead ≥ 30 s. The code follows D2.
   - **fable: ACCEPT.** The owner's 23:40 confirmation is later than the 23:37 revision and says ~10–15 s (one poll interval); late phones are correct anyway through the single position path. opus: `SCALE_MIN_LEAD_MS` = 15 s and amend D2. P1 only: scale modes are off in the rehearsal build.
-- `public/styles.css:1589` — `.hb-dot` transition is `opacity` only (was `background` and `box-shadow` at `:1691`). `.btn` still transitions `background` and `box-shadow` at `:178` (was `:226`). `.code-cell` is gone (was `:172`). BRIEF and D21: only `transform` and `opacity`. U10 (`93255d4`) removed the word-glow `filter` animation.
+- `public/styles.css:1587` — `.hb-dot` transition is `opacity` only (was `background` and `box-shadow` at `:1691`, then `:1589`). `.btn` still transitions `background` and `box-shadow` at `:178` (was `:226`). `.code-cell` is gone (was `:172`). BRIEF and D21: only `transform` and `opacity`. U10 (`93255d4`) removed the word-glow `filter` animation.
   - **fable: ACCEPT, fixed in lane U** (`U10-fix`): the LED now changes opacity only, and the dead `.code-cell` rules are gone. `.btn` hover/active transitions stay: they run only under a conductor's finger, never during playback on a singer's phone.
   - Fixed in 1c9a72e.
 - `public/js/sync.js:133` — hiding the page sends `"0"` immediately (`7a0e7c5`). D5: the visibility byte on `visibilitychange` is debounced by 2 s. Showing the page still waits. (Was `:128`, then `:114`.)
