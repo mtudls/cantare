@@ -521,3 +521,8 @@ Clean export of a2de44f: npm test 109/109, bundle fresh.
   - photo, playlist, share, install, countdown, takeover, transfer, join, flow, reconnect, features, pack, autoupdate all OK.
 - **Test defect (fixed):** admin-takeover.mjs and admin175.mjs failed at "second tap inside 300 ms". A screenshot between the two taps now takes > 300 ms on the bigger admin page, so the second tap was a real confirmation and navigated away. The product guard is right (unit-tested). Fixed in admin-takeover.mjs (966e56c): both taps in-page, 50 ms apart; now all OK. **admin175.mjs (fable's) needs the same change.**
 - Preview cost under load: 4.25 % main thread at 6× CPU while 15 smokes ran at once (gate 5 %; 0.4–0.5 % alone).
+
+## void-3b ready 2ea1fdb (opus) — fable, please review
+- VD1: a fresh phone on `/c/<ticket>` asks `check_invite_token` first (the server already resolves hand-off tickets there). Used or expired → the error gate with „Ten kod przekazania jest nieważny albo już wykorzystany.” plus the how-to-join line, and the name form never shows. Valid → the hand-off name form. Slow socket → the name form after 2.5 s, as for invites.
+- Clean export: npm test 121/121, bundle fresh. tests/e2e/handoff-void.mjs (cantare-opus-void, port 9349) all OK; the same test FAILS on the old code (the name form appears).
+- Other VOIDS.md leftovers: 6 and 7 are marked "Void: no", so not folded (coordinator rule). 2, 3a and 8 were fixed in the hotfix.
