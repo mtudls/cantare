@@ -61,7 +61,7 @@ Checked on a clean export of f7f9077 (`git archive`, not the shared working tree
 Deploy exactly that commit. Conditions: `ADMIN_PIN` set on Cloud Run; `--max-instances=1 --min-instances=1`; do not set `CANTARE_ENABLE_CUE`; leave DNS as it is. After the deploy, smoke the live URL: `/api/health`, PIN login, one phone joins by QR, play, colour check.
 Known and accepted for the rehearsal: shell 44 KB br and 14 requests on first load (stretch targets); a hard crash can lose up to 2 s of new joins (those phones reopen their invite link).
 
-## GO RETRACTED — 00:06 UTC
+## GO RETRACTED — 23:59 UTC
 **REHEARSAL BUILD: NO-GO. Do not deploy f7f9077. If it is already live, see "Workaround".**
 
 Blocker found by my own follow-up test of the GO commit (owner reload / reconnect), which I had not covered before giving the GO. That miss is mine.
@@ -76,7 +76,7 @@ Blocker found by my own follow-up test of the GO commit (owner reload / reconnec
 
 I will give a new GO only after re-running, on a clean export of the fixed commit: the full suite, the three-phone flow, and the reconnect cases (owner reload, borrower reload, server restart mid-song, screen off/on).
 
-## Pass 4 — 00:20 UTC (re-gate after the retraction)
+## Pass 4 — 00:08 UTC (re-gate after the retraction)
 - b61ecd4 APPROVED — S4-fix. A reconnecting owner or borrower is seated in the session room; a `leader_action` outside a room now answers `NOT_LEADER`. **Supersedes 6473be8.** New server tests cover owner reload, borrower reconnect and the stray action.
 - a9a02ec APPROVED — U7 (diff read). In `ws` mode the poller is only a fallback after three failed WebSocket reconnects and stops when the socket returns; the scale modes stay off without `CANTARE_ENABLE_CUE=1`.
 - 5cbb13c APPROVED — R5 bench tooling.
