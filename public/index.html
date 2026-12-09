@@ -140,9 +140,11 @@
         </section>
 
         <footer class="lobby-footer">
-          <button type="button" id="btn-install-pwa" class="install-pill" hidden data-l="wait.install">
-            ↓ Zainstaluj aplikację na telefonie
-          </button>
+          <button type="button" class="install-pill" data-install-btn hidden data-l="wait.install">↓ Zainstaluj aplikację na telefonie</button>
+          <div class="install-ios" data-install-ios hidden>
+            <span data-l="install.ios">Aby zainstalować: stuknij Udostępnij, potem „Do ekranu początkowego”.</span>
+            <button type="button" class="install-ios-close" data-install-ios-close data-l-aria="common.close">✕</button>
+          </div>
           <p class="lobby-note" data-l="wait.note">Ekrany wszystkich kolędników świecą w jednym rytmie.</p>
           <button type="button" class="move-app-link" data-move-app hidden data-l="move.open">Przenieś moją aplikację na inne urządzenie</button>
           <div class="status-strip" data-status-strip></div>
@@ -236,6 +238,14 @@
 
       <!-- Singer footer: status only -->
       <footer id="follower-dock" class="follower-dock" hidden>
+        <!-- U24 install (owner 14:43): floats above the dock between songs only; never in the layout, never mid-song -->
+        <div class="stage-install" data-stage-install hidden>
+          <button type="button" class="install-pill" data-install-btn hidden data-l="wait.install">↓ Zainstaluj aplikację na telefonie</button>
+          <div class="install-ios" data-install-ios hidden>
+            <span data-l="install.ios">Aby zainstalować: stuknij Udostępnij, potem „Do ekranu początkowego”.</span>
+            <button type="button" class="install-ios-close" data-install-ios-close data-l-aria="common.close">✕</button>
+          </div>
+        </div>
         <div class="sync-status" id="follower-sync-status">
           <span id="follower-sync-text"></span>
         </div>
@@ -244,6 +254,14 @@
 
       <!-- Owner footer while someone else conducts: one big button -->
       <footer id="reclaim-dock" class="follower-dock reclaim-dock" hidden>
+        <!-- U24 install (owner 14:43): floats above the dock between songs only; never in the layout, never mid-song -->
+        <div class="stage-install" data-stage-install hidden>
+          <button type="button" class="install-pill" data-install-btn hidden data-l="wait.install">↓ Zainstaluj aplikację na telefonie</button>
+          <div class="install-ios" data-install-ios hidden>
+            <span data-l="install.ios">Aby zainstalować: stuknij Udostępnij, potem „Do ekranu początkowego”.</span>
+            <button type="button" class="install-ios-close" data-install-ios-close data-l-aria="common.close">✕</button>
+          </div>
+        </div>
         <div class="sync-status">
           <span data-l="handoff.lent">Prowadzi teraz inna osoba</span>
         </div>

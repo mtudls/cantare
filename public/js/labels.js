@@ -52,6 +52,7 @@ export const DEFAULT_LABELS = {
   'wait.qr.hint': 'Pokaż ten kod QR. Po zeskanowaniu wystarczy podać imię.',
   'wait.qr.aria': 'Twój kod QR zaproszenia',
   'wait.install': '↓ Zainstaluj aplikację na telefonie',
+  'install.ios': 'Aby zainstalować: stuknij Udostępnij, potem „Do ekranu początkowego”.',
   'wait.note': 'Ekrany wszystkich kolędników świecą w jednym rytmie.',
 
   'footer.installed': 'zainstalowano',

@@ -55,7 +55,8 @@ test('U2: v1 shell has no codes, no lobby, and no singer controls', () => {
     assert(!html.includes(gone), `${gone} still in index.html`);
     assert(!app.includes(gone), `${gone} still in app.js`);
   }
-  const followerDock = /<footer id="follower-dock"[\s\S]*?<\/footer>/.exec(html)[0];
+  const STAGE_INSTALL = /<div class="stage-install" data-stage-install hidden>[\s\S]*?<\/div>\s*<\/div>/g; // U24, tested below
+  const followerDock = /<footer id="follower-dock"[\s\S]*?<\/footer>/.exec(html)[0].replace(STAGE_INSTALL, '');
   assert(!/<button|<input|<a /.test(followerDock), 'singer footer must have no controls');
   assert(/id="conductor-header-actions" hidden/.test(html), 'header actions start hidden');
   assert(/id="btn-open-songbook"[^>]*hidden/.test(html), 'songbook button exists only for the conductor');
@@ -64,6 +65,7 @@ test('U2: v1 shell has no codes, no lobby, and no singer controls', () => {
   const hiddenBlocks = stage
     .replace(/<span class="header-right-conductor" id="conductor-header-actions" hidden>[\s\S]*?<\/span>/, '')
     .replace(/<footer id="reclaim-dock"[\s\S]*?<\/footer>/, '')
+    .replace(STAGE_INSTALL, '')
     .replace(/<footer id="leader-dock"[\s\S]*?<\/footer>/, '');
   for (const m of hiddenBlocks.matchAll(/<(button|input|a)\b[^>]*>/g)) assert(/\bhidden\b/.test(m[0]), `visible control: ${m[0]}`);
   assert(!/color_check/.test(app), 'the client never sends color_check');
@@ -286,4 +288,30 @@ test('U22: a lit word never reaches into the space before the next word (--fit),
   assert.match(app, /const DYN_LEVELS = \['pp', 'p', 'mp', 'mf', 'f', 'ff'\];/);
   assert.match(app, /dot\.classList\.toggle\('lit', idx <= levelIdx\)/);
   assert.equal(levels.filter((_, idx) => idx <= levels.indexOf('mp')).length, 3);
+});
+
+test('U24: install pill — waiting screen and between songs only, out of the layout, hidden when installed; iOS hint dismissible', () => {
+  const css = read('styles.css');
+  assert.ok(DEFAULT_LABELS['wait.install'].includes('Zainstaluj aplikację'));
+  assert.ok(DEFAULT_LABELS['install.ios'].includes('Do ekranu początkowego'));
+  // three places: the waiting screen, above the singer dock, above the owner-without-baton dock; all start hidden
+  assert.equal((html.match(/data-install-btn hidden/g) || []).length, 3);
+  assert.equal((html.match(/data-install-ios hidden/g) || []).length, 3);
+  assert.equal((html.match(/class="stage-install" data-stage-install hidden/g) || []).length, 2);
+  assert.match(/<main id="wait-view"[\s\S]*?<\/main>/.exec(html)[0], /data-install-btn hidden/);
+  assert.doesNotMatch(/<footer id="leader-dock"[\s\S]*?<\/footer>/.exec(html)[0], /data-install/, 'not in the conductor dock');
+  // out of the layout on the stage
+  assert.match(css, /\.stage-install \{\s*position: absolute;[^}]*bottom: 100%;/);
+  assert.match(css, /\.install-pill \{\s*min-height: 56px;/);
+  assert.match(css, /\.install-ios-close \{[^}]*width: 56px;\s*height: 56px;/);
+  const fn = /function renderInstall\(\) \{[\s\S]*?\n\}/.exec(app)[0];
+  assert.match(fn, /const installed = appInstalled \|\| isStandalone\(\);/);
+  assert.match(fn, /canPrompt = !installed && Boolean\(deferredInstallPrompt\)/);
+  assert.match(fn, /iosHint = !installed && !canPrompt && isIos\(\) && !iosHintDismissed/);
+  assert.match(fn, /!holding && !stageView\.hidden && !isMidSong\(\) && !begun/);
+  assert.match(app, /roomState = \{ \.\.\.roomState, \.\.\.nextState \};\n  renderInstall\(\);/, 'hidden the moment a song starts');
+  assert.match(app, /addEventListener\('appinstalled'/);
+  assert.match(app, /display-mode: standalone/);
+  assert.match(app, /localStorage\.setItem\(IOS_HINT_KEY, '1'\)/);
+  assert.match(app, /ev\.prompt\(\);/);
 });

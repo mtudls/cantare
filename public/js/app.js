@@ -51,7 +51,6 @@ const waitCountdown = $('wait-countdown');
 const waitMember = $('wait-member');
 const waitInvite = $('wait-invite');
 const waitQrBox = $('wait-qr-box');
-const btnInstallPwa = $('btn-install-pwa');
 
 const stageView = $('stage-view');
 const participantCountEl = $('participant-count');
@@ -865,6 +864,7 @@ function applyIncomingState(nextState) {
   const prevManualWord = roomState.manualWordIndex;
 
   roomState = { ...roomState, ...nextState };
+  renderInstall(); // gone the moment a song starts
   if (
     roomState.mode === 'conductor' &&
     (roomState.manualLineIndex !== prevManualLine || roomState.manualWordIndex !== prevManualWord)
@@ -2039,19 +2039,71 @@ window.addEventListener('keydown', (e) => {
 });
 
 // ==================== PWA INSTALL & SERVICE WORKER ====================
+// U24 (owner 14:43): the install pill is on the waiting screen and, between songs, above the singer's dock.
+// Android/Chrome: shown once beforeinstallprompt has fired; a tap calls prompt(). iOS has no prompt API: a short hint
+// that can be dismissed for good. Hidden when the app already runs installed. On the stage it sits in an absolutely
+// positioned box (no layout), and never while a song plays.
+const IOS_HINT_KEY = 'cantare_install_hint_dismissed_v1';
+const installBtns = document.querySelectorAll('[data-install-btn]');
+const installIosEls = document.querySelectorAll('[data-install-ios]');
+const stageInstallEls = document.querySelectorAll('[data-stage-install]');
+const isStandalone = () =>
+  window.matchMedia?.('(display-mode: standalone)').matches === true || window.navigator.standalone === true;
+const isIos = () =>
+  /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+let appInstalled = false;
+let iosHintDismissed = false;
+try {
+  iosHintDismissed = localStorage.getItem(IOS_HINT_KEY) === '1';
+} catch {
+  /* private mode: the hint shows again next time */
+}
+function renderInstall() {
+  const installed = appInstalled || isStandalone();
+  const canPrompt = !installed && Boolean(deferredInstallPrompt);
+  const iosHint = !installed && !canPrompt && isIos() && !iosHintDismissed;
+  for (const el of installBtns) setHidden(el, !canPrompt);
+  for (const el of installIosEls) setHidden(el, !iosHint);
+  // Between songs only: nothing playing or counting in, and in Dyrygent mode the carol not yet begun.
+  const begun = roomState.mode === 'conductor' && (roomState.manualLineIndex > 0 || roomState.manualWordIndex >= 0);
+  const onStage = (canPrompt || iosHint) && !holding && !stageView.hidden && !isMidSong() && !begun;
+  for (const el of stageInstallEls) setHidden(el, !onStage);
+}
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
   deferredInstallPrompt = e;
-  btnInstallPwa.hidden = false;
+  renderInstall();
 });
-
-btnInstallPwa.addEventListener('click', async () => {
-  if (!deferredInstallPrompt) return;
-  deferredInstallPrompt.prompt();
-  await deferredInstallPrompt.userChoice;
+window.addEventListener('appinstalled', () => {
+  appInstalled = true;
   deferredInstallPrompt = null;
-  btnInstallPwa.hidden = true;
+  renderInstall();
 });
+for (const b of installBtns) {
+  b.addEventListener('click', async () => {
+    const ev = deferredInstallPrompt;
+    if (!ev) return;
+    deferredInstallPrompt = null; // a prompt can be used once
+    renderInstall();
+    ev.prompt();
+    try {
+      await ev.userChoice;
+    } catch {
+      /* dismissed */
+    }
+  });
+}
+for (const b of document.querySelectorAll('[data-install-ios-close]')) {
+  b.addEventListener('click', () => {
+    iosHintDismissed = true;
+    try {
+      localStorage.setItem(IOS_HINT_KEY, '1');
+    } catch {
+      /* ignore */
+    }
+    renderInstall();
+  });
+}
 
 function isMidSong() {
   if (isColorCheckActive(getEffectiveNowMs())) return true;
@@ -2185,6 +2237,7 @@ function everySecond() {
   renderHbDot(now);
 
   if (memberProfile) refreshView(); // schedule start/end flips the screen by itself
+  renderInstall();
   if (!handoffModal.hidden) renderHandoffExpiry();
   maybeReloadForUpdate();
 }
