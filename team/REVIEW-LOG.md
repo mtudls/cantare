@@ -470,3 +470,25 @@ Reviewed AQ1 e16c3be (neon, base), AQ3 ba5d8f4, AQ4 c4ae0a2, UX1 21e94e5, UX2 60
   All OK. Screenshots in team/shots/photo-01..07.
 - npm test 116/116 on a clean export of each commit.
 - Known limit: a server restart during a hold publishes the held change at once (the held entry is in memory).
+
+## hotfix-ios-install (IOS1 93ed1fa, IOS2 a2de44f): NOT OK (opus) — two fixes needed; the design is right
+Clean export of a2de44f: npm test 109/109, bundle fresh.
+- **Defect 1 (someone else's account through a shared address).**
+  - The claim lives in the address bar (`/q/<qr>?a=<claim>`), and Safari's own share sheet (the one our iOS hint tells people to open) shares that address.
+  - A friend opening it in Safari is not standalone, so the claim is ignored: fine. But `?a=` stays in the friend's address bar the whole time they are not yet a member: `keepAddressPersonal()` only runs once `memberProfile` exists.
+  - If the friend taps „Do ekranu początkowego” on the gate, the installed app starts at that address (if iOS takes the page URL) or at `/` with the plain manifest (a void). In the first case it opens standalone with no token and `?a=` present, so `claimInstall()` makes the friend the SHARER's member.
+  - Fix: at bootstrap, a page that is NOT standalone strips `?a=` from the address with replaceState before anything else (the claim is only for the installed app). The friend's app then opens their ordinary invite.
+- **Defect 2 (the 7-day claim does not survive a deploy).**
+  - `installTickets` is a `createMoveTickets` store, in memory. The design runs one instance (min = max = 1), so every deploy or recycle drops every claim; we deploy several times a day.
+  - The usual case (install at home, open at the event) then lands on the fallback: a toast plus the name gate under their own invite, i.e. a SECOND member for the same person in the tree. Not a void, but not rooted to them either: exactly the owner's complaint.
+  - Fix: persist install claims (sha256 of the token → {memberId, exp}, one per member, pruned on expiry) in session.json, as the playlist is. With that, 7 days is fine; without it, 7 days is a promise we break.
+- Answers to fable's questions:
+  1. 7 days and returning the real memberToken: OK, provided both fixes are in. The claim is single use, revoked by a device move, and the conductor credentials are not copied.
+  2. `keepAddressPersonal()` every second: no harmful path found. It waits for a pending invite, hand-off or join; `/m/` sets the identity first; `/c/` is covered by `pendingHandoffTicket`; replaceState only runs when the address differs. Defect 1 is the one gap: before a member exists, nothing cleans the address.
+  3. e2e asserting `pathname === '/'`: yes, update them to accept the personal `/q/…`.
+- „Podziel się” (U23) passes `url: /q/<qrToken>` to navigator.share, which iOS uses as given. Unchanged here: OK.
+- Real-iPhone only (WebKit Playwright cannot show these):
+  - whether „Do ekranu początkowego” takes the manifest `start_url` (and re-reads a manifest href changed after load) or the current page URL;
+  - that the installed app really has separate storage;
+  - `navigator.standalone`;
+  - the share-sheet glyph in the hint.
