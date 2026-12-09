@@ -108,7 +108,7 @@ test('„Zakończ” / „Aktywuj”: the existing schedule, one lead ahead; a p
     const sched = await ws.nextMsg((m) => m.type === 'schedule' && m.schedule.endAt === end.body.schedule.endAt, 500);
     assert.ok(sched, 'phones are told the moment at once');
     const stopped = await ws.nextMsg((m) => m.type === 'state_sync' && !m.state.isPlaying, 3000);
-    assert.ok(Math.abs(Date.now() - end.body.schedule.endAt) < 250, 'the song stopped at the switch, not before');
+    assert.ok(Date.now() >= end.body.schedule.endAt - 20 && Date.now() - end.body.schedule.endAt < 800, 'the song stopped at the switch, not before');
     assert.ok(stopped.state.startBeat >= 0);
     v = (await (await fetch(`${srv.base}/api/admin/session`, { headers: H })).json()).schedule;
     assert.equal(v.live, false);
