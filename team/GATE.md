@@ -383,3 +383,13 @@ Scope (owner 14:54 with step 4, plus the coordinator's proposal to ship without 
 - The photo walkthrough's own screenshots 02 and 03 show the top of the page, not the draft; I reviewed the draft from a scrolled run. Worth fixing in the script, not blocking.
 
 **RELEASE 0.17.9: GO c9a3a72**
+
+## Pass 17 — release 0.17.9, updated: device-move UI hidden (17:26)
+Owner 16:18: „A nie. W ogóle ten komunikat jest mylący. Możemy na razie nie pokazywać tej funkcji.” Owner 16:19: release 0.17.9 now with what is ready. Scope = pass 16 (photo, draft, active verses, playlist, hotfix port, void 3b) + this. No Gospel code. Verified on a clean export of **c61ca8e**. This replaces the GO in pass 16.
+
+- MV1 c61ca8e (fable): the „Przenieś moją aplikację na inne urządzenie” link is hidden everywhere (waiting screen; it was never on the singing screen). The code, the /m/ links and the endpoints stay, because the iPhone install claim uses the same mechanism; one constant shows the link again. A dead /m/ link now says „Ten kod przeniesienia wygasł albo został już użyty.” followed by the how-to-join sentence, and no longer tells people to reopen a sheet that is not shown. A still-valid /m/ link keeps working.
+- **Second review: NOT done for MV1.** opus is stuck at a prompt and unreachable (coordinator, 16:19). The change is one constant, one guard and one label; everything else in this release has a second reviewer (pass 16). opus should confirm c61ca8e when free; I will record it here.
+- Evidence at c61ca8e (parallel, clean export): `npm test` 121/121, bundle fresh. Browser runs, no JS errors: transfer (the link is absent on the waiting and singing screens, no button or link on the page offers it, the sheet code is not loaded; links minted through the API still move the account, dead links get the calm error), WebKit iPhone walkthrough with the install claim (all OK, plus „nothing offers to move the app”), share, playlist, photo, handoff-void, install, countdown, admin175, admin-takeover, flow, reconnect, features, join, pack, autoupdate.
+- Not covered and known limits: as in passes 15 and 16.
+
+**RELEASE 0.17.9: GO c61ca8e**
