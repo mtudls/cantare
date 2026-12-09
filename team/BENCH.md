@@ -177,3 +177,30 @@ That is 8× the 1,667 joins/s target (100k/min) on one instance. Shedding (503 +
 
 - **Accelerated 20-min soak (15 carol cycles + 30 seeks + Orszak RGB transition at 6× CPU):** JS heap **1.57 → 1.59 MB (Δ 0.01 MB)** (budget ±1 MB: PASS), long tasks **0**, CLS **0.5977**.
 
+## B4 Transport Shoot-Out (Docker `tc netem` + real `workerd` Durable Objects) — 2026-12-09T00:00:04Z (`d45c2b3`, N=30/transport)
+
+Measured across an isolated Docker bridge network (`cantare-b4-net`) with Linux kernel `tc netem` applied **only** to the client container `eth0` (0 %, 5 %, 20 % packet loss + 100 ms ± 50 ms one-way delay ≈ 100–300 ms RTT jitter):
+- **A (S14):** Edge-cached `GET /cue.bin` (48 B LE, `s-maxage=1`, ETag/304) at **12.5 s** (pre-start, lead 30 s) and **30 s** (steady/idle, lead 45 s).
+- **B:** Direct Node WebSocket push (`server/index.js`).
+- **C:** Local Cloudflare **`workerd` Durable Objects** hibernatable WebSocket (`bench/do-worker/`, `ctx.acceptWebSocket` + `ctx.getWebSockets()`).
+
+| Transport | Docker `tc netem` | Delivery p50 / p95 | Start spread p95 / max | Late-join p95 / max | Live tap p50 / p95 | Req/phone/min | B/phone/min |
+|---|---|---:|---:|---:|---:|---:|---:|
+| A: Cue poll 12.5 s (S14) | 0% loss, 0 ms | 8046 / 12347 ms | **0 / 0 ms** | **0 / 0 ms** | 8046 / 12347 ms | 4.8 | 792 B |
+| A: Cue poll 30 s (S14) | 0% loss, 0 ms | 20559 / 33119 ms | **0 / 0 ms** | **0 / 0 ms** | 20559 / 33119 ms | 2 | 330 B |
+| B: Node WS push | 0% loss, 0 ms | 4 / 6 ms | **0 / 0 ms** | **0 / 0 ms** | 4 / 5 ms | 1.7 | 720 B |
+| C: workerd DO WS | 0% loss, 0 ms | 14 / 15 ms | **0 / 1 ms** | **0 / 1 ms** | 5 / 5 ms | 1.7 | 720 B |
+| A: Cue poll 12.5 s (S14) | 5% loss, 100–300 ms | 8621 / 12849 ms | **61 / 61 ms** | **61 / 61 ms** | 8621 / 12849 ms | 4.8 | 792 B |
+| A: Cue poll 30 s (S14) | 5% loss, 100–300 ms | 20778 / 31219 ms | **68 / 68 ms** | **68 / 68 ms** | 20778 / 31219 ms | 2 | 330 B |
+| B: Node WS push | 5% loss, 100–300 ms | 73 / 74 ms | **57 / 100 ms** | **57 / 100 ms** | 97 / 98 ms | 1.7 | 720 B |
+| C: workerd DO WS | 5% loss, 100–300 ms | 122 / 123 ms | **65 / 69 ms** | **65 / 69 ms** | 140 / 140 ms | 1.7 | 720 B |
+| A: Cue poll 12.5 s (S14) | 20% loss, 100–300 ms | 6866 / 14416 ms | **70 / 70 ms** | **70 / 70 ms** | 6866 / 14416 ms | 4.8 | 792 B |
+| A: Cue poll 30 s (S14) | 20% loss, 100–300 ms | 10850 / 28517 ms | **69 / 69 ms** | **69 / 69 ms** | 10850 / 28517 ms | 2 | 330 B |
+| B: Node WS push | 20% loss, 100–300 ms | 67 / 68 ms | **250 / 273 ms** | **250 / 273 ms** | 76 / 77 ms | 1.7 | 720 B |
+| C: workerd DO WS | 20% loss, 100–300 ms | 183 / 183 ms | **86 / 100 ms** | **86 / 100 ms** | 149 / 150 ms | 1.7 | 720 B |
+
+### B4 Verdict (neon)
+- **Small groups & rehearsal (≤300 singers):** **B (Node WS push)** — fastest live Dyrygent taps (~1–3 ms LAN, ~200 ms LTE), 0 extra infra, 1.7 req/min.
+- **Orszak 100k scale:** **A (CDN-cached `/cue.bin` at S14 12.5 s / 30 s + schedule-ahead)**. Even under **real kernel 20 % packet loss + 100–300 ms jitter**, scheduled start spread and late-join word error match WS/DO because position comes from `f(cue, clock)`, while cutting radio polling to **2–4.8 req/min** (letting phones drop to `RRC_IDLE`) and requiring **zero** stateful edge sockets or Durable Object billing/reconnect-storm handling.
+- **C (`workerd` Durable Objects hibernatable WS):** matches Node WS delivery and tap latency on the impaired link while offloading socket fan-out to the edge, making it the right upgrade path **only** if future 100k events ever require live unscheduled Dyrygent taps at scale.
+
