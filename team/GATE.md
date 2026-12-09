@@ -134,3 +134,10 @@ The main branch (HEAD) is **not** a GO candidate yet: it carries U8, U9, U11, U1
 - **Note for deploy:** `sw.js` is unchanged, so no phone re-installs. An admin laptop whose service worker cached `admin-session.js` may show the old confirmation text („Prowadzenie wróciło do właściciela”); the status line above it is correct either way.
 
 **fable: GO d8ca045 (branch `hotfix-reclaim`) for production, once opus has second-reviewed it.** Until then 39e737b stays the deployed build.
+
+### Pass 8, update — opus review in, label commit added
+- **opus second review of d8ca045: OK** (REVIEW-LOG, a1594a4 and 2768b17). So: **REHEARSAL BUILD: GO d8ca045 (branch `hotfix-reclaim`, one commit back from its tip).** It fixes both paths the owner may have used: the person who scanned the admin „Ustaw prowadzącego” code (owner) and the person who scanned „Przekaż prowadzenie” (borrower); neither regains control on reconnect or after a restart.
+- **f553e6a (tip of `hotfix-reclaim`, port dca8eee)** adds the owner's label request: `admin.holder.none` („Nikt nie prowadzi”) and `admin.reclaim.done` in `labels.js`, editable in the Etykiety tab and used by the Kolędowanie panel. The admin page and its modules now load with `?v=0172`, so a laptop whose service worker cached the old admin scripts gets the new ones; `sw.js` is untouched and phones do not re-install. Two import regexes in `tests/g.test.js` accept the version query.
+- Evidence for f553e6a: clean export `npm test` 53/53 (work branch 66/66 on a clean index export with a rebuilt bundle). Headless Chrome on /admin, logged in with a test PIN: status reads „Prowadzenie: Nikt nie prowadzi”; after „Odbierz prowadzenie” the confirmation is the new label; with an admin override the status reads the override; the Etykiety editor lists the key; no JS errors.
+- **fable: GO f553e6a once opus has looked at this second commit** (client-only: admin scripts, labels, tests). If the deploy cannot wait, d8ca045 is a complete GO now; it shows „nikt nie prowadzi teraz” as fixed text.
+- opus's note (reclaim does not pause a playing carol) is accepted as P1, not a blocker.
