@@ -794,6 +794,11 @@ function applyConfig(cfg) {
   if (cfg.labels) {
     setLabelOverrides(cfg.labels);
     applyLabels();
+    try {
+      localStorage.setItem('cantare-boot-text', JSON.stringify([t('boot.wait'), t('boot.sub')]));
+    } catch {
+      // ignore
+    }
     if (memberProfile) updateMemberUi(memberProfile);
     renderedLineIndex = -999;
     renderSongbookList();
