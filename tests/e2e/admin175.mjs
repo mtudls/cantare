@@ -109,7 +109,7 @@ try {
 
   // 2. Przejdź na telefon
   const btn = await box(L, '#btn-admin-phone');
-  check('laptop: „Przejdź na telefon” in the top bar', (await txt(L, '#btn-admin-phone')) === 'Przejdź na telefon' && btn.y < 80, `y ${Math.round(btn.y)}`);
+  check('laptop: „Przejdź na telefon” in the top bar', (await txt(L, '#btn-admin-phone')) === 'Przejdź na telefon' && btn.y < 160 /* under the role row (0.17.11) */, `y ${Math.round(btn.y)}`);
   await tap(L, '#btn-admin-phone'); await sleep(900);
   const link = await L.ev(`document.getElementById('phone-modal-link').href`);
   check('sheet: title, hint, minutes left', (await txt(L, '#phone-modal-title')) === 'Otwórz panel na telefonie' && /10 minut i tylko raz/.test(await txt(L, '#phone-modal-hint')) && /^Kod ważny jeszcze 10 min$/.test(await txt(L, '#phone-modal-left')), await txt(L, '#phone-modal-left'));

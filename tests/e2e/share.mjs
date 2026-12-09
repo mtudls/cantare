@@ -87,6 +87,7 @@ try {
   const S = await page('singer'); await join(S, 'Ola');
 
   // 1. the symbol: top-right, visible, a 56 px hit area, an aria-label
+  for (let i = 0; i < 40 && !(await vis(S, STAGE_BTN)); i++) await sleep(200); // a new singer fades in from the waiting screen
   check('singer: share symbol visible on the singing screen', await vis(S, STAGE_BTN));
   const b = await box(S, STAGE_BTN); const badge = await box(S, '#stage-view .room-badge');
   check('top-right corner, level with the people count', b.r > 330 && b.y < 70 && Math.abs((b.y + b.h / 2) - (badge.y + badge.h / 2)) < 2, `x ${Math.round(b.x)}–${Math.round(b.r)}, y ${Math.round(b.y)}`);
