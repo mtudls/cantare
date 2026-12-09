@@ -1,0 +1,17 @@
+# REQ: Gospel screen while the kolędowanie is not active (owner, 09 Dec 15:22)
+
+His words: "Następnie wydaniu przygotuj taki flow, żebym przygotowywał kolędowanie i w trakcie, jak kolędowanie jeszcze nie jest aktywne, wszystkim wyświetlają się teksty Ewangelii związane z Bożym Narodzeniem, bez żadnych przycisków i tylko się tak przewijają, a dopiero kiedy się kolędowanie aktywuje, no to wtedy zaczynają się wyświetlać teksty."
+
+Target: 0.17.9, together with photo → draft → active verses → playlist. All of it is "preparing the kolędowanie". Start AFTER 0.17.8 is live. Design round first (neon, opus, fable; fable decides in team/GOSPEL.md with OWNER QUESTIONS). No code before the owner's answers.
+
+Scope:
+- Two states: „w przygotowaniu” (inactive) and „aktywne”.
+  - Admin: „Aktywuj kolędowanie” / „Zakończ kolędowanie”, editable labels, with a second-tap confirm like the takeover.
+  - Map this onto the existing schedule state (live, startAt/endAt) rather than adding a parallel one. Decide how.
+- While inactive, ALL singers see Christmas Gospel passages that scroll slowly by themselves, with no buttons. The reference is shown (e.g. „Łk 2, 1–14”) and the passages loop.
+  - Cheap on old phones: a CSS transform animation with no per-frame JS; the lite tier steps slowly.
+  - The status dot and the people count stay.
+- On activation, every phone switches to the carol screen at the same clock-scheduled moment, with a smooth crossfade.
+- Passages: Łk 2,1–20; Mt 1,18–25; Mt 2,1–12; J 1,1–14.
+- Text: copyright matters. Biblia Tysiąclecia is under copyright. A public-domain Polish translation is needed (Wujek 1599/1923 or Gdańska); the owner decides. Prepare with Wujek, modernised spelling only. The text goes in the cached pack: no extra requests.
+- Nothing else (standing rules: ask before adding; no voids).
