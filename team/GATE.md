@@ -393,3 +393,31 @@ Owner 16:18: „A nie. W ogóle ten komunikat jest mylący. Możemy na razie nie
 - Not covered and known limits: as in passes 15 and 16.
 
 **RELEASE 0.17.9: GO c61ca8e**
+
+## Pass 18 — release 0.17.10: Gospel screen + hidden device-move UI (17:51)
+Live now is 0.17.9 = c9a3a72 (deployed before pass 17), so the hidden device-move link (MV1 c61ca8e) ships here. Scope: owner 15:22 (Gospel while the kolędowanie is not active), 15:29 („Podziel się” stays, „Zainstaluj” hidden, Biblia Wujka), 16:18 (no move link), 16:19 („B tak”: „Zakończ” stops the song). Design: team/GOSPEL.md. Verified on a clean export of **81af3d2**.
+
+- GO1 c8cf9cb (server), GO2 a5037cf (singer screen), GO3 d4bc24e (admin), GO4 74db7cc (tests), bump 827c027, test fixes b69d1e3 + 81af3d2, and MV1 c61ca8e (all fable).
+- **Second review: NOT done.** opus was stuck when I started (coordinator 16:19) and I built this myself, so nothing here has a second reviewer yet. Requested from opus or neon; I will record the verdict here. This is the main caveat of this gate.
+- What it does:
+  - After the deploy production stays ACTIVE (an empty schedule is live). Nothing changes for anyone until the admin presses „Zakończ kolędowanie”.
+  - /admin → Kolędowanie, under „Przejmij prowadzenie”: a status line („Aktywne — śpiewający widzą kolędy” / „W przygotowaniu — śpiewający widzą Ewangelię”) and one button „Zakończ kolędowanie” / „Aktywuj kolędowanie” with the same second-tap confirm. It writes the existing schedule one lead (3.5 s) ahead; there is no new state. „Zakończ” stops a playing song at that moment.
+  - Singers, while not active: the four passages (Łk 2,1–20 → Mt 1,18–25 → Mt 2,1–12 → J 1,1–14) scroll by themselves and loop; only „Podziel się”, the connection dot, the people count and today's one status line stay. No install pill, no move link, no other control. The conductor keeps the carol screen.
+  - No void: until the text has arrived with the pack, the ordinary waiting card stays (tested with the pack blocked).
+  - Text: Biblia Wujka 1923 fetched from pl.wikisource (page and revision recorded per passage in `server/seed/ewangelia-wujek.json`), not written from memory. Spelling-only changes are a listed table (é→e; Józeph→Józef, Nazareth→Nazaret, Bethlehem→Betlejem, mirrhę→mirrę, Marya/Maryą→Maryja/Maryją; the old -em/-emi endings in six words; stósując→stosując); a test re-applies the table to the fetched text and compares all 54 verses.
+- Measured (tests/e2e/gospel.mjs, three singers + admin phone + conductor at 360×640): all phones start the crossfade within 3 ms of the scheduled moment in both directions (budget ±50 ms); scroll 12.0 px/s; reduced-motion/lite steps a line at a time; main thread 0.5–1.4 % at 6× CPU (budget 2 %); lyrics at the same position after the fade; „Przejmij prowadzenie” does not move; no JS errors.
+- Evidence at 81af3d2 (parallel, clean export): `npm test` 125/125, bundle fresh. Browser runs OK: gospel, WebKit iPhone walkthrough, playlist, photo, handoff-void, share, install, countdown, transfer, admin175, admin-takeover, takeover, flow, reconnect, features, join, pack, autoupdate. Screenshots `team/shots/gospel-*.png`, reviewed.
+- Standing rules: nothing unrequested. Speed (12 px/s) was settled by looking at recordings, as the design asked; opus's 28 px/s was about a line a second.
+
+**Before „Zakończ kolędowanie” is first pressed in front of people (does not block the deploy, because production stays active):**
+1. **One human read of the Gospel text** (coordinator or owner). The file to read is `server/seed/ewangelia-wujek.json`, field `verses`. Note Łk 2,14 reads „…a na ziemi pokój ludziom dobrej wolej.”: that is the Wujek text. The word „pokój” is banned in our own UI texts; this is Scripture, like a carol lyric. „dobrej wolej” (not „woli”) is the 1923 form with only the spelling changed; say if the owner wants modern grammar, which would go beyond spelling.
+2. The second review above.
+
+**Not covered / known limits:**
+- A real phone: how the scroll feels on an old Android, and the compositor mask on the soft edges (the lite tier clips hard instead).
+- The loop was checked structurally (two equal copies, moves by exactly one, infinite); one full pass takes about 11.5 minutes and was not sat through.
+- A phone that learns of the switch late (cue polling in scale mode) switches when it learns, not at the moment; in scale mode the lead is 30 s, so normally it knows in time.
+- The install pill is now shown only between songs on the carol screen and on the waiting card before the Gospel text arrives (owner: hidden on the Gospel screen).
+- Limits from passes 15–17 stand.
+
+**RELEASE 0.17.10: GO 81af3d2** — with the two conditions above before the Gospel screen is first used.
