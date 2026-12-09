@@ -293,7 +293,8 @@ test('U22: a lit word never reaches into the space before the next word (--fit),
 test('U24: install pill — waiting screen and between songs only, out of the layout, hidden when installed; iOS hint dismissible', () => {
   const css = read('styles.css');
   assert.ok(DEFAULT_LABELS['wait.install'].includes('Zainstaluj aplikację'));
-  assert.ok(DEFAULT_LABELS['install.ios'].includes('Do ekranu początkowego'));
+  assert.ok(DEFAULT_LABELS['install.ios.b'].includes('Do ekranu początkowego'));
+  assert.equal((html.match(/class="ios-share"/g) || []).length, 3, 'the iOS share glyph in every copy of the hint');
   // three places: the waiting screen, above the singer dock, above the owner-without-baton dock; all start hidden
   assert.equal((html.match(/data-install-btn hidden/g) || []).length, 3);
   assert.equal((html.match(/data-install-ios hidden/g) || []).length, 3);

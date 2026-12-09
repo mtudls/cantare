@@ -1419,7 +1419,8 @@ const DEFAULT_LABELS = {
   'brand.sub': 'śpiewniki na żywo',
 
   'gate.locked.title': 'Wstęp przez link zaproszenia',
-  'gate.locked.hint': 'Otwórz link zaproszenia lub zeskanuj kod QR od osoby ze środka.',
+  'gate.locked.hint': 'Poproś kogoś z grupy, żeby pokazał Ci swój kod QR „Podziel się”, i zeskanuj go aparatem telefonu.',
+  'gate.locked.ios': 'Masz już Cantare w Safari? Otwórz je tam, stuknij Udostępnij i wybierz „Do ekranu początkowego” jeszcze raz.',
   'gate.name.title': 'Wejdź do śpiewnika',
   'gate.name.hint': 'Podaj swoje imię albo wejdź anonimowo.',
   'gate.name.hintFrom': 'Zaproszenie od: {name}. Podaj swoje imię lub wejdź anonimowo.',
@@ -1465,7 +1466,10 @@ const DEFAULT_LABELS = {
   'wait.qr.hint': 'Pokaż ten kod QR. Po zeskanowaniu wystarczy podać imię.',
   'wait.qr.aria': 'Twój kod QR zaproszenia',
   'wait.install': '↓ Zainstaluj aplikację na telefonie',
-  'install.ios': 'Aby zainstalować: stuknij Udostępnij, potem „Do ekranu początkowego”.',
+  'install.ios.a': 'Aby zainstalować, stuknij',
+  'install.ios.b': 'w Safari, potem „Do ekranu początkowego”. Aplikacja otworzy się z Twoim kontem.',
+  'install.claiming': 'Otwieram Twoje konto w zainstalowanej aplikacji…',
+  'install.claimFailed': 'Nie udało się otworzyć tu Twojego konta. Podaj imię, aby wejść.',
   'wait.note': 'Ekrany wszystkich kolędników świecą w jednym rytmie.',
 
   'footer.installed': 'zainstalowano',
@@ -2439,6 +2443,12 @@ class SyncClient {
   }
 }
 // ---- app.js ----
+const isStandalone = () =>
+  window.matchMedia?.('(display-mode: standalone)').matches === true || window.navigator.standalone === true;
+const isIos = () =>
+  /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const wantsInstallClaim = () => isIos() && !isStandalone();
+
 const APP_VERSION = document.documentElement.dataset.ver || '0.0.0';
 const APP_BUILD = document.documentElement.dataset.build || '';
 const APP_BUILD_KEY = APP_BUILD ? `${APP_VERSION}+${APP_BUILD}` : APP_VERSION;
@@ -2547,6 +2557,7 @@ const handoffExpires = $('handoff-expires');
 
 const inviteModal = $('invite-modal');
 const shareModal = $('share-modal');
+const gateLockedIos = $('gate-locked-ios');
 const shareQrBox = $('share-qr-box');
 const shareLink = $('share-link');
 const shareOpenBtns = document.querySelectorAll('[data-share-open]');
@@ -2798,6 +2809,7 @@ function showGate(mode, message = '') {
   gateWaiting.hidden = mode !== 'waiting';
   gateError.hidden = mode !== 'error';
   gateMoved.hidden = mode !== 'moved';
+  gateLockedIos.hidden = !(mode === 'locked' && isIos() && isStandalone());
   if (mode === 'waiting') gateWaitingText.textContent = message || t('gate.wait.access');
   if (mode === 'error') gateErrorText.textContent = message || t('gate.error.default');
 }
@@ -2918,6 +2930,7 @@ function updateMemberUi(profile) {
     waitInvite.hidden = false;
   }
   for (const b of shareOpenBtns) b.hidden = !profile.qrToken;
+  keepAddressPersonal();
 
   inviteStatsLine.textContent = t('invite.stats', {
     name: displayName,
@@ -3197,13 +3210,58 @@ const sync = new SyncClient({
   },
 });
 
+const INSTALL_CLAIM_KEY = 'cantare_install_claim_v1';
+const manifestLink = document.querySelector('link[rel="manifest"]');
+let installClaim = null; // { token, exp } kept in this browser's storage and reused until it is used or expires
+try {
+  installClaim = JSON.parse(localStorage.getItem(INSTALL_CLAIM_KEY) || 'null');
+} catch {
+}
+let installClaimChecked = false; // asked the server once on this page load
+let installClaimBusy = false;
+function personalAddress() {
+  const q = memberProfile && memberProfile.qrToken;
+  if (!q) return '/';
+  const claim = wantsInstallClaim() && installClaimChecked && installClaim && installClaim.token;
+  return claim ? `/q/${q}?a=${claim}` : `/q/${q}`;
+}
 function cleanUrl() {
+  const want = personalAddress();
   try {
-    if (window.location.pathname !== '/' || window.location.search) {
-      window.history.replaceState({}, '', '/');
-    }
+    if (window.location.pathname + window.location.search !== want) window.history.replaceState({}, '', want);
   } catch {
   }
+  const href = want.includes('?a=') ? `/manifest.webmanifest?s=${encodeURIComponent(want)}` : '/manifest.webmanifest';
+  if (manifestLink && manifestLink.getAttribute('href') !== href) manifestLink.setAttribute('href', href);
+}
+function keepAddressPersonal() {
+  if (!memberProfile || pendingInviteToken || pendingHandoffTicket || joinPending) return;
+  cleanUrl();
+  if (!wantsInstallClaim() || installClaimChecked || installClaimBusy || !sync.memberToken) return;
+  installClaimBusy = true;
+  fetch('/api/install-link', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ memberToken: sync.memberToken, have: installClaim ? installClaim.token : undefined }),
+    cache: 'no-store',
+  })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((d) => {
+      if (!d || !d.token) return;
+      installClaim = { token: d.token, exp: d.expiresAt };
+      installClaimChecked = true;
+      try {
+        localStorage.setItem(INSTALL_CLAIM_KEY, JSON.stringify(installClaim));
+      } catch {
+      }
+      cleanUrl();
+    })
+    .catch(() => {})
+    .finally(() => {
+      setTimeout(() => {
+        installClaimBusy = false; // offline: try again later
+      }, 5000);
+    });
 }
 
 function applyConfig(cfg) {
@@ -4368,10 +4426,6 @@ const IOS_HINT_KEY = 'cantare_install_hint_dismissed_v1';
 const installBtns = document.querySelectorAll('[data-install-btn]');
 const installIosEls = document.querySelectorAll('[data-install-ios]');
 const stageInstallEls = document.querySelectorAll('[data-stage-install]');
-const isStandalone = () =>
-  window.matchMedia?.('(display-mode: standalone)').matches === true || window.navigator.standalone === true;
-const isIos = () =>
-  /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 let appInstalled = false;
 let iosHintDismissed = false;
 try {
@@ -4387,6 +4441,7 @@ function renderInstall() {
   const begun = roomState.mode === 'conductor' && (roomState.manualLineIndex > 0 || roomState.manualWordIndex >= 0);
   const onStage = (canPrompt || iosHint) && !holding && !stageView.hidden && !isMidSong() && !begun;
   for (const el of stageInstallEls) setHidden(el, !onStage);
+  keepAddressPersonal();
 }
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
@@ -4618,7 +4673,22 @@ function bootstrap() {
   }
 
   const inviteMatch = /^\/([iq])\/([A-Za-z0-9_-]+)\/?$/.exec(path);
+  const claim = params.get('a');
+  if (inviteMatch && claim && /^[A-Za-z0-9_-]{16,64}$/.test(claim) && !sync.memberToken && isStandalone()) {
+    claimInstall(claim, () => startInvite(inviteMatch));
+    return;
+  }
   if (inviteMatch && !sync.memberToken) {
+    startInvite(inviteMatch);
+    return;
+  }
+
+  if (sync.memberToken) showGate('waiting', t('gate.wait.access'));
+  else showGate('locked');
+}
+
+function startInvite(inviteMatch) {
+  {
     pendingInviteToken = inviteMatch[2];
     pendingInviteMethod = inviteMatch[1] === 'q' ? 'qr' : 'link';
     showGate('waiting', t('gate.wait.invite'));
@@ -4629,11 +4699,33 @@ function bootstrap() {
         showGate('name');
       }
     }, 2500);
-    return;
   }
+}
 
-  if (sync.memberToken) showGate('waiting', t('gate.wait.access'));
-  else showGate('locked');
+async function claimInstall(token, fallback, attempt = 0) {
+  showGate('waiting', t('install.claiming'));
+  try {
+    const res = await fetch('/api/install-link/claim', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token }),
+      cache: 'no-store',
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.memberToken) {
+      sync.saveMemberToken(data.memberToken);
+      if (data.profile) updateMemberUi(data.profile);
+      sync.authMember(data.memberToken); // from here on: the normal singer view
+      return;
+    }
+  } catch {
+    if (attempt < 4) {
+      setTimeout(() => claimInstall(token, fallback, attempt + 1), 3000);
+      return;
+    }
+  }
+  showToast(t('install.claimFailed'));
+  fallback();
 }
 
 bootstrap();

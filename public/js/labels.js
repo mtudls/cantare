@@ -6,7 +6,8 @@ export const DEFAULT_LABELS = {
   'brand.sub': 'śpiewniki na żywo',
 
   'gate.locked.title': 'Wstęp przez link zaproszenia',
-  'gate.locked.hint': 'Otwórz link zaproszenia lub zeskanuj kod QR od osoby ze środka.',
+  'gate.locked.hint': 'Poproś kogoś z grupy, żeby pokazał Ci swój kod QR „Podziel się”, i zeskanuj go aparatem telefonu.',
+  'gate.locked.ios': 'Masz już Cantare w Safari? Otwórz je tam, stuknij Udostępnij i wybierz „Do ekranu początkowego” jeszcze raz.',
   'gate.name.title': 'Wejdź do śpiewnika',
   'gate.name.hint': 'Podaj swoje imię albo wejdź anonimowo.',
   'gate.name.hintFrom': 'Zaproszenie od: {name}. Podaj swoje imię lub wejdź anonimowo.',
@@ -52,7 +53,10 @@ export const DEFAULT_LABELS = {
   'wait.qr.hint': 'Pokaż ten kod QR. Po zeskanowaniu wystarczy podać imię.',
   'wait.qr.aria': 'Twój kod QR zaproszenia',
   'wait.install': '↓ Zainstaluj aplikację na telefonie',
-  'install.ios': 'Aby zainstalować: stuknij Udostępnij, potem „Do ekranu początkowego”.',
+  'install.ios.a': 'Aby zainstalować, stuknij',
+  'install.ios.b': 'w Safari, potem „Do ekranu początkowego”. Aplikacja otworzy się z Twoim kontem.',
+  'install.claiming': 'Otwieram Twoje konto w zainstalowanej aplikacji…',
+  'install.claimFailed': 'Nie udało się otworzyć tu Twojego konta. Podaj imię, aby wejść.',
   'wait.note': 'Ekrany wszystkich kolędników świecą w jednym rytmie.',
 
   'footer.installed': 'zainstalowano',
