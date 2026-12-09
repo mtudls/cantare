@@ -359,3 +359,27 @@ Owner on an iPhone: „Flow instalowania na Apple wygląda bardzo dziwnie. Udost
 - A member who already installed the app under 0.17.7 has a home-screen icon at the root with no account: they see the new sentence and must add it again from Safari.
 
 **RELEASE 0.17.8: GO 5dd472d** (branch `hotfix-ios-install`)
+
+## Pass 16 — release 0.17.9 WITHOUT the Gospel screen (17:14)
+Scope (owner 14:54 with step 4, plus the coordinator's proposal to ship without Gospel): photo → draft → active verses → playlist, on top of the live 0.17.8 hotfix, plus void 3b. The Gospel screen is 0.17.10. Verified on a clean export of **c9a3a72** (work branch tip). No Gospel code is in it: `git grep -i "gospel\|ewangeli" -- public server tests` finds nothing.
+
+- Photo, draft, active verses PH1 a21d8b4, PH2+PH3 be23a2e, PH4 5bb6bd4, PH5 dd68348, PH6 3bb43da (opus; review fable: NOT OK once, then OK): **APPROVED.** „Zrób zdjęcie tekstu” opens the camera on a phone; OCR runs in the browser, the photo is never uploaded; the draft has one box per verse with an „aktywna” toggle and survives a reload; only active verses reach the pack, so conductor, singers, „Zwrotka 1 / N” and Podgląd agree; carols with nothing switched off are byte-identical; the last active verse cannot be switched off. Found in review and fixed: a change made during a song was published on pause and the lyrics would have jumped on resume; it now waits for the next start from the top or another carol.
+- Playlist PL1 a551bda, PL2 9893f15, PL3 0b5bffa, PL4 fbb04e8 (fable; review opus, „playlist OK fbb04e8”): **APPROVED.** Built to team/PLAYLIST.md with the recommended defaults (a tap chooses, ▶ starts; no auto-advance; no duplicates; not shown to singers). „Zapisz i dodaj do playlisty” and „+ do playlisty” work end to end.
+- 0.17.8 hotfix on this branch by cherry-pick (IOS1–IOS4; review opus, OK): same changes as the live 5dd472d; the hotfix branch is closed.
+- Void 3b VD1 2ea1fdb (opus; review fable, OK): a used conductor code says so before the name form.
+- Standing rules: nothing unrequested; no void found in the new flows (empty playlist, hidden carol, stale device, failed save, dead claim and used code all say what to do).
+
+**Evidence at c9a3a72 (parallel, clean export):** `npm test` 121/121, bundle fresh. Browser runs, no JS errors: WebKit iPhone walkthrough (Playwright), playlist, photo with real OCR on the fixture image through to the conductor's songbook („Playlista” first, „następna”, „2 zwrotki”), handoff-void, share, install, countdown, admin175, admin-takeover, takeover, flow, reconnect, features, transfer, join, pack, autoupdate. Upgrade from the live 0.17.8 to 0.17.9: the page reloads itself, footer „0.17.9”, one stamped cache, offline start works. Screens reviewed: `team/shots/pl-*.png`, `photo-*.png`, and the draft with toggles and the save buttons from a scrolled run.
+- One test fix after the code tip: admin175's last step raced the harness under parallel load (c9a3a72, test only).
+
+**Owner questions still open, built on the stated defaults** (team/QUESTIONS.md, team/PLAYLIST.md): Q-P1 a verse change applies from the next start; Q-P2 the last active verse stays; Q-P3 several photos per draft not built; Q-P4 the toggle does not apply to the five hand-timed carols; playlist questions 1–5 all NO.
+
+**Not covered / known limits:**
+- A real phone: the camera capture itself (headless feeds a file), OCR quality on a real photo of a real page (the test uses a clean rendered image, and even there OCR split the stanzas differently, so the admin corrects the split in the draft), and everything listed for the iPhone in pass 15.
+- OCR needs tesseract.js from its CDN at the moment of use; offline there is no OCR (the draft can still be typed).
+- After a server restart during a song, a held verse change is published at once.
+- Install claims in session.json need their own file before a very large event (pass 15).
+- The Śpiewnik list rows are cramped at 360 px (titles truncate); it predates this release.
+- The photo walkthrough's own screenshots 02 and 03 show the top of the page, not the draft; I reviewed the draft from a scrolled run. Worth fixing in the script, not blocking.
+
+**RELEASE 0.17.9: GO c9a3a72**
