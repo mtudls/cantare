@@ -1,6 +1,6 @@
 # Inconsistencies
 
-Checked through `6ef5ac3` (2026-12-09 00:04 UTC). HEAD has no npm dependencies and no tesseract in singer files or `sw.js`. Singer shell (SW precache + `sw.js`) is 52 KB brotli, under ~80 KB. „pokój” is in carol lyrics and in one admin error string (Open).
+Checked through `eb7d7f8` (2026-12-09 00:20 UTC). HEAD has no npm dependencies and no tesseract in singer files or `sw.js`. Singer shell (SW precache + `sw.js`) is 54 KB brotli, under ~80 KB. „pokój” is in carol lyrics and in one admin error string (Open).
 
 ## Open
 
@@ -21,3 +21,4 @@ Checked through `6ef5ac3` (2026-12-09 00:04 UTC). HEAD has no npm dependencies a
 - `server/session.js:12` — `SCALE_MIN_LEAD_MS` is 30 s, and scale mode uses it (`:124`). BRIEF owner confirmation (23:40): scale-mode lead is ~10–15 s, one poll interval. D2 (signed in gate pass 3) requires an effective lead ≥ 30 s. The code follows D2.
 - `public/styles.css:1691` — `.hb-dot` still transitions `background` and `box-shadow` (also `.btn` at `:226` and `.code-cell` at `:172`). BRIEF and D21: only `transform` and `opacity`. U10 (`93255d4`) removed the word-glow `filter` animation; the footer LED on every singer still paints.
 - `public/js/sync.js:133` — hiding the page sends `"0"` immediately (`7a0e7c5`). D5: the visibility byte on `visibilitychange` is debounced by 2 s. Showing the page still waits. (Was `:128`, then `:114`.)
+- `public/index.html:425` — boot-wait copy is hardcoded, with no `data-l` and not in `DEFAULT_LABELS`. The next line (`:426`) adds „Słaby zasięg — próbuję ponownie sam.” D6's loader text is „Pobieram śpiewnik… nic nie musisz robić”. D12: the DOM uses `data-l`.
