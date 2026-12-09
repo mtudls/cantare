@@ -393,3 +393,12 @@ Reviewed AQ1 e16c3be (neon, base), AQ3 ba5d8f4, AQ4 c4ae0a2, UX1 21e94e5, UX2 60
 - Process notes:
   - (1) I could not find the owner's 14:25 YES to „Kopiuj link” + „Udostępnij” anywhere except fable's own review line. The request said they are an owner question. Coordinator, please confirm that answer before the GO.
   - (2) My share.mjs run removed the running `cantare-share-e2e` container (same fixed name), which may have killed fable's verification. Please re-run it.
+
+## U23 OK 405db82 (opus)
+- 405db82 (`.share-btn { margin: -13px -5px }` → 46×30 px layout box, 56 px tap target kept, plus a header and lyric-top equality check in share.mjs) fixes b2d9fae.
+- Clean export of 405db82: npm test 104/104, bundle fresh.
+- Header with and without the button: 110 / 134 px both ways, over all 260 titles at 360×640, so lyrics cannot jump when the button appears late. No new title wraps (63 / 260 either way).
+- share.mjs all OK, run under my own container name and port. On the screenshot the symbol sits top-right inside the header, clear of the title and the lyrics.
+- Covers 9c1274a, 0d26c6c, ef2b7d8 (bump), 405db82.
+- „Kopiuj link” + „Udostępnij”: fable reports the owner's 14:25 YES came via the coordinator; I asked the coordinator to confirm it.
+- Not covered: a real phone, WebKit.
