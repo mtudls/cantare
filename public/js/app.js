@@ -946,40 +946,103 @@ function foldPl(s) {
     .replace(/[̀-ͯ]/g, '');
 }
 
+// Full-text search (Q2): carol-search.js loads on the first focus of the box, never on the path to the first
+// lyric. Its index is built from allCarols (5 timed + the cached pack) and rebuilt when the pack changes.
+let carolSearch = null;
+let carolSearchLoading = false;
+let searchIndex = null;
+let searchIndexOf = null;
+const SEARCH_LIMIT = 50;
+function carolSearchIndex() {
+  if (searchIndexOf !== allCarols) {
+    searchIndex = carolSearch.buildIndex(allCarols);
+    searchIndexOf = allCarols;
+  }
+  return searchIndex;
+}
+function loadCarolSearch() {
+  if (carolSearch) {
+    // Build (or rebuild after a pack change) while the keyboard opens, not on the first keystroke.
+    if (searchIndexOf !== allCarols) setTimeout(carolSearchIndex, 0);
+    return;
+  }
+  if (carolSearchLoading) return;
+  carolSearchLoading = true;
+  import('./carol-search.js')
+    .then((m) => {
+      carolSearch = m;
+      if (songSearch.value.trim()) renderSongbookList();
+      else setTimeout(carolSearchIndex, 0);
+    })
+    .catch(() => {})
+    .finally(() => {
+      carolSearchLoading = false;
+    });
+}
+
+function songItem(carol, hit) {
+  const item = document.createElement('button');
+  item.type = 'button';
+  item.className = `song-item${carol.id === currentCarol.id ? ' active' : ''}`;
+  const left = document.createElement('div');
+  left.className = 'song-item-main';
+  const title = document.createElement('span');
+  title.className = 'song-item-title';
+  if (hit) title.appendChild(carolSearch.renderMarked(document, hit.title));
+  else title.textContent = carol.title;
+  const sub = document.createElement('span');
+  sub.className = 'song-item-sub';
+  const n = carol.verses.length;
+  const verses = `${n} ${pluralPl(n, t('plural.verse.one'), t('plural.verse.few'), t('plural.verse.many'))}`;
+  sub.textContent = carol.mood ? `${carol.mood} · ${verses}` : verses;
+  left.append(title, sub);
+  if (hit && hit.snippet.text) {
+    const snip = document.createElement('span');
+    snip.className = 'song-item-snip';
+    snip.appendChild(carolSearch.renderMarked(document, hit.snippet));
+    left.appendChild(snip);
+  }
+  const badge = document.createElement('span');
+  badge.className = 'song-item-badge';
+  badge.textContent = carol.textOnly ? t('songbook.textOnly') : `${carol.meter} · ${carol.key}`;
+  item.append(left, badge);
+  item.addEventListener('click', () => {
+    audio.ensureContext();
+    dispatchLeaderAction('select_song', { songId: carol.id, bpm: carol.bpm });
+    // Text-only carols have estimated timing, so they open in Dyrygent (tap per line); Z rytmem stays available.
+    if (carol.textOnly) dispatchLeaderAction('set_mode', { mode: 'conductor', manualLineIndex: 0 });
+    songbookModal.hidden = true;
+  });
+  return item;
+}
+
 function renderSongbookList() {
   if (songbookModal.hidden) return; // built on open; 250+ carols are not worth keeping in the DOM
-  const q = foldPl(songSearch.value.trim());
-  songListEl.innerHTML = '';
+  const raw = songSearch.value.trim();
   const frag = document.createDocumentFragment();
   let shown = 0;
-  for (const carol of allCarols) {
-    if (q && !foldPl(carol.title).includes(q)) continue;
-    shown += 1;
-    const item = document.createElement('button');
-    item.type = 'button';
-    item.className = `song-item${carol.id === currentCarol.id ? ' active' : ''}`;
-    const left = document.createElement('div');
-    const title = document.createElement('span');
-    title.className = 'song-item-title';
-    title.textContent = carol.title;
-    const sub = document.createElement('span');
-    sub.className = 'song-item-sub';
-    const n = carol.verses.length;
-    const verses = `${n} ${pluralPl(n, t('plural.verse.one'), t('plural.verse.few'), t('plural.verse.many'))}`;
-    sub.textContent = carol.mood ? `${carol.mood} · ${verses}` : verses;
-    left.append(title, sub);
-    const badge = document.createElement('span');
-    badge.className = 'song-item-badge';
-    badge.textContent = carol.textOnly ? t('songbook.textOnly') : `${carol.meter} · ${carol.key}`;
-    item.append(left, badge);
-    item.addEventListener('click', () => {
-      audio.ensureContext();
-      dispatchLeaderAction('select_song', { songId: carol.id, bpm: carol.bpm });
-      // Text-only carols have estimated timing, so they open in Dyrygent (tap per line); Z rytmem stays available.
-      if (carol.textOnly) dispatchLeaderAction('set_mode', { mode: 'conductor', manualLineIndex: 0 });
-      songbookModal.hidden = true;
-    });
-    frag.appendChild(item);
+  let more = 0;
+  if (raw && carolSearch) {
+    const r = carolSearch.search(carolSearchIndex(), songSearch.value, { limit: SEARCH_LIMIT });
+    for (const hit of r ? r.results : []) {
+      frag.appendChild(songItem(hit.carol, hit));
+      shown += 1;
+    }
+    more = r ? r.total - shown : 0;
+  } else {
+    // Empty box, or the search module is still loading: the plain title filter.
+    const q = foldPl(raw);
+    for (const carol of allCarols) {
+      if (q && !foldPl(carol.title).includes(q)) continue;
+      frag.appendChild(songItem(carol, null));
+      shown += 1;
+    }
+  }
+  if (more > 0) {
+    const note = document.createElement('p');
+    note.className = 'invite-desc';
+    note.textContent = t('songbook.more', { n: shown, total: shown + more });
+    frag.appendChild(note);
   }
   if (!shown) {
     const empty = document.createElement('p');
@@ -987,7 +1050,7 @@ function renderSongbookList() {
     empty.textContent = t('songbook.empty');
     frag.appendChild(empty);
   }
-  songListEl.appendChild(frag);
+  songListEl.replaceChildren(frag);
 }
 
 // ==================== EXPRESSIVE LYRIC RENDERER ====================
@@ -1699,7 +1762,11 @@ btnOpenSongbook.addEventListener('click', () => {
 btnCloseSongbook.addEventListener('click', () => {
   songbookModal.hidden = true;
 });
-songSearch.addEventListener('input', renderSongbookList);
+songSearch.addEventListener('focus', loadCarolSearch);
+songSearch.addEventListener('input', () => {
+  loadCarolSearch();
+  renderSongbookList();
+});
 
 optChords.addEventListener('change', () => {
   dispatchLeaderAction('set_options', { showChords: optChords.checked });

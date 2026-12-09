@@ -104,3 +104,15 @@ test('Q1 hand-timed carols are indexed from their words', () => {
   assert.equal(r[0].group, 2);
   assert.equal(search(ix, 'cicha').results[0].group, 0);
 });
+
+test('Q2 songbook: search loads on demand, is precached, and its label avoids the forbidden word', async () => {
+  const fs = await import('node:fs');
+  const read = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
+  const shell = read('public/js/shell.js');
+  assert(shell.includes("import('./carol-search.js')"), 'dynamic import in the shell');
+  assert(!/function buildIndex|from '\.\/carol-search\.js'/.test(shell), 'not bundled into the first-lyric path');
+  assert(read('public/sw.js').includes("'/js/carol-search.js'"));
+  const { DEFAULT_LABELS } = await import('../public/js/labels.js');
+  assert.match(DEFAULT_LABELS['songbook.search'], /tekst/);
+  assert(!/pok[oó]j/i.test(DEFAULT_LABELS['songbook.search'] + DEFAULT_LABELS['songbook.more']));
+});

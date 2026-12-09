@@ -99,7 +99,8 @@ export const DEFAULT_LABELS = {
   'handoff.invalid': 'Ten kod przekazania jest nieważny albo już wykorzystany.',
 
   'songbook.title': 'Śpiewnik kolęd',
-  'songbook.search': 'Szukaj kolędy…',
+  'songbook.search': 'Szukaj w tytułach i tekstach…',
+  'songbook.more': 'Pokazano {n} z {total}. Dopisz słowo, aby zawęzić.',
   'songbook.empty': 'Nie znaleziono kolędy.',
   'songbook.chords': 'Pokaż chwyty gitarowe',
   'songbook.audioAll': 'Podkład muzyczny na telefonach wszystkich kolędników',

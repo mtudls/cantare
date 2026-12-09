@@ -14,6 +14,7 @@ const SHELL = [
   '/js/audio.js',
   '/js/qr.js',
   '/js/carol-timing.js',
+  '/js/carol-search.js', // conductor songbook search, loaded on first focus
 ];
 const VARIANTS = ['/v1', '/v2', '/v3'];
 const BYPASS = ['/cue.bin', '/cdn-cgi/', '/api/', '/ws', '/admin', '/manifest.webmanifest', '/sw.js'];
