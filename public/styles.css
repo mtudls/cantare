@@ -2014,3 +2014,74 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* U23 „Podziel się”: same 46 px box as the other header buttons (the header keeps its height), 56 px hit area. */
+.header-right-conductor {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.share-btn {
+  /* 56 px tap target; the -5 px margin keeps the layout box at 46 px, so the header keeps its height */
+  width: 56px;
+  height: 56px;
+  margin: -5px;
+  padding: 0;
+  border: none;
+  background: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.share-btn[hidden] {
+  display: none;
+}
+.share-face {
+  width: 46px;
+  padding: 0;
+  pointer-events: none;
+}
+.share-close {
+  position: relative;
+}
+.share-close::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+}
+.share-btn-wait {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  right: 14px;
+  margin: -5px;
+  opacity: 0.8;
+}
+/* No blur behind this sheet: the lyrics keep animating underneath and a blurred backdrop repaints every frame. */
+.share-backdrop {
+  backdrop-filter: none;
+  background: rgba(5, 7, 11, 0.86);
+}
+.qr-box-lg {
+  width: min(78vw, 320px, 52dvh);
+  height: min(78vw, 320px, 52dvh);
+  padding: 14px; /* with the 2 modules inside the image: a 4-module quiet zone */
+  background: #fff;
+  margin-bottom: 14px;
+}
+.share-row {
+  justify-content: center;
+  margin-top: 14px;
+}
+.share-row .btn {
+  min-height: 56px;
+}
+.share-link {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 0.86rem;
+  color: var(--text-muted);
+  word-break: break-all;
+  user-select: all;
+}

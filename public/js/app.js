@@ -113,6 +113,10 @@ const handoffQrBox = $('handoff-qr-box');
 const handoffExpires = $('handoff-expires');
 
 const inviteModal = $('invite-modal');
+const shareModal = $('share-modal');
+const shareQrBox = $('share-qr-box');
+const shareLink = $('share-link');
+const shareOpenBtns = document.querySelectorAll('[data-share-open]');
 const btnCloseInvite = $('btn-close-invite');
 const inviteStatsLine = $('invite-stats-line');
 const createLinkForm = $('create-link-form');
@@ -371,6 +375,7 @@ function showOnly(view) {
 
 function showGate(mode, message = '') {
   showOnly(gateView);
+  shareModal.hidden = true; // no account on this phone any more (moved, signed out)
   gateLocked.hidden = mode !== 'locked';
   gateName.hidden = mode !== 'name';
   gateWaiting.hidden = mode !== 'waiting';
@@ -500,6 +505,7 @@ function updateMemberUi(profile) {
     if (!inviteModal.hidden) fillQr(personalQrBox, qrUrl, t('wait.qr.aria'));
     waitInvite.hidden = false;
   }
+  for (const b of shareOpenBtns) b.hidden = !profile.qrToken;
 
   inviteStatsLine.textContent = t('invite.stats', {
     name: displayName,
@@ -1859,7 +1865,47 @@ function closeOnBackdrop(modal) {
     if (e.target === modal) modal.hidden = true;
   });
 }
-[songbookModal, handoffModal, inviteModal].forEach(closeOnBackdrop);
+[songbookModal, handoffModal, inviteModal, shareModal].forEach(closeOnBackdrop);
+
+// ---- U23 „Podziel się” (every singer): the personal invite QR in a sheet over the song. Nothing here touches the
+// room state, the scheduler or the layout under the sheet; the QR is drawn once per opening. ----
+const SHARE_QR_COLORS = { fg: '#000', bg: '#fff' };
+function openShare() {
+  if (!memberProfile?.qrToken) return;
+  const url = `${window.location.origin}/q/${memberProfile.qrToken}`;
+  shareLink.textContent = url;
+  shareModal.hidden = false;
+  const draw = (m) => {
+    shareQrBox.innerHTML = m.renderQrSvg(url, { ...SHARE_QR_COLORS, label: t('wait.qr.aria') });
+  };
+  if (qrModule) draw(qrModule);
+  else
+    import('./qr.js')
+      .then((m) => {
+        qrModule = m;
+        draw(m);
+      })
+      .catch(() => {});
+}
+for (const b of shareOpenBtns) b.addEventListener('click', openShare);
+// „Kopiuj link” and „Udostępnij” (owner 14:25), as in the device-move sheet. „Udostępnij” only where the phone has it.
+const btnShareNative = $('btn-share-native');
+btnShareNative.hidden = typeof navigator.share !== 'function';
+$('btn-share-copy').addEventListener('click', async () => {
+  const url = shareLink.textContent;
+  try {
+    await navigator.clipboard.writeText(url);
+    showToast(t('share.copied'));
+  } catch {
+    showToast(url);
+  }
+});
+btnShareNative.addEventListener('click', () => {
+  navigator.share({ title: t('brand.name'), url: shareLink.textContent }).catch(() => {});
+});
+$('btn-close-share').addEventListener('click', () => {
+  shareModal.hidden = true;
+});
 
 btnOpenInviteStage.addEventListener('click', () => {
   if (!memberProfile || !holding) return;
@@ -1973,10 +2019,11 @@ window.addEventListener('keydown', (e) => {
     songbookModal.hidden = true;
     handoffModal.hidden = true;
     inviteModal.hidden = true;
+    shareModal.hidden = true;
     return;
   }
   if (stageView.hidden || !holding) return;
-  if (!songbookModal.hidden || !handoffModal.hidden || !inviteModal.hidden) return;
+  if (!songbookModal.hidden || !handoffModal.hidden || !inviteModal.hidden || !shareModal.hidden) return;
 
   if (e.code === 'Space') {
     e.preventDefault();

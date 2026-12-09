@@ -74,6 +74,12 @@ export const DEFAULT_LABELS = {
   'stage.audio.off': 'Podkład wyciszony',
   'stage.kamerton.toast': '♪ Ton początkowy: {key}',
 
+  'share.open': 'Podziel się',
+  'share.title': 'Podziel się',
+  'share.copy': 'Kopiuj link',
+  'share.share': 'Udostępnij',
+  'share.copied': 'Skopiowano link zaproszenia.',
+
   'conductor.role': 'Prowadzący kolędowanie',
   'conductor.mode.aria': 'Tryb prowadzenia',
   'conductor.mode.auto': 'Z rytmem',

@@ -51,7 +51,6 @@ test('U2: v1 shell has no codes, no lobby, and no singer controls', () => {
     'btn-follower-audio',
     'btn-follower-chords',
     'btn-color-check',
-    'share-modal',
   ]) {
     assert(!html.includes(gone), `${gone} still in index.html`);
     assert(!app.includes(gone), `${gone} still in app.js`);
@@ -63,11 +62,43 @@ test('U2: v1 shell has no codes, no lobby, and no singer controls', () => {
   // Every control on the stage (outside the follower dock) starts hidden: a singer's stage has zero buttons.
   const stage = /<main id="stage-view"[\s\S]*?<\/main>/.exec(html)[0];
   const hiddenBlocks = stage
-    .replace(/<div class="header-right" id="conductor-header-actions" hidden>[\s\S]*?<\/div>\s*<\/header>/, '</header>')
+    .replace(/<span class="header-right-conductor" id="conductor-header-actions" hidden>[\s\S]*?<\/span>/, '')
     .replace(/<footer id="reclaim-dock"[\s\S]*?<\/footer>/, '')
     .replace(/<footer id="leader-dock"[\s\S]*?<\/footer>/, '');
   for (const m of hiddenBlocks.matchAll(/<(button|input|a)\b[^>]*>/g)) assert(/\bhidden\b/.test(m[0]), `visible control: ${m[0]}`);
   assert(!/color_check/.test(app), 'the client never sends color_check');
+  // Owner 14:24: the one singer control is „Podziel się” (U23); it too starts hidden, until the member has a QR token.
+  const singerButtons = [...hiddenBlocks.matchAll(/<button\b[^>]*>/g)].map((m) => m[0]).filter((b) => !b.includes('btn-open-songbook'));
+  assert.equal(singerButtons.length, 1, singerButtons.join(' '));
+  assert.match(singerButtons[0], /data-share-open hidden data-l-aria="share\.open"/);
+});
+
+test('U23: „Podziel się” for every singer — top-right, 56 px hit area, sheet with QR, link, copy and share; song untouched', () => {
+  const css = read('styles.css');
+  assert.equal(DEFAULT_LABELS['share.open'], 'Podziel się');
+  for (const k of ['share.title', 'share.copy', 'share.share', 'share.copied']) assert.ok(DEFAULT_LABELS[k], k);
+  // on the stage (inside .header-right, outside the conductor-only block) and on the waiting screen
+  const right = /<div class="header-right">[\s\S]*?<\/div>\s*<\/header>/.exec(html)[0];
+  assert.match(right.replace(/<span class="header-right-conductor"[\s\S]*?<\/span>/, ''), /class="share-btn" data-share-open hidden/);
+  assert.match(/<main id="wait-view"[\s\S]*?<\/main>/.exec(html)[0], /class="share-btn share-btn-wait" data-share-open hidden/);
+  assert.equal((html.match(/data-share-open/g) || []).length, 2);
+  // 46 px box (header height unchanged) with a 56 px hit area
+  assert.match(css, /\.share-btn \{[^}]*width: 56px;\s*height: 56px;\s*margin: -5px;/);
+  assert.match(css, /\.share-face \{\s*width: 46px;/);
+  assert.match(css, /\.share-backdrop \{\s*backdrop-filter: none;/, 'no blur over the running lyrics');
+  assert.match(css, /\.qr-box-lg \{[^}]*background: #fff;/);
+  // the sheet: QR, link as text, copy, share (hidden where the phone has no share), ✕
+  const sheet = /<div id="share-modal"[\s\S]*?<\/div>\s*<\/div>\s*<\/div>/.exec(html)[0];
+  for (const id of ['share-qr-box', 'share-link', 'btn-share-copy', 'btn-share-native', 'btn-close-share']) assert(sheet.includes(`id="${id}"`), id);
+  assert.match(sheet, /id="btn-share-native"[^>]*hidden/);
+  assert.equal((sheet.match(/<button\b/g) || []).length, 3);
+  // the personal /q/ link, black on white; opening never sends anything or touches the room state
+  const open = /function openShare\(\) \{[\s\S]*?\n\}/.exec(app)[0];
+  assert.match(open, /\/q\/\$\{memberProfile\.qrToken\}/);
+  assert.doesNotMatch(open, /dispatchLeaderAction|sync\.|roomState|fetch\(/);
+  assert.match(app, /SHARE_QR_COLORS = \{ fg: '#000', bg: '#fff' \}/);
+  assert.match(app, /for \(const b of shareOpenBtns\) b\.hidden = !profile\.qrToken;/);
+  assert.match(app, /btnShareNative\.hidden = typeof navigator\.share !== 'function';/);
 });
 
 test('U5: service worker — content-stamped version, shell list exists on disk, live & admin paths bypassed', () => {
