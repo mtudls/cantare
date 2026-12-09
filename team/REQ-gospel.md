@@ -22,3 +22,7 @@ Still open: the translation (default: Wujek, modernised spelling) and whether to
 
 ## Owner answer (15:29): translation
 "Przekład Biblia Wujka." Use the Wujek Bible (public domain), with modernised spelling only. Łk 1,26–38 has not been answered, so it is not added.
+
+## Owner answer (16:18) to GOSPEL question a
+"A nie. W ogóle ten komunikat jest mylący. Możemy na razie nie pokazywać tej funkcji."
+Hide the „Przenieś moją aplikację na inne urządzenie” UI everywhere: waiting, singer and Gospel screens. Keep the code and endpoints, because the iOS install claim (0.17.8) shares the token mechanism and must keep working. An old move link that is opened still gets a calm next step (no void). This goes in 0.17.9.
