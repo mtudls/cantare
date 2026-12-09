@@ -157,6 +157,7 @@ test('playlist client: songbook section, admin card rules, reorder helpers', asy
   assert.match(card, /if \(state\.items === items\) setState\(before\); \/\/ the row goes back/);
   assert.doesNotMatch(card, /confirm\(/);
   assert.match(card, /@media \(max-width: 699px\) \{\s*\.pl-handle \{ display: none; \}\s*\.pl-up, \.pl-down \{ display: inline-block; \}/, 'arrows on phones, drag on wide screens');
+  assert.match(card, /\.pl-row \{ flex-wrap: wrap; padding-top: 6px; \}\s*\.pl-title \{ flex-basis: calc\(100% - 3\.2em\); \}/, 'phone: title on its own line');
   assert.match(card, /\.pl-row \{ min-height: 56px;/);
   assert.match(card, /\.pl-btn \{ flex: none; width: 52px; height: 56px;/);
   assert.match(sessionJs, /root\.querySelector\('\.ss-grid'\)\.appendChild\(plHost\)/, 'last card: nothing above it moves');

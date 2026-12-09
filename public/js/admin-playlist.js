@@ -47,6 +47,10 @@ export function mountPlaylistAdmin(root, { getAuthHeaders, onUnauthorized } = {}
         .pl-handle { display: none; }
         .pl-up, .pl-down { display: inline-block; }
         .pl-btn { width: 48px; }
+        /* phone: the title gets the whole first line, the buttons sit on a second line, right-aligned */
+        .pl-row { flex-wrap: wrap; padding-top: 6px; }
+        .pl-title { flex-basis: calc(100% - 3.2em); }
+        .pl-up { margin-left: auto; }
       }
     </style>
     <h3 id="pl-heading"></h3>
