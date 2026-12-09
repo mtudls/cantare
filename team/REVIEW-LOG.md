@@ -519,5 +519,5 @@ Clean export of a2de44f: npm test 109/109, bundle fresh.
   - npm test 121/121, bundle fresh;
   - ios-webkit (Playwright) all OK;
   - photo, playlist, share, install, countdown, takeover, transfer, join, flow, reconnect, features, pack, autoupdate all OK.
-- **Test defect (fixed):** admin-takeover.mjs and admin175.mjs failed at "second tap inside 300 ms". A screenshot between the two taps now takes > 300 ms on the bigger admin page, so the second tap was a real confirmation and navigated away. The product guard is right (unit-tested). Fixed in admin-takeover.mjs (2d5e3ff): both taps in-page, 50 ms apart; now all OK. **admin175.mjs (fable's) needs the same change.**
+- **Test defect (fixed):** admin-takeover.mjs and admin175.mjs failed at "second tap inside 300 ms". A screenshot between the two taps now takes > 300 ms on the bigger admin page, so the second tap was a real confirmation and navigated away. The product guard is right (unit-tested). Fixed in admin-takeover.mjs (966e56c): both taps in-page, 50 ms apart; now all OK. **admin175.mjs (fable's) needs the same change.**
 - Preview cost under load: 4.25 % main thread at 6× CPU while 15 smokes ran at once (gate 5 %; 0.4–0.5 % alone).
