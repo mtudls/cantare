@@ -302,3 +302,17 @@ Scope (owner, 12:58): /admin gets „Przejdź na telefon”, „Podgląd”, „
 - **Deploy step still applies if not done for 0.17.4:** a saved session.json with leadMs 2500 keeps 2.5 s; pick „3,5 s” in /admin → Kolędowanie.
 
 **RELEASE 0.17.5: GO b15ef31**
+
+## Pass 13 — release 0.17.6 (15:41)
+Scope (owner 14:24, „to najpilniejsze”): „Dla każdego kolędnika dodajmy wyraźny symbol podziel się, który otwiera qr kod.” Plus owner 14:25 (relayed by the coordinator): YES to „Kopiuj link” and „Udostępnij” under the QR. Ships alone. Version „0.17.6”. Verified on a clean export of **405db82**; later commits are review notes, this gate and screenshots.
+
+- U23 9c1274a, tests 0d26c6c, bump ef2b7d8, fix 405db82 (fable; second review opus: NOT OK once, then „U23 OK 405db82”, 948bbb5): **APPROVED.**
+- What it is: a standard share symbol in the top-right corner for every singer, on the singing screen and the waiting screen, on phones and desktop (aria-label „Podziel się”, editable; 56 px tap target; dimmed like the people count). It opens a sheet with the member's personal invite QR (/q/<token>, black on white), the link as text, „Kopiuj link” and „Udostępnij” (shown only where the phone has a share sheet). ✕, a tap outside or Escape closes it. The device-move link is unchanged and separate.
+- The song is never touched: opening sends nothing; with the sheet open word onsets stay within 6 ms of the clock (budget ±30), the lyric line does not move (y 281.95 → 281.95, CLS +0.0003), same anchor on the server.
+- Found in review and fixed: the button made the header 16 px taller, so on a phone whose join lands late the lyrics would jump mid-song when the button appeared. The header is now the same height with and without it (109.75 px both ways; opus: all 260 titles).
+- Standing rule: nothing beyond the request. The old rule „a singer's stage has zero buttons” (test U2) is amended by this request to exactly one.
+- Evidence at 405db82, run in parallel: `npm test` 104/104, bundle fresh; `tests/e2e/share.mjs` all OK (QR decoded by an independent reader in tests/qr-decode.js to the personal /q/ link; the scanned link opens the invite gate; copy and share work; conductor, desktop and waiting screen covered); flow and reconnect smokes OK, no JS errors. At ef2b7d8 (before the CSS-only fix): features, transfer, join OK.
+- UX walkthrough at 360×640, screenshots `team/shots/share-*.png`: the symbol is level with the people count and reads as „share”; the QR fills the sheet (281 px); feedback on copy is immediate; no dead end.
+- Not covered: a real phone and WebKit/iPhone (a real camera scan, the native share sheet, the clipboard prompt). Upgrade from 0.17.5 was not re-run for this release (same auto-update code as 0.17.5, where it passed).
+
+**RELEASE 0.17.6: GO 405db82**
