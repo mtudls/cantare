@@ -154,3 +154,15 @@ test('U8: joining is an idempotent background HTTP call; the client never claims
   assert(/sync\.startCuePolling\(\)/.test(app), 'follows the cue before the join lands');
   assert('join.pending' in DEFAULT_LABELS);
 });
+
+test('U11/U12: variants are skins on one engine', () => {
+  const css = read('styles.css');
+  assert(css.includes("[data-v='2']") && css.includes("[data-v='3']"));
+  // skins restyle; they never touch timing, and the v3 pulse is opacity only and Full-tier only
+  const skins = css.slice(css.indexOf('UX VARIANTS'));
+  assert(!/transition|animation:/.test(skins.replace(/\/\*[\s\S]*?\*\//g, '')), 'skins add no new transitions');
+  assert(/candle\.animate\(\[\{ opacity: peak \}, \{ opacity: peak \* 0\.28 \}\]/.test(app));
+  assert(/VARIANT !== '3' \|\| tierIdx !== 2/.test(app));
+  const timing = app.slice(app.indexOf('function renderAuto'), app.indexOf('// ---- Scheduler ----'));
+  assert(!/VARIANT/.test(timing), 'the timing path does not know about variants');
+});

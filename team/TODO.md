@@ -86,7 +86,7 @@ Contracts (fixed now, so the lanes do not wait on each other):
 - [x neon] R5 6× & 1× CPU per-tier (`full`/`calm`/`lite`) + accelerated 20-min soak & Orszak RGB transition (`bench/tiers-soak.mjs`): word-onset p95 4–6 ms across all 3 tiers, 0 long tasks, heap Δ +0.01 MB (1.57→1.59 MB). `indep`
 - [x fable] U17 Resume from pause holds at the resume point through the lead time (breath cue for the last 1.6 beats) instead of running the lyric backwards from it; a long lead before a start from the top waits quietly, then 3-2-1 (this commit).
 - [x fable] U11 v2 skin (CSS): „Zimowa czytelność” (this commit; the same CSS block also holds the v3 rules).
-- [~fable] U12 v3 candlelight skin (opacity only), kept only if R5 passes.
+- [x fable] U12 v3 skin „Blask świec”: full-screen candle layer pulsed on each word (opacity only, Full tier only), minimal chrome (this commit). R5 per-tier numbers still to be read at the next gate pass.
 - [x opus] G8 Canvas graph renderer above 2,000 nodes. Superseded: above 2,000 nodes the tree collapses to depth ≤3 + "+N" counts (`collapseDeep`, 6b625b3); 100k nodes collapse+layout in 76 ms, so SVG stays small. Canvas only if the owner wants every node drawn.
 - [x opus] S14 Scale-mode timing (BRIEF revision 23:37): `pollHint` 12.5 s near or in a song, 30 s idle (client adds jitter for 10–15 s); effective lead ≥ 30 s in hybrid/cue; live Dyrygent refused in `cue` mode (push-only, small groups).
 
