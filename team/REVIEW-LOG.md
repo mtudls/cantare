@@ -423,3 +423,25 @@ Reviewed AQ1 e16c3be (neon, base), AQ3 ba5d8f4, AQ4 c4ae0a2, UX1 21e94e5, UX2 60
 - The between-songs screenshot shows the pill above the footer, clear of the lyrics.
 - Note (not blocking): the beforeinstallprompt listener is in the shell bundle. The dynamically inserted bundle delays the load event, so it should be registered before Chrome fires. Headless Chrome never fires the event, so this timing is not testable here; check it on a real Android phone.
 - Not covered: a real Android prompt, iOS Safari.
+
+## photo ready 068337b (opus; REQ-photo steps 1–4, owner 14:54, release 0.17.8)
+- Commits:
+  - a21d8b4 PH1 server;
+  - be23a2e PH2+PH3 admin editor (one file);
+  - 5bb6bd4 PH4 walkthrough + fixture;
+  - 068337b Q-P4.
+- On fable's six points:
+  1. ONE place: `pack.js` `activeVerses()` inside `rebuild()`. Pack, timing („Zwrotka n / N” = `currentCarol.verses.length` of the pack carol), pills, search and Podgląd all read the pack, so there is no client change on the stage. A carol with nothing off keeps a byte-identical entry (tested, also after a toggle is undone).
+  2. The 5 hand-timed carols: NOT affected (they are not in the pack, so it would mean re-timing). Q-P4 asks the owner, recommendation NO; they keep „Chroniona” plus „+ do playlisty”.
+  3. Q-P1: while the carol is being sung (selected and playing, or Dyrygent begun), its published pack entry is held. `packStore.release()` after every state change publishes it, and onChanged fires, so config and the playlist follow. Phones mid-song, late joiners included, all keep the same verses. Tested: other carols are not held.
+  4. Draft only in this admin device's localStorage (`cantare_carol_draft_v1`), and only while it differs from what is saved. The photo goes to the in-browser tesseract only, never uploaded or stored. No PII.
+  5. 360 px: camera button 64 px, toggles 132×56, the toggle sits ABOVE its verse (did not move while typing: 1219 → 1219), Śpiewnik right edge 319 px.
+  6. e2e: container `cantare-opus-photo`, port 9345 (fixture generator: `cantare-opus-fixture`, 9346).
+- Q-P2: the last active verse cannot be switched off (client message + server `NO_ACTIVE_VERSE`).
+- Playlist: „Zapisz i dodaj do playlisty” and „+ do playlisty” fire `cantare:playlist-add` {id, title} (after a successful save) and show the `cantare:playlist-added` message, per fable's contract. The end-to-end add runs once fable's admin.js listener is in.
+- Tests:
+  - npm test 116/116 on a clean export of each commit.
+  - tests/photo.test.js (7): byte-identical pack, filter and restart, active N through the timing, last verse, mid-song hold, sample OCR text → draft, draft persistence.
+  - tests/e2e/photo.mjs all OK with REAL OCR (tesseract.js PL from its CDN, ~1 s on srv001): all 12 lines and the Polish letters read. OCR split the stanzas 4 ways from the page gaps, so the walkthrough corrects the split as an admin would. Then: reload keeps the draft, verse 2 off, „Zapisz i dodaj do playlisty”, pack has the 2 active verses, and the conductor shows „Zwrotka 1 / 2” without the switched-off verse.
+- Also fixed: `normalizeOcrText` collapsed blank-line runs before trimming, so a line of spaces left an extra blank line.
+- Not covered: a real phone camera, iOS Safari's capture, a laptop screenshot pass of the new editor (fable's joint walkthrough).
