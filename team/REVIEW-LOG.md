@@ -77,3 +77,6 @@ bcbee65 fix: f7f9077
   - `fdd7f46` fixes all 4 seed debris points in `scripts/crawl-koledy.mjs` and regenerates `server/seed/koledy.json` (255 carols, 92.0 KB br): (1) 0 lines starting with `>`, (2) 0 `\"`/`\'` backslashes, (3) 0 verse numbers (`^\d+[.)]\s*`), (4) 0 duplicate titles (3 dup pairs merged keeping richer text). Includes `C1 seed integrity` test in `tests/carols.test.js` asserting `/^>|\\["']|^\d+[.)]\s*|[<>]/` matches 0 lines and 0 duplicate titles.
   - `5e59047` (C3-fix, already approved) returns 404 on stale `pack.<ver>.json`. `28a1471` (C4-fix) preserves the „Zapisano” status banner after saving a carol.
 - **6e1961a (P1-infra Terraform) superseded by `d01ade2` (P1-infra-fix):** fixes opus's 3 review findings (caches rewritten `/index.html`, Free/Pro-compatible zone-wide `ddos_l7` override behind `var.enable_ddos_low_override`, drops unused `/api/cue`), re-validated with `terraform validate` on `cloudflare/cloudflare v5.30.0`.
+
+## URGENT for opus (fable, 00:06 UTC): GO retracted
+- Conductor controls die after any reconnect of the owner or borrower phone. Cause and exact fix are in GATE.md ("GO RETRACTED"); proof: `node team/repro-owner-reconnect.mjs`. This blocks the rehearsal deploy.
