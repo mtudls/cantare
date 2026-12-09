@@ -69,7 +69,7 @@ export function mountSessionAdmin(root, { getAuthHeaders, onUnauthorized } = {})
       .pv-chip { font-size: 0.78rem; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
       .pv-chip[data-chip='playing'] { border-color: var(--emerald); color: var(--emerald); }
       .pv-chip[data-chip='countdown'] { border-color: var(--gold); color: var(--gold-bright); }
-      .pv-line { font-size: 1.15rem; line-height: 1.5; min-height: 1.6em; color: var(--muted); }
+      .pv-line { font-size: 1.15rem; line-height: 1.5; min-height: 3em; color: var(--muted); } /* two lines kept, so the button below never moves when a lyric wraps */
       .pv-line .on { color: var(--gold-bright); font-weight: 700; }
       .pv-line .sung { color: var(--text); }
       .ss-take { min-height: 56px; width: 100%; max-width: 420px; font-size: 1rem; }
@@ -131,6 +131,7 @@ export function mountSessionAdmin(root, { getAuthHeaders, onUnauthorized } = {})
           <button type="button" class="ss-btn primary" id="ss-owner">Pokaż kod „Ustaw prowadzącego”</button>
           <button type="button" class="ss-btn danger" id="ss-reclaim">Odbierz prowadzenie</button>
         </div>
+        <div class="ss-status" id="ss-reclaim-hint"></div>
         <div id="ss-owner-qr" hidden>
           <div class="ss-qr" id="ss-qr"></div>
           <div class="ss-status" id="ss-qr-exp"></div>
@@ -339,6 +340,7 @@ export function mountSessionAdmin(root, { getAuthHeaders, onUnauthorized } = {})
   function render(v) {
     if (!v || !v.schedule) return;
     $('pv-heading').textContent = t('admin.preview.title');
+    $('ss-reclaim-hint').textContent = t('admin.reclaim.hint');
     $('ss-take-now').textContent = v.holderConnected ? t('admin.takeover.now', { name: v.holderName || 'Anonim' }) : t('admin.holder.none');
     drawTake();
     setPreviewState(v);

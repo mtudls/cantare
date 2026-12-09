@@ -159,3 +159,13 @@ test('R-reclaim: „Nikt nie prowadzi” is an editable label used by the admin 
     await srv.stop();
   }
 });
+
+test('ADMIN 0.17.5 UX: „Odbierz” says what it does, and the preview keeps two lines so „Przejmij” never moves', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const js = await readFile(new URL('../public/js/admin-session.js', import.meta.url), 'utf8');
+  const { DEFAULT_LABELS } = await import('../public/js/labels.js');
+  assert.match(DEFAULT_LABELS['admin.reclaim.hint'], /nikt nie będzie prowadził/);
+  assert.match(js, /id="ss-reclaim-hint"/);
+  assert.match(js, /t\('admin\.reclaim\.hint'\)/);
+  assert.match(js, /\.pv-line \{[^}]*line-height: 1\.5; min-height: 3em;/);
+});
