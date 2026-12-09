@@ -16,10 +16,19 @@ import { encodeCue } from './cue.js';
 import * as shed from './shed.js';
 import * as presence from './presence.js';
 import { createMoveTickets, MOVE_TOKEN_RE } from './move.js';
+import {
+  createBuildStampTracker,
+  stampIndexHtml,
+  stampSwJs,
+  stampAdminHtml,
+  stampJsImports,
+} from './build-stamp.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const PUBLIC_DIR = path.resolve(__dirname, '../public');
+const PUBLIC_DIR = process.env.PUBLIC_DIR ? path.resolve(process.env.PUBLIC_DIR) : path.resolve(__dirname, '../public');
+const PKG_PATH = process.env.PACKAGE_JSON ? path.resolve(process.env.PACKAGE_JSON) : path.resolve(__dirname, '../package.json');
+const buildTracker = createBuildStampTracker(PUBLIC_DIR, { pkgPath: PKG_PATH });
 
 const PORT = Number(process.env.PORT) || 3100;
 const HOST = process.env.HOST || '0.0.0.0';
@@ -173,17 +182,49 @@ function unbindMemberSocket(ws) {
 
 const UX_DEFAULT = (/^v?([123])$/i.exec(process.env.UX_DEFAULT || '') || [null, '1'])[1]; // accepts 2 or v2
 
-function serveIndex(req, res, variant) {
+function serveIndex(req, res, variant, urlObj) {
+  const info = buildTracker.getInfo();
+  const versioned = Boolean(urlObj?.searchParams?.has('v'));
   const ok = serveStatic(req, res, path.join(PUBLIC_DIR, 'index.html'), {
     key: `index.html#v${variant}`,
+    stamp: info.build,
     contentType: 'text/html; charset=utf-8',
-    cacheControl: 'public, max-age=0, must-revalidate, s-maxage=60',
-    transform: (html) =>
-      html.replace(/<html\b([^>]*)>/i, (m, attrs) => `<html${attrs.replace(/\sdata-v="[^"]*"/, '')} data-v="${variant}">`),
+    cacheControl: versioned ? 'public, max-age=31536000, immutable' : 'public, max-age=0, must-revalidate',
+    transform: (html) => stampIndexHtml(html, { variant, ...info }),
   });
   if (!ok) {
     res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
     res.end('index.html missing');
+  }
+}
+
+function serveSw(req, res) {
+  const info = buildTracker.getInfo();
+  const ok = serveStatic(req, res, path.join(PUBLIC_DIR, 'sw.js'), {
+    key: 'sw.js',
+    stamp: info.build,
+    contentType: 'text/javascript; charset=utf-8',
+    cacheControl: 'no-cache',
+    transform: (src) => stampSwJs(src, info),
+  });
+  if (!ok) {
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Not found');
+  }
+}
+
+function serveAdminHtml(req, res) {
+  const info = buildTracker.getInfo();
+  const ok = serveStatic(req, res, path.join(PUBLIC_DIR, 'admin.html'), {
+    key: 'admin.html',
+    stamp: info.build,
+    contentType: 'text/html; charset=utf-8',
+    cacheControl: 'no-cache',
+    transform: (html) => stampAdminHtml(html, info),
+  });
+  if (!ok) {
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Not found');
   }
 }
 
@@ -197,11 +238,17 @@ function cacheControlFor(filePath, versioned) {
   return 'public, max-age=0, must-revalidate, s-maxage=60';
 }
 
+const PUBLIC_JS_DIR = path.join(PUBLIC_DIR, 'js') + path.sep;
+
 function serveFile(req, res, filePath, urlObj) {
   const ext = path.extname(filePath).toLowerCase();
+  const isClientJs = ext === '.js' && filePath.startsWith(PUBLIC_JS_DIR);
+  const info = isClientJs ? buildTracker.getInfo() : null;
   const ok = serveStatic(req, res, filePath, {
     contentType: MIME_TYPES[ext] || 'application/octet-stream',
     cacheControl: cacheControlFor(filePath, Boolean(urlObj?.searchParams?.has('v'))),
+    stamp: info ? info.build : null,
+    transform: info ? (src) => stampJsImports(src, info.stamp) : undefined,
   });
   if (!ok) {
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
@@ -808,6 +855,28 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  // Build version endpoint (REQ-autoupdate): cheap ETag/304 check for /admin and diagnostics.
+  if (pathname === '/api/version' && (req.method === 'GET' || req.method === 'HEAD')) {
+    const info = buildTracker.getInfo();
+    const etag = `"${info.build}"`;
+    const headers = {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-cache',
+      ETag: etag,
+    };
+    const inm = req.headers['if-none-match'];
+    if (inm && inm.split(/\s*,\s*/).some((t) => t.replace(/^W\//, '') === etag)) {
+      res.writeHead(304, headers);
+      res.end();
+      return;
+    }
+    const body = JSON.stringify({ ok: true, ...info });
+    headers['Content-Length'] = String(Buffer.byteLength(body));
+    res.writeHead(200, headers);
+    res.end(req.method === 'HEAD' ? undefined : body);
+    return;
+  }
+
   if (pathname === '/api/health') {
     res.writeHead(200, {
       'Content-Type': 'application/json; charset=utf-8',
@@ -1078,15 +1147,20 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  if (pathname === '/sw.js' && (req.method === 'GET' || req.method === 'HEAD')) {
+    serveSw(req, res);
+    return;
+  }
+
   if (pathname === '/admin' || pathname === '/admin/') {
-    serveFile(req, res, path.join(PUBLIC_DIR, 'admin.html'));
+    serveAdminHtml(req, res);
     return;
   }
 
   // UX variants (D19): one index.html, variant injected; `/` serves UX_DEFAULT without a redirect.
   const variantMatch = /^\/v([123])\/?$/.exec(pathname);
-  if (variantMatch) return serveIndex(req, res, variantMatch[1]);
-  if (pathname === '/' || pathname === '/index.html') return serveIndex(req, res, UX_DEFAULT);
+  if (variantMatch) return serveIndex(req, res, variantMatch[1], urlObj);
+  if (pathname === '/' || pathname === '/index.html') return serveIndex(req, res, UX_DEFAULT, urlObj);
 
   // Static file resolution with traversal protection
   const normalized = path.normalize(pathname);
@@ -1098,7 +1172,7 @@ const server = http.createServer((req, res) => {
   }
 
   // SPA fallback for /i/LINK_TOKEN, /q/QR_TOKEN, /c/HANDOFF_TICKET (and legacy /r/CODE)
-  if (!path.extname(pathname)) return serveIndex(req, res, UX_DEFAULT);
+  if (!path.extname(pathname)) return serveIndex(req, res, UX_DEFAULT, urlObj);
 
   res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
   res.end('Not found');

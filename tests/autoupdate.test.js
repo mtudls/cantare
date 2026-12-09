@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { startServer } from './helpers.js';
 import {
   computeBuildInfo,
   createBuildStampTracker,
@@ -12,6 +14,8 @@ import {
   stampAdminHtml,
   stampJsImports,
 } from '../server/build-stamp.js';
+
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 function makeTempPublic() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cantare-stamp-'));
@@ -113,4 +117,76 @@ test('AU1: stamp helpers inject matching build stamp into index.html, sw.js, adm
   assert.ok(js.includes('from "./qr.js?v=deadbeef"'));
   assert.ok(js.includes("import('./admin-carols.js?v=deadbeef')"));
   assert.ok(js.includes("https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.esm.min.js'"));
+});
+
+test('AU2: /api/version and /sw.js return 304 on matching ETag and flip automatically on a 1-byte asset edit', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cantare-au2-'));
+  const pubCopy = path.join(tmp, 'public');
+  fs.cpSync(path.join(REPO_ROOT, 'public'), pubCopy, { recursive: true });
+  const srv = await startServer({ PUBLIC_DIR: pubCopy, ENV_FILE: '/nonexistent' });
+  try {
+    // 1. /api/version returns version + stamp + strong ETag -> 304 on repeat
+    const v1Res = await fetch(`${srv.base}/api/version`);
+    assert.equal(v1Res.status, 200);
+    assert.equal(v1Res.headers.get('cache-control'), 'no-cache');
+    const v1Etag = v1Res.headers.get('etag');
+    assert.ok(v1Etag);
+    const v1 = await v1Res.json();
+    assert.equal(v1.ok, true);
+    assert.match(v1.version, /^\d+\.\d+\.\d+$/);
+    assert.match(v1.stamp, /^[0-9a-f]{8}$/);
+    const v1Repeat = await fetch(`${srv.base}/api/version`, { headers: { 'if-none-match': v1Etag } });
+    assert.equal(v1Repeat.status, 304);
+
+    // 2. /sw.js returns no-cache + strong ETag -> 304 on repeat, and contains the matching stamp
+    const sw1Res = await fetch(`${srv.base}/sw.js`);
+    assert.equal(sw1Res.status, 200);
+    assert.equal(sw1Res.headers.get('cache-control'), 'no-cache');
+    const sw1Etag = sw1Res.headers.get('etag');
+    assert.ok(sw1Etag);
+    const sw1Body = await sw1Res.text();
+    assert.ok(sw1Body.includes(`'${v1.version}-${v1.stamp}'`), 'sw.js VERSION carries build stamp');
+    assert.ok(sw1Body.includes(`'/js/shell.js?v=${v1.stamp}'`), 'sw.js precaches stamped shell.js');
+    const sw1Repeat = await fetch(`${srv.base}/sw.js`, { headers: { 'if-none-match': sw1Etag } });
+    assert.equal(sw1Repeat.status, 304);
+
+    // 3. index.html, admin.html, and JS modules all carry the exact same stamp (no version mixing)
+    const idxHtml = await (await fetch(`${srv.base}/`)).text();
+    assert.ok(idxHtml.includes(`data-ver="${v1.version}"`));
+    assert.ok(idxHtml.includes(`data-build="${v1.stamp}"`));
+    assert.ok(idxHtml.includes(`/styles.css?v=${v1.stamp}`));
+    assert.ok(idxHtml.includes(`/js/shell.js?v=${v1.stamp}`));
+
+    const admHtml = await (await fetch(`${srv.base}/admin`)).text();
+    assert.ok(admHtml.includes(`data-ver="${v1.version}"`));
+    assert.ok(admHtml.includes(`data-build="${v1.stamp}"`));
+    assert.ok(admHtml.includes(`/js/admin.js?v=${v1.stamp}`));
+
+    const admJs = await (await fetch(`${srv.base}/js/admin.js?v=${v1.stamp}`)).text();
+    assert.ok(admJs.includes(`./tree-layout.js?v=${v1.stamp}`));
+    assert.ok(admJs.includes(`./admin-labels.js?v=${v1.stamp}`));
+    assert.ok(admJs.includes(`./admin-session.js?v=${v1.stamp}`));
+    assert.ok(admJs.includes(`./admin-carols.js?v=${v1.stamp}`));
+
+    // 4. Deploy N+1 (1-byte change in styles.css, no manual version bump)
+    await new Promise((r) => setTimeout(r, 300)); // past buildTracker checkIntervalMs
+    fs.appendFileSync(path.join(pubCopy, 'styles.css'), '\n/* n+1 */\n');
+
+    const v2Res = await fetch(`${srv.base}/api/version`, { headers: { 'if-none-match': v1Etag } });
+    assert.equal(v2Res.status, 200);
+    const v2 = await v2Res.json();
+    assert.notEqual(v2.stamp, v1.stamp);
+
+    const sw2Res = await fetch(`${srv.base}/sw.js`, { headers: { 'if-none-match': sw1Etag } });
+    assert.equal(sw2Res.status, 200);
+    assert.notEqual(sw2Res.headers.get('etag'), sw1Etag);
+    const sw2Body = await sw2Res.text();
+    assert.ok(sw2Body.includes(`'/js/shell.js?v=${v2.stamp}'`));
+
+    const admHtml2 = await (await fetch(`${srv.base}/admin`)).text();
+    assert.ok(admHtml2.includes(`/js/admin.js?v=${v2.stamp}`));
+  } finally {
+    await srv.stop();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 });
