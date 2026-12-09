@@ -604,6 +604,7 @@ function adminSessionView() {
     holder: d.holder,
     holderConnected: Boolean(holderWs),
     holderMemberId: holderWs?._memberId || null,
+    holderName: holderWs?._memberId ? graph.findById(holderWs._memberId)?.name || null : null, // „Teraz prowadzi: …”
     ownerMemberId: d.ownerMemberId,
     epoch: d.conductorEpoch,
     participantCount: getParticipantCount(liveRoom),
@@ -1061,8 +1062,11 @@ const server = http.createServer((req, res) => {
   // loads leaves the current conductor conducting.
   if (pathname === '/api/admin/takeover' && req.method === 'POST') {
     if (!isAdminAuthorized(req, urlObj)) return sendHttpJson(res, 401, { ok: false, error: 'UNAUTHORIZED' });
-    const t = tickets.mint('takeover', graph.getRoot().id, session.data.conductorEpoch);
-    return sendHttpJson(res, 200, { ok: true, ...t, path: `/c/${t.ticket}` });
+    const root = graph.getRoot();
+    const t = tickets.mint('takeover', root.id, session.data.conductorEpoch);
+    // rootMemberToken (to the authed admin only, never in a URL): a device with no member token of its own signs in
+    // as root through same-origin localStorage, like „Wejdź jako root”. A device that already has one keeps it.
+    return sendHttpJson(res, 200, { ok: true, ...t, path: `/c/${t.ticket}`, rootMemberToken: root.memberToken });
   }
 
   // Owner request 09:23: the admin picks the conductor in the tree, no QR. Same revoke path as admin reclaim

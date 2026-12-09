@@ -61,7 +61,7 @@ async function setup() {
 }
 
 test('takeover mid-song: revoked at claim, state untouched, old holder loses it for good', async () => {
-  const { srv, old, singer, admin, oldOwnerToken } = await setup();
+  const { srv, g, old, singer, admin, oldOwnerToken } = await setup();
   try {
     send(old.ws, { type: 'leader_action', action: 'play', beat: -3 });
     const playing = (await singer.ws.nextMsg((m) => m.type === 'state_sync' && m.state.isPlaying)).state;
@@ -70,6 +70,8 @@ test('takeover mid-song: revoked at claim, state untouched, old holder loses it 
     const t = await takeover(srv);
     assert.equal(t.status, 200);
     assert.match(t.body.path, /^\/c\/[A-Za-z0-9_-]+$/);
+    assert.equal(t.body.rootMemberToken, g.rootMemberToken, 'root token in the authed response body, not in the path');
+    assert.ok(!t.body.path.includes(g.rootMemberToken));
     // the tap alone changes nothing: the old conductor still conducts
     assert.equal(await conducts(old.ws), true, 'no revoke at tap');
 
@@ -80,6 +82,7 @@ test('takeover mid-song: revoked at claim, state untouched, old holder loses it 
     const s = (await api(srv, '/api/admin/session')).body;
     assert.equal(s.holderMemberId, admin.id);
     assert.equal(s.ownerMemberId, admin.id);
+    assert.equal(s.holderName, 'Anonim', '„Teraz prowadzi: …” gets the member name');
     assert.ok(s.epoch > epoch0, 'epoch bumped');
     // mid-song: the song goes on from the same anchor (no restart, no new countdown)
     for (const k of ['isPlaying', 'songId', 'startBeat', 'startedAtServerMs', 'bpm', 'tempoScale']) assert.equal(s.state[k], playing[k], k);
