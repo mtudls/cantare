@@ -1010,6 +1010,9 @@ function renderThreeTierLines(lineIndex, mode) {
   lineNextEl.textContent = nextLine ? nextLine.words.map((w) => w.text).join(' ') : '';
 
   lineActiveEl.textContent = '';
+  const lineChars = currLine ? currLine.words.reduce((n, w) => n + w.text.length + 1, 0) : 0;
+  lineActiveEl.classList.toggle('long', lineChars > 30 && lineChars <= 50);
+  lineActiveEl.classList.toggle('xlong', lineChars > 50);
   wordEls = [];
   wordState = [];
   lineWordsLit = null;

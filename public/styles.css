@@ -1985,8 +1985,22 @@ body {
 .lyric-prev,
 .lyric-next,
 .lyric-active {
-  height: 2.64em; /* two rows at line-height 1.32; a rare third row overflows evenly instead of moving anything */
-  min-height: 0;
+  min-height: 2.64em; /* two rows at line-height 1.32; a longer line grows its slot rather than overlap its neighbour */
+}
+
+/* Long lines (many imported carols) step the lit line down in size so it still fits two rows. */
+.lyric-active.long {
+  font-size: clamp(1.75rem, 6.1vw, 2.9rem);
+}
+
+.lyric-active.xlong {
+  font-size: clamp(1.4rem, 4.9vw, 2.3rem);
+}
+
+.lyric-prev,
+.lyric-next {
+  overflow: hidden;
+  max-height: 2.64em; /* neighbours never take more than two rows */
 }
 
 .lyric-active-wrap {
