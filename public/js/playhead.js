@@ -72,3 +72,14 @@ export function litFit(restW, litW, scale, emPx) {
   const fit = (restW + 2 * LIT_OVERHANG_EM * emPx) / (litW * scale);
   return fit >= 1 ? 1 : Math.round(fit * 1000) / 1000;
 }
+
+/**
+ * Playlist (team/PLAYLIST.md §5): the id marked „następna” in the conductor's songbook. Derived, no stored state:
+ * the item after the current carol; the first item when the current carol is not on the list; none after the last.
+ */
+export function nextOnPlaylist(items, currentId) {
+  if (!items.length) return null;
+  const at = items.indexOf(currentId);
+  if (at < 0) return items[0];
+  return at + 1 < items.length ? items[at + 1] : null;
+}

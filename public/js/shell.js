@@ -1685,6 +1685,13 @@ function litFit(restW, litW, scale, emPx) {
   const fit = (restW + 2 * LIT_OVERHANG_EM * emPx) / (litW * scale);
   return fit >= 1 ? 1 : Math.round(fit * 1000) / 1000;
 }
+
+function nextOnPlaylist(items, currentId) {
+  if (!items.length) return null;
+  const at = items.indexOf(currentId);
+  if (at < 0) return items[0];
+  return at + 1 < items.length ? items[at + 1] : null;
+}
 // ---- cue.js ----
 const CUE_BYTES = 48;
 const CUE_VERSION = 1;

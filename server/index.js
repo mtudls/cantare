@@ -11,6 +11,7 @@ import { createSession, SESSION_CODE } from './session.js';
 import { createTickets, newSecret } from './handoff.js';
 import { createLabels } from './labels.js';
 import { createPackStore } from './pack.js';
+import { normalizePlaylist, editPlaylist, appendToPlaylist } from './playlist.js';
 import { serveStatic } from './static.js';
 import { encodeCue } from './cue.js';
 import * as shed from './shed.js';
@@ -346,15 +347,52 @@ const packStore = createPackStore({
     session.data.packVer = meta.verNum;
     rebuildCarolNumbers();
     configChanged();
+    pushPlaylist(); // a carol hidden, restored or renamed: the playlist rows follow
   },
 });
 
 /** songId -> stable carol number for the cue (timed 1-5, koledy 100+, custom 1000+). */
 let carolNoById = new Map();
+let carolInfoById = new Map(); // id -> { title, available } for the playlist
 function rebuildCarolNumbers() {
-  carolNoById = new Map(packStore.listForAdmin().map((c) => [c.id, c.n]));
+  const rows = packStore.listForAdmin();
+  carolNoById = new Map(rows.map((c) => [c.id, c.n]));
+  carolInfoById = new Map(rows.map((c) => [c.id, { title: c.title, available: !c.hidden }]));
 }
 rebuildCarolNumbers();
+
+// ==================== Playlist (team/PLAYLIST.md) ====================
+// Kept in session.json. It goes to admin sockets and to the devices that can conduct (holder and owners) only:
+// never into /api/config or the cue, so an edit costs the singers nothing.
+session.data.playlist = normalizePlaylist(session.data.playlist);
+const isKnownCarol = (id) => carolInfoById.has(id);
+/** What the conductor gets: ids of carols that can be sung now, in order. A hidden or deleted one is left out. */
+function playlistForConductor() {
+  return session.data.playlist.items.filter((id) => carolInfoById.get(id)?.available);
+}
+/** What /admin gets: every stored item in place; an unavailable one is shown greyed. */
+function playlistForAdmin() {
+  const { rev, items } = session.data.playlist;
+  return {
+    rev,
+    items: items.map((id) => {
+      const info = carolInfoById.get(id);
+      return { id, title: info?.title || id, available: Boolean(info?.available) };
+    }),
+  };
+}
+const canConduct = (ws) => ws._isOwner || liveRoom.leaderWs === ws;
+function pushPlaylist() {
+  const admin = { type: 'admin_playlist', ...playlistForAdmin() };
+  for (const w of adminSockets) sendJson(w, admin);
+  const items = playlistForConductor();
+  for (const w of sessionSockets()) if (canConduct(w)) sendJson(w, { type: 'playlist', items });
+}
+function savePlaylist(next) {
+  session.data.playlist = next;
+  session.changed();
+  pushPlaylist();
+}
 
 // ==================== Scale-mode timing (S14, BRIEF revision 23:37) ====================
 // Scale mode = syncMode 'hybrid' or 'cue' (phones poll). LTE radios idle only after ~10 s of silence,
@@ -629,6 +667,7 @@ function sendSessionJoined(ws, extra = {}) {
     state: liveRoom.state,
     seq: session.data.seq,
     epoch: session.data.conductorEpoch,
+    playlist: canConduct(ws) ? playlistForConductor() : undefined, // singers never get it
     schedule: session.schedule(),
     participantCount: getParticipantCount(liveRoom),
     leaderConnected: Boolean(liveRoom.leaderWs && liveRoom.leaderWs.readyState === WS_OPEN),
@@ -1053,6 +1092,25 @@ const server = http.createServer((req, res) => {
     return sendHttpJson(res, 200, { ok: true, ...t, path: `/c/${t.ticket}` });
   }
 
+  if (pathname === '/api/admin/playlist' && req.method === 'GET') {
+    if (!isAdminAuthorized(req, urlObj)) return sendHttpJson(res, 401, { ok: false, error: 'UNAUTHORIZED' });
+    return sendHttpJson(res, 200, { ok: true, ...playlistForAdmin() });
+  }
+  // Whole-list edit (reorder, remove, add) with the revision the device last saw; „add” appends one carol.
+  if ((pathname === '/api/admin/playlist' || pathname === '/api/admin/playlist/add') && req.method === 'POST') {
+    if (!isAdminAuthorized(req, urlObj)) return sendHttpJson(res, 401, { ok: false, error: 'UNAUTHORIZED' });
+    return readJsonBody(req, 16 * 1024)
+      .then((body) => {
+        const cur = session.data.playlist;
+        const r = pathname.endsWith('/add') ? appendToPlaylist(cur, body?.id, isKnownCarol) : editPlaylist(cur, body, isKnownCarol);
+        if (r.status === 200 && r.playlist !== cur) savePlaylist(r.playlist);
+        const view = playlistForAdmin();
+        if (r.status === 200) return sendHttpJson(res, 200, { ok: true, already: Boolean(r.already), ...view });
+        return sendHttpJson(res, r.status, { ok: false, error: r.error, ...view });
+      })
+      .catch(() => sendHttpJson(res, 400, { ok: false, error: 'BAD_REQUEST' }));
+  }
+
   if (pathname === '/api/admin/reclaim' && req.method === 'POST') {
     if (!isAdminAuthorized(req, urlObj)) return sendHttpJson(res, 401, { ok: false, error: 'UNAUTHORIZED' });
     // Admin reclaim takes conducting away from EVERYONE: borrower and owner alike. Ownership itself is
@@ -1404,6 +1462,7 @@ wss.on('connection', (ws) => {
         announcement: getAnnouncement(),
       });
       sendJson(ws, { type: 'admin_session', ...adminSessionView() }); // G8: the tree marks who conducts from the first frame
+      sendJson(ws, { type: 'admin_playlist', ...playlistForAdmin() });
       return;
     }
 
