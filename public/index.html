@@ -89,6 +89,13 @@
           <p id="gate-waiting-text" class="lobby-hint"></p>
         </section>
 
+        <!-- This phone's app moved to another device (REQ-transfer): calm, no error tone -->
+        <section id="gate-moved" class="lobby-card" hidden>
+          <div class="waiting-pulse" aria-hidden="true">✦</div>
+          <h2 data-l="moved.title">Aplikacja przeniesiona na inne urządzenie</h2>
+          <p class="lobby-hint" data-l="moved.hint">Aby śpiewać znowu na tym telefonie, zeskanuj kod QR zaproszenia od kogoś ze środka.</p>
+        </section>
+
         <!-- Error / Rejected state -->
         <section id="gate-error" class="lobby-card" hidden>
           <h2 data-l="gate.error.title">Nie udało się wejść</h2>

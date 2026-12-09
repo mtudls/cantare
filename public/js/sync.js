@@ -90,6 +90,15 @@ export class SyncClient {
     return this._load(OWNER_STORAGE_KEY);
   }
 
+  /** This phone's app moved to another device (REQ-transfer): drop every credential it held. */
+  forgetIdentity() {
+    this.authed = false;
+    this.saveMemberToken(null);
+    this.saveBatonToken(null);
+    this.saveOwnerToken(null);
+    this.stopCuePolling();
+  }
+
   saveBatonToken(token) {
     this.batonToken = token || null;
     try {
@@ -256,6 +265,10 @@ export class SyncClient {
         case 'member_authed':
           this.authed = true;
           this.handlers.onMemberAuthed?.(msg.profile, msg.activeRoomCode || null);
+          break;
+        case 'member_moved':
+          this.forgetIdentity();
+          this.handlers.onMemberMoved?.();
           break;
         case 'member_unauthed':
           this.saveMemberToken(null);
@@ -671,7 +684,13 @@ export class SyncClient {
       return; // no timers while hidden; resync() restarts the beat
     }
     fetch('/api/hb', { method: 'POST', body, cache: 'no-store', keepalive: true })
-      .then((r) => (r.ok ? r.text() : null))
+      .then((r) => {
+        if (r.status === 410) {
+          this.forgetIdentity();
+          this.handlers.onMemberMoved?.();
+        }
+        return r.ok ? r.text() : null;
+      })
       .then((t) => {
         const sec = Number(t);
         if (sec >= 5) this._cueHbMs = sec * 1000;

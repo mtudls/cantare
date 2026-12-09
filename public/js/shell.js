@@ -1434,6 +1434,10 @@ const DEFAULT_LABELS = {
   'gate.wait.invite': 'Sprawdzam link zaproszenia…',
   'gate.wait.access': 'Sprawdzam dostęp…',
   'gate.wait.handoff': 'Przejmuję prowadzenie…',
+  'moved.title': 'Aplikacja przeniesiona na inne urządzenie',
+  'moved.hint': 'Aby śpiewać znowu na tym telefonie, zeskanuj kod QR zaproszenia od kogoś ze środka.',
+  'moved.wait': 'Przenoszę aplikację na to urządzenie…',
+  'moved.invalid': 'Ten kod przeniesienia wygasł albo został już użyty. Otwórz go ponownie na poprzednim urządzeniu.',
   'gate.error.title': 'Nie udało się wejść',
   'gate.error.default': 'Link zaproszenia jest nieprawidłowy.',
   'gate.error.back': 'Wróć',
@@ -1800,6 +1804,14 @@ class SyncClient {
     return this._load(OWNER_STORAGE_KEY);
   }
 
+  forgetIdentity() {
+    this.authed = false;
+    this.saveMemberToken(null);
+    this.saveBatonToken(null);
+    this.saveOwnerToken(null);
+    this.stopCuePolling();
+  }
+
   saveBatonToken(token) {
     this.batonToken = token || null;
     try {
@@ -1958,6 +1970,10 @@ class SyncClient {
         case 'member_authed':
           this.authed = true;
           this.handlers.onMemberAuthed?.(msg.profile, msg.activeRoomCode || null);
+          break;
+        case 'member_moved':
+          this.forgetIdentity();
+          this.handlers.onMemberMoved?.();
           break;
         case 'member_unauthed':
           this.saveMemberToken(null);
@@ -2348,7 +2364,13 @@ class SyncClient {
       return; // no timers while hidden; resync() restarts the beat
     }
     fetch('/api/hb', { method: 'POST', body, cache: 'no-store', keepalive: true })
-      .then((r) => (r.ok ? r.text() : null))
+      .then((r) => {
+        if (r.status === 410) {
+          this.forgetIdentity();
+          this.handlers.onMemberMoved?.();
+        }
+        return r.ok ? r.text() : null;
+      })
       .then((t) => {
         const sec = Number(t);
         if (sec >= 5) this._cueHbMs = sec * 1000;
@@ -2395,6 +2417,7 @@ const btnGateAnon = $('btn-gate-anon');
 const gateWaiting = $('gate-waiting');
 const gateWaitingText = $('gate-waiting-text');
 const gateError = $('gate-error');
+const gateMoved = $('gate-moved');
 const gateErrorText = $('gate-error-text');
 const btnGateHome = $('btn-gate-home');
 
@@ -2713,6 +2736,7 @@ function showGate(mode, message = '') {
   gateName.hidden = mode !== 'name';
   gateWaiting.hidden = mode !== 'waiting';
   gateError.hidden = mode !== 'error';
+  gateMoved.hidden = mode !== 'moved';
   if (mode === 'waiting') gateWaitingText.textContent = message || t('gate.wait.access');
   if (mode === 'error') gateErrorText.textContent = message || t('gate.error.default');
 }
@@ -2996,6 +3020,9 @@ const sync = new SyncClient({
       sync.handoffClaim(ticket);
     }
     refreshView();
+  },
+  onMemberMoved() {
+    showMovedHere();
   },
   onMemberUnauthed() {
     memberProfile = null;
@@ -3900,7 +3927,64 @@ function clearOutbox() {
   }
 }
 
+const MOVED_KEY = 'cantare_moved_v1';
+function setMovedFlag(on) {
+  try {
+    if (on) localStorage.setItem(MOVED_KEY, '1');
+    else localStorage.removeItem(MOVED_KEY);
+  } catch {
+  }
+}
+function movedFlag() {
+  try {
+    return localStorage.getItem(MOVED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function showMovedHere() {
+  sync.forgetIdentity();
+  clearOutbox();
+  memberProfile = null;
+  sessionJoined = false;
+  holding = false;
+  isOwner = false;
+  pendingHandoffTicket = null;
+  stopAudioPump();
+  setMovedFlag(true);
+  showGate('moved');
+}
+
+async function claimMove(token) {
+  showGate('waiting', t('moved.wait'));
+  try {
+    const res = await fetch('/api/transfer/claim', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token }),
+      cache: 'no-store',
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.memberToken) {
+      cleanUrl();
+      showGate('error', t('moved.invalid'));
+      return;
+    }
+    setMovedFlag(false);
+    clearOutbox();
+    sync.forgetIdentity();
+    sync.saveMemberToken(data.memberToken);
+    if (data.profile) updateMemberUi(data.profile);
+    cleanUrl();
+    sync.authMember(data.memberToken); // from here on: the normal singer view
+  } catch {
+    showGate('error', t('moved.invalid'));
+  }
+}
+
 function startJoin(invite, method, name, anonymous) {
+  setMovedFlag(false);
   const entry = { memberToken: newMemberToken(), invite, method, name, anonymous: Boolean(anonymous) };
   try {
     localStorage.setItem(OUTBOX_KEY, JSON.stringify(entry));
@@ -3941,6 +4025,10 @@ async function attemptJoin(entry) {
       if (data.profile) updateMemberUi(data.profile);
       updateFollowerStatus();
       sync.authMember(entry.memberToken); // from here on the phone is a normal member
+      return;
+    }
+    if (res.status === 410) {
+      showMovedHere();
       return;
     }
     if (res.status === 400 || res.status === 404) {
@@ -4274,6 +4362,12 @@ function bootstrap() {
   }
   if (pending) clearOutbox();
 
+  const moveMatch = /^\/m\/([A-Za-z0-9_-]{16,64})\/?$/.exec(path);
+  if (moveMatch) {
+    claimMove(moveMatch[1]);
+    return;
+  }
+
   const handoffMatch = /^\/c\/([A-Za-z0-9_-]+)\/?$/.exec(path);
   if (handoffMatch) {
     pendingHandoffTicket = handoffMatch[1];
@@ -4298,7 +4392,7 @@ function bootstrap() {
   }
 
   if (sync.memberToken) showGate('waiting', t('gate.wait.access'));
-  else showGate('locked');
+  else showGate(movedFlag() ? 'moved' : 'locked');
 }
 
 bootstrap();

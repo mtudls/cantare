@@ -39,6 +39,7 @@ const btnGateAnon = $('btn-gate-anon');
 const gateWaiting = $('gate-waiting');
 const gateWaitingText = $('gate-waiting-text');
 const gateError = $('gate-error');
+const gateMoved = $('gate-moved');
 const gateErrorText = $('gate-error-text');
 const btnGateHome = $('btn-gate-home');
 
@@ -373,6 +374,7 @@ function showGate(mode, message = '') {
   gateName.hidden = mode !== 'name';
   gateWaiting.hidden = mode !== 'waiting';
   gateError.hidden = mode !== 'error';
+  gateMoved.hidden = mode !== 'moved';
   if (mode === 'waiting') gateWaitingText.textContent = message || t('gate.wait.access');
   if (mode === 'error') gateErrorText.textContent = message || t('gate.error.default');
 }
@@ -667,6 +669,9 @@ const sync = new SyncClient({
       sync.handoffClaim(ticket);
     }
     refreshView();
+  },
+  onMemberMoved() {
+    showMovedHere();
   },
   onMemberUnauthed() {
     memberProfile = null;
@@ -1621,7 +1626,68 @@ function clearOutbox() {
   }
 }
 
+// ==================== DEVICE MOVE (REQ-transfer) ====================
+const MOVED_KEY = 'cantare_moved_v1';
+function setMovedFlag(on) {
+  try {
+    if (on) localStorage.setItem(MOVED_KEY, '1');
+    else localStorage.removeItem(MOVED_KEY);
+  } catch {
+    // private mode
+  }
+}
+function movedFlag() {
+  try {
+    return localStorage.getItem(MOVED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/** Old device: signed out calmly. It stays on this screen (also after a reload) until an invite is used. */
+function showMovedHere() {
+  sync.forgetIdentity();
+  clearOutbox();
+  memberProfile = null;
+  sessionJoined = false;
+  holding = false;
+  isOwner = false;
+  pendingHandoffTicket = null;
+  stopAudioPump();
+  setMovedFlag(true);
+  showGate('moved');
+}
+
+/** New device: /m/<token> takes over the member (same node). Any identity this phone had is replaced. */
+async function claimMove(token) {
+  showGate('waiting', t('moved.wait'));
+  try {
+    const res = await fetch('/api/transfer/claim', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token }),
+      cache: 'no-store',
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.memberToken) {
+      cleanUrl();
+      showGate('error', t('moved.invalid'));
+      return;
+    }
+    setMovedFlag(false);
+    clearOutbox();
+    sync.forgetIdentity();
+    sync.saveMemberToken(data.memberToken);
+    if (data.profile) updateMemberUi(data.profile);
+    cleanUrl();
+    sync.authMember(data.memberToken); // from here on: the normal singer view
+  } catch {
+    showGate('error', t('moved.invalid'));
+  }
+}
+
 function startJoin(invite, method, name, anonymous) {
+  setMovedFlag(false);
   const entry = { memberToken: newMemberToken(), invite, method, name, anonymous: Boolean(anonymous) };
   try {
     localStorage.setItem(OUTBOX_KEY, JSON.stringify(entry));
@@ -1664,6 +1730,11 @@ async function attemptJoin(entry) {
       if (data.profile) updateMemberUi(data.profile);
       updateFollowerStatus();
       sync.authMember(entry.memberToken); // from here on the phone is a normal member
+      return;
+    }
+    if (res.status === 410) {
+      // This token moved to another device: never a new node (REQ-transfer).
+      showMovedHere();
       return;
     }
     if (res.status === 400 || res.status === 404) {
@@ -2009,6 +2080,13 @@ function bootstrap() {
   }
   if (pending) clearOutbox();
 
+  // 1b. Device move (/m/<token>): this phone becomes the member who opened the sheet on another device.
+  const moveMatch = /^\/m\/([A-Za-z0-9_-]{16,64})\/?$/.exec(path);
+  if (moveMatch) {
+    claimMove(moveMatch[1]);
+    return;
+  }
+
   // 2. Conductor hand-off QR (/c/<ticket>): borrow or take ownership of the conducting
   const handoffMatch = /^\/c\/([A-Za-z0-9_-]+)\/?$/.exec(path);
   if (handoffMatch) {
@@ -2037,7 +2115,7 @@ function bootstrap() {
 
   // 4. Existing member, or the gate
   if (sync.memberToken) showGate('waiting', t('gate.wait.access'));
-  else showGate('locked');
+  else showGate(movedFlag() ? 'moved' : 'locked');
 }
 
 bootstrap();
