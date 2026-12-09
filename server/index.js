@@ -360,12 +360,15 @@ function rebuildCarolNumbers() {
   carolInfoById = new Map(rows.map((c) => [c.id, { title: c.title, available: !c.hidden }]));
 }
 rebuildCarolNumbers();
-// REQ-photo, Q-P1 default: a carol's published verses do not change while it is being sung (playing, or Dyrygent
-// begun); the change goes out on pause, stop or the next carol (packStore.release() after each state change).
+// REQ-photo, Q-P1 default: a carol's published verses do not change once it has begun (playing past its start, paused
+// past its start, or Dyrygent begun): a pause is still mid-song. The change goes out at the next start from the top
+// (the beat back at or before 0, countdown included) or when another carol is chosen (packStore.release() after each
+// state change).
 packStore.setHold((id) => {
   const s = liveRoom.state;
   if (!s || s.songId !== id) return false;
-  return Boolean(s.isPlaying || (s.mode === 'conductor' && (s.manualLineIndex > 0 || s.manualWordIndex >= 0)));
+  if (s.mode === 'conductor') return s.manualLineIndex > 0 || s.manualWordIndex >= 0;
+  return s.isPlaying ? computeCurrentBeat(s, Date.now()) > 0 : s.startBeat > 0;
 });
 
 // ==================== Playlist (team/PLAYLIST.md) ====================

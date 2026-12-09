@@ -88,7 +88,7 @@ test('Q-P2 default: the last active verse cannot be switched off', () => {
   assert.equal(r.body.error, 'NO_ACTIVE_VERSE');
 });
 
-test('Q-P1 default: switching a verse off while that carol is sung reaches phones at the next start, not mid-song', async () => {
+test('Q-P1 default: a verse switched off mid-song (playing or paused) reaches phones only at the next start or the next carol', async () => {
   const srv = await startServer({ ADMIN_KEY: 'photo-key' });
   try {
     const g = await (await fetch(`${srv.base}/api/admin/graph`, { headers: H })).json();
@@ -98,31 +98,53 @@ test('Q-P1 default: switching a verse off while that carol is sung reaches phone
     const ot = await (await fetch(`${srv.base}/api/admin/owner-ticket`, { method: 'POST', headers: H })).json();
     ws.sendJson({ type: 'handoff_claim', ticket: ot.ticket });
     await ws.nextMsg((m) => m.type === 'session_joined' && m.ownerToken);
-    ws.sendJson({ type: 'leader_action', action: 'select_song', songId: ID, bpm: 96 });
-    ws.sendJson({ type: 'leader_action', action: 'play', beat: -3 });
-    await ws.nextMsg((m) => m.type === 'state_sync' && m.state.isPlaying && m.state.songId === ID);
-    const before = await fetchPack(srv.base);
-
+    const act = async (msg, done) => {
+      ws.sendJson({ type: 'leader_action', ...msg });
+      await ws.nextMsg((m) => m.type === 'state_sync' && done(m.state));
+    };
     const seedItem = SEED_LIST.find((c) => c.id === ID);
     const verses = seedItem.verses.map((v) => v.join('\n'));
-    const r = await fetch(`${srv.base}/api/admin/carols`, { method: 'POST', headers: H, body: JSON.stringify({ id: ID, title: seedItem.title, verses, active: [true, true, true, false] }) });
-    assert.equal(r.status, 200);
-    const during = await fetchPack(srv.base);
-    assert.deepEqual(during.list.find((c) => c.id === ID).verses, before.list.find((c) => c.id === ID).verses, 'mid-song: a late joiner gets the same verses as everyone');
-    // other carols are not held
-    const other = await fetch(`${srv.base}/api/admin/carols`, { method: 'POST', headers: H, body: JSON.stringify({ title: 'Inna', verses: ['x'] }) });
-    assert.equal(other.status, 201);
-    assert.ok((await fetchPack(srv.base)).list.some((c) => c.title === 'Inna'));
+    const setActive = async (active) => {
+      const r = await fetch(`${srv.base}/api/admin/carols`, { method: 'POST', headers: H, body: JSON.stringify({ id: ID, title: seedItem.title, verses, active }) });
+      assert.equal(r.status, 200);
+    };
+    const versesNow = async () => (await fetchPack(srv.base)).list.find((c) => c.id === ID).verses.length;
+    const waitFor = async (n) => {
+      for (let i = 0; i < 40 && (await versesNow()) !== n; i += 1) await new Promise((res) => setTimeout(res, 25));
+      return versesNow();
+    };
 
-    ws.sendJson({ type: 'leader_action', action: 'pause' });
-    await ws.nextMsg((m) => m.type === 'config_changed' || (m.type === 'state_sync' && !m.state.isPlaying));
-    let after;
-    for (let i = 0; i < 20; i += 1) {
-      after = await fetchPack(srv.base);
-      if (after.list.find((c) => c.id === ID).verses.length === 3) break;
-      await new Promise((res) => setTimeout(res, 25));
-    }
-    assert.equal(after.list.find((c) => c.id === ID).verses.length, 3, 'after the song: the change is published');
+    // 1. playing past the start → switch verse 4 off → held; pause in the middle → still held (a late joiner too)
+    await act({ action: 'select_song', songId: ID, bpm: 96 }, (s) => s.songId === ID);
+    await act({ action: 'play', beat: 6 }, (s) => s.isPlaying); // resumed in the middle of verse 1/2
+    await setActive([true, true, true, false]);
+    assert.equal(await versesNow(), 4, 'playing: held');
+    // other carols are not held
+    assert.equal((await fetch(`${srv.base}/api/admin/carols`, { method: 'POST', headers: H, body: JSON.stringify({ title: 'Inna', verses: ['x'] }) })).status, 201);
+    assert.ok((await fetchPack(srv.base)).list.some((c) => c.title === 'Inna'));
+    await act({ action: 'pause' }, (s) => !s.isPlaying && s.startBeat > 0);
+    await new Promise((res) => setTimeout(res, 100));
+    assert.equal(await versesNow(), 4, 'paused mid-song: still held, so a resume lands on the same line');
+    const late = await fetchPack(srv.base); // a phone joining during the pause
+    assert.equal(late.list.find((c) => c.id === ID).verses.length, 4, 'late joiner during the pause: same verses as everyone');
+    // 2. restart from the top → published
+    await act({ action: 'seek', beat: 0 }, (s) => !s.isPlaying && s.startBeat === 0);
+    assert.equal(await waitFor(3), 3, 'restart from the top: the change is out');
+
+    // 3. switch it back on mid-song, then ▶ from the top (countdown) publishes at the start
+    await act({ action: 'play', beat: 6 }, (s) => s.isPlaying && s.startBeat === 6);
+    await setActive([true, true, true, true]);
+    assert.equal(await versesNow(), 3, 'held again while playing');
+    await act({ action: 'pause' }, (s) => !s.isPlaying);
+    await act({ action: 'play', beat: -3 }, (s) => s.isPlaying && s.startBeat === -3);
+    assert.equal(await waitFor(4), 4, 'a start from the top publishes during the countdown');
+
+    // 4. mid-song again, then another carol is chosen → published
+    await new Promise((res) => setTimeout(res, 3700)); // past the 3.5 s lead + count-in → the song has begun
+    await setActive([false, true, true, true]);
+    assert.equal(await versesNow(), 4, 'held');
+    await act({ action: 'select_song', songId: 'cicha-noc', bpm: 112 }, (s) => s.songId === 'cicha-noc');
+    assert.equal(await waitFor(3), 3, 'another carol chosen: the change is out');
     ws.close();
   } finally {
     await srv.stop();
