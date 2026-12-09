@@ -38,3 +38,7 @@ Recommendation: **NO, the last active verse cannot be switched off** (a carol wi
 
 ## Q-P3 (fable, photo): one photo per draft, or several photos added to the same draft (a carol printed on two pages)?
 Recommendation: **one photo per draft for now**; a second page can be typed or pasted into the draft. Several photos are NOT built unless the owner says yes.
+
+## Q-P4 (opus, photo/active verses): should „aktywna” also work for the 5 hand-timed carols (Cicha noc, Wśród nocnej ciszy, Bóg się rodzi, Przybieżeli do Betlejem, Lulajże, Jezuniu)?
+They ship inside the app with hand-made word timing, not in the carol pack, so switching one of their verses off means re-timing the carol on every phone. Recommendation: **NO for 0.17.8.** Their toggles are not built; in the Śpiewnik list they stay „Chroniona” (they can still be added to the playlist). If the owner wants it, it is a separate change.
+Note on Q-P3: a second photo taken into the same draft adds its verses at the end, as the laptop OCR already did before; nothing new was built for it.
