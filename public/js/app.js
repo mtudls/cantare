@@ -412,6 +412,7 @@ function renderWaiting() {
         });
     countdown = t('wait.in', { t: formatRemaining(schedule.startAt - now) });
   }
+  if (joinPending && joinSlow) countdown = countdown ? `${countdown} · ${t('join.pending')}` : t('join.pending');
   if (waitWhen.textContent !== when) waitWhen.textContent = when;
   if (waitCountdown.textContent !== countdown) waitCountdown.textContent = countdown;
   waitCountdown.hidden = !countdown;
@@ -476,7 +477,8 @@ function renderRoleChrome() {
 
 function updateFollowerStatus() {
   let text = t('stage.sync.ok');
-  if (!sync.connected) text = t('stage.sync.reconnect');
+  if (joinPending && joinSlow) text = t('join.pending');
+  else if (!sync.connected) text = t('stage.sync.reconnect');
   else if (!leaderConnected) text = t('stage.sync.noLeader');
   if (followerSyncText.textContent !== text) followerSyncText.textContent = text;
 }
@@ -718,6 +720,7 @@ const sync = new SyncClient({
     showGate('error', msg.message || t('gate.error.default'));
   },
   onSessionJoined(msg) {
+    if (!msg.viaCue && !joinPending) sync.stopCuePolling?.(); // the socket carries the state from here (not in cue mode: no WS session arrives there)
     const wasHolding = applySession(msg);
     if (holding && !wasHolding) showToast(t('handoff.gotIt'));
   },
@@ -1469,6 +1472,109 @@ reducedMotion.addEventListener?.('change', () => {
   requestTier(reducedMotion.matches ? 0 : 1);
 });
 
+// ==================== JOIN OUTBOX (U8, D6) ====================
+// Registration never blocks singing. The phone makes its own member token, follows the public cue at
+// once, and keeps posting the join in the background until the server has it. The join is idempotent
+// (same token = same node), so retrying is always safe, across reloads too. The user never retries by hand.
+const OUTBOX_KEY = 'cantare_join_outbox_v1';
+let joinPending = false;
+let joinSlow = false; // only tell the singer about it when it takes a while
+let joinTries = 0;
+let joinTimer = 0;
+let joinSlowTimer = 0;
+
+function newMemberToken() {
+  const b = new Uint8Array(24);
+  crypto.getRandomValues(b);
+  return Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+}
+
+function readOutbox() {
+  try {
+    const o = JSON.parse(localStorage.getItem(OUTBOX_KEY) || 'null');
+    return o && o.memberToken && o.invite ? o : null;
+  } catch {
+    return null;
+  }
+}
+
+function clearOutbox() {
+  joinPending = false;
+  joinSlow = false;
+  clearTimeout(joinTimer);
+  clearTimeout(joinSlowTimer);
+  try {
+    localStorage.removeItem(OUTBOX_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+function startJoin(invite, method, name, anonymous) {
+  const entry = { memberToken: newMemberToken(), invite, method, name, anonymous: Boolean(anonymous) };
+  try {
+    localStorage.setItem(OUTBOX_KEY, JSON.stringify(entry));
+  } catch {
+    // private mode: the join still runs, it just cannot resume after a reload
+  }
+  resumeJoin(entry);
+}
+
+function resumeJoin(entry) {
+  joinPending = true;
+  joinTries = 0;
+  pendingInviteToken = null;
+  // A provisional profile lets the screens work; the real one replaces it when the join lands.
+  updateMemberUi({ id: '', name: entry.anonymous ? 'Anonim' : entry.name, provisional: true });
+  cleanUrl();
+  sync.startCuePolling(); // the cue needs no identity: lyrics follow the conductor right away
+  refreshView();
+  clearTimeout(joinSlowTimer);
+  joinSlowTimer = setTimeout(() => {
+    joinSlow = true;
+    updateFollowerStatus();
+    renderWaiting();
+  }, 3000);
+  attemptJoin(entry);
+}
+
+async function attemptJoin(entry) {
+  let waitMs = 0;
+  try {
+    const res = await fetch('/api/join', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(entry),
+      cache: 'no-store',
+    });
+    if (res.ok) {
+      const data = await res.json();
+      clearOutbox();
+      if (data.profile) updateMemberUi(data.profile);
+      updateFollowerStatus();
+      sync.authMember(entry.memberToken); // from here on the phone is a normal member
+      return;
+    }
+    if (res.status === 400 || res.status === 404) {
+      // The invite itself is wrong: waiting will not help.
+      const body = await res.json().catch(() => ({}));
+      clearOutbox();
+      sync.stopCuePolling();
+      memberProfile = null;
+      sessionJoined = false;
+      pendingHandoffTicket = null;
+      showGate('error', body.message || t('gate.error.default'));
+      return;
+    }
+    waitMs = (Number(res.headers.get('Retry-After')) || 0) * 1000; // 503: the server says when
+  } catch {
+    // no network: back off below
+  }
+  joinTries += 1;
+  if (!waitMs) waitMs = Math.random() * Math.min(30000, 1000 * 2 ** (joinTries - 1)); // full jitter, 1 s doubling to 30 s
+  joinTimer = setTimeout(() => attemptJoin(entry), Math.max(400, waitMs));
+}
+
 // ==================== EVENT LISTENERS ====================
 btnGateHome.addEventListener('click', () => {
   cleanUrl();
@@ -1495,14 +1601,14 @@ gateNameForm.addEventListener('submit', (e) => {
   }
   unlockAudio();
   requestWakeLock();
-  sync.claimInvite(pendingInviteToken, pendingInviteMethod, name, false);
+  startJoin(pendingInviteToken, pendingInviteMethod, name, false);
 });
 
 btnGateAnon.addEventListener('click', () => {
   if (!pendingInviteToken) return;
   unlockAudio();
   requestWakeLock();
-  sync.claimInvite(pendingInviteToken, pendingInviteMethod, '', true);
+  startJoin(pendingInviteToken, pendingInviteMethod, '', true);
 });
 
 btnToggleTransfer.addEventListener('click', () => {
@@ -1814,6 +1920,16 @@ function bootstrap() {
     return;
   }
 
+  // A join started earlier and not confirmed yet (reload, crash, long congestion): carry on by itself.
+  const pending = readOutbox();
+  if (pending && !sync.memberToken) {
+    const ho = /^\/c\/([A-Za-z0-9_-]+)\/?$/.exec(path);
+    if (ho) pendingHandoffTicket = ho[1];
+    resumeJoin(pending);
+    return;
+  }
+  if (pending) clearOutbox();
+
   // 2. Conductor hand-off QR (/c/<ticket>): borrow or take ownership of the conducting
   const handoffMatch = /^\/c\/([A-Za-z0-9_-]+)\/?$/.exec(path);
   if (handoffMatch) {
@@ -1830,6 +1946,13 @@ function bootstrap() {
     pendingInviteMethod = inviteMatch[1] === 'q' ? 'qr' : 'link';
     showGate('waiting', t('gate.wait.invite'));
     sync.checkInviteToken(pendingInviteToken);
+    // The socket only adds the inviter's name. If it is slow, the name form appears anyway.
+    setTimeout(() => {
+      if (pendingInviteToken && !gateWaiting.hidden) {
+        gateInviteBadge.hidden = true;
+        showGate('name');
+      }
+    }, 2500);
     return;
   }
 

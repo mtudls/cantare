@@ -145,3 +145,12 @@ test('U9: inline boot loader retries by itself and stays under 2 KB', () => {
   assert(!/<button|<a |<input/.test(wait), 'no retry button: the user never has to act');
   assert(/__cantareBooted\?\.\(\)/.test(app));
 });
+
+test('U8: joining is an idempotent background HTTP call; the client never claims over the socket', () => {
+  assert(/fetch\('\/api\/join'/.test(app));
+  assert(!/sync\.claimInvite\(/.test(app), 'the WS claim path is not used by the UI any more');
+  assert(/crypto\.getRandomValues/.test(app), 'the phone makes its own member token');
+  assert(/Retry-After/.test(app) && /Math\.random\(\) \* Math\.min\(30000/.test(app), 'honours Retry-After, full-jitter backoff to 30 s');
+  assert(/sync\.startCuePolling\(\)/.test(app), 'follows the cue before the join lands');
+  assert('join.pending' in DEFAULT_LABELS);
+});

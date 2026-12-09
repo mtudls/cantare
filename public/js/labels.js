@@ -144,6 +144,7 @@ export const DEFAULT_LABELS = {
   'orszak.blue': 'Orszak Niebieski',
   'orszak.sub': 'Test synchronizacji · pokaż ekran do sceny',
 
+  'join.pending': 'Dużo osób dołącza — zapisujemy Cię automatycznie, możesz już śpiewać',
   'error.generic': 'Wystąpił błąd.',
 };
 
