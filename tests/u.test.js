@@ -198,3 +198,29 @@ test('U20: one connection dot (bottom right, grey at once on disconnect); top le
   const rule = css.slice(css.indexOf('.hb-dot {'), css.indexOf('}', css.indexOf('.hb-dot {')));
   assert.ok(!/transition/.test(rule), 'grey must not fade in');
 });
+
+test('U21: dynamics dots are a vertical column left of the lyrics (pp bottom, ff top), in the stage padding, transform/opacity only', () => {
+  const css = read('styles.css');
+  const html = read('index.html');
+  const rule = (sel) => {
+    const at = css.indexOf(`\n${sel} {`);
+    assert.ok(at >= 0, `${sel} rule missing`);
+    return css.slice(at, css.indexOf('}', at));
+  };
+  const meter = rule('.expression-meter');
+  assert.match(meter, /flex-direction: column-reverse/, 'first dot (pp) at the bottom');
+  assert.match(meter, /left: calc\(12px \+ env\(safe-area-inset-left/, 'clear of the edge, safe area respected');
+  assert.match(meter, /top: 50%/);
+  assert.ok(!/bottom:/.test(meter));
+  assert.ok(!/\.expression-meter \{[^}]*bottom:/.test(css), 'no leftover bottom placement');
+  // column: 12 px from the edge + 6 px dot (scale 1.3 when lit) ends before the 26 px text padding
+  const stage = rule('.lyric-stage');
+  assert.match(stage, /padding: 18px 14px 18px calc\(26px \+ env\(safe-area-inset-left/);
+  assert.ok(12 + 6 * 1.3 < 26);
+  assert.equal(14 + 26, 40, 'text width at 360 px unchanged (was 20 + 20)');
+  const dot = rule('.em-dot');
+  assert.match(dot, /transition: transform 200ms ease, opacity 200ms ease/);
+  const levels = [...html.matchAll(/class="em-dot" data-level="(\w+)"/g)].map((m) => m[1]);
+  assert.deepEqual(levels, ['pp', 'p', 'mp', 'mf', 'f', 'ff']);
+  assert.ok(!/em-label|em-text/.test(html), 'no labels added');
+});

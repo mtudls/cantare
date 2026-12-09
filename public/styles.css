@@ -395,7 +395,8 @@ body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 18px 20px;
+  /* Same 320 px of text at 360 px as before; 6 px more on the left makes room for the dynamics column. */
+  padding: 18px 14px 18px calc(26px + env(safe-area-inset-left, 0px));
   overflow: hidden;
   user-select: none;
 }
@@ -715,12 +716,18 @@ body {
 }
 
 /* Expression Meter (6 subtle warmth dots at bottom of stage) */
+/* Dynamics (pp…ff): a vertical column left of the lyrics, at the height of the text, clear of the screen edge.
+   Bottom dot = pp, top = ff, lit up to the current level. Absolutely placed in the stage's left padding, so it
+   neither overlaps nor narrows the lyrics. */
 .expression-meter {
   position: absolute;
-  bottom: 14px;
+  left: calc(12px + env(safe-area-inset-left, 0px));
+  top: 50%;
+  transform: translateY(-50%);
   display: flex;
+  flex-direction: column-reverse;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
 }
 
 .em-dot {
@@ -2101,10 +2108,6 @@ body {
 .stage-view:not(.is-follower) .lyric-stage {
   padding-top: 26px;
   padding-bottom: 24px;
-}
-
-.stage-view:not(.is-follower) .expression-meter {
-  bottom: 6px;
 }
 
 [data-tier='calm'] .lyric-active.conductor-line .wb,
