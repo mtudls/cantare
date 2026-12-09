@@ -1528,6 +1528,9 @@ const DEFAULT_LABELS = {
   'takeover.stale': 'Prowadzi teraz inne urządzenie.',
 
   'songbook.title': 'Śpiewnik kolęd',
+  'songbook.playlist': 'Playlista',
+  'songbook.all': 'Wszystkie kolędy',
+  'songbook.next': 'następna',
   'songbook.search': 'Szukaj w tytułach i tekstach…',
   'songbook.more': 'Pokazano {n} z {total}. Dopisz słowo, aby zawęzić.',
   'songbook.empty': 'Nie znaleziono kolędy.',
@@ -1597,6 +1600,21 @@ const DEFAULT_LABELS = {
   'admin.phone.done': 'Telefon zalogowany',
   'admin.phone.invalid': 'Ten kod wygasł albo został już użyty. Otwórz go ponownie na komputerze albo wpisz PIN.',
   'admin.phone.offline': 'Brak połączenia. Otwórz kod ponownie na komputerze albo wpisz PIN.',
+  'playlist.title': 'Playlista na kolędowanie',
+  'playlist.hint': 'Prowadzący zobaczy te kolędy na górze śpiewnika, w tej kolejności.',
+  'playlist.search': 'Dodaj kolędę…',
+  'playlist.empty': 'Playlista jest pusta. Wyszukaj kolędę powyżej.',
+  'playlist.onList': 'już na liście',
+  'playlist.unavailable': 'niedostępna w śpiewniku',
+  'playlist.changed': 'Lista zmieniła się na innym urządzeniu.',
+  'playlist.saveFailed': 'Nie zapisano. Spróbuj ponownie.',
+  'playlist.searchFailed': 'Nie udało się wczytać kolęd. Spróbuj ponownie.',
+  'playlist.up': 'Wyżej',
+  'playlist.down': 'Niżej',
+  'playlist.remove': 'Usuń z playlisty',
+  'playlist.drag': 'Przeciągnij, aby zmienić kolejność',
+  'playlist.added': 'Dodano do playlisty.',
+  'playlist.already': 'Już na liście.',
   'admin.reclaim.hint': '„Odbierz prowadzenie”: nikt nie będzie prowadził, dopóki nie ustawisz nowej osoby.',
   'admin.reclaim.done': 'Odebrano. Nikt nie prowadzi, dopóki ktoś nie użyje nowego kodu „Ustaw prowadzącego”.',
 
@@ -2070,6 +2088,9 @@ class SyncClient {
         case 'baton':
           if (typeof msg.epoch === 'number') this.epoch = msg.epoch;
           this.handlers.onBaton?.(msg);
+          break;
+        case 'playlist': // conductor devices only (team/PLAYLIST.md)
+          this.handlers.onPlaylist?.(msg);
           break;
         case 'handoff_ticket':
           this.handlers.onHandoffTicket?.(msg);
@@ -3140,7 +3161,11 @@ const sync = new SyncClient({
     pendingHandoffTicket = null;
     showGate('error', msg.message || t('gate.error.default'));
   },
+  onPlaylist(msg) {
+    setPlaylist(msg.items);
+  },
   onSessionJoined(msg) {
+    if (!msg.viaCue) setPlaylist(msg.playlist); // only a device that can conduct gets one
     if (!msg.viaCue && !joinPending) sync.stopCuePolling?.(); // the socket carries the state from here (not in cue mode: no WS session arrives there)
     const wasHolding = applySession(msg);
     if (holding && !wasHolding) showToast(t('handoff.gotIt'));
@@ -3444,6 +3469,18 @@ function songItem(carol, hit) {
   return item;
 }
 
+let playlistIds = [];
+function setPlaylist(items) {
+  playlistIds = Array.isArray(items) ? items.filter((id) => typeof id === 'string') : [];
+  renderSongbookList();
+}
+function songSection(label) {
+  const h = document.createElement('p');
+  h.className = 'song-section';
+  h.textContent = label;
+  return h;
+}
+
 songListEl.addEventListener('click', (e) => {
   const item = e.target.closest('.song-item');
   const carol = item && songRowCarol.get(item);
@@ -3469,6 +3506,27 @@ function renderSongbookList() {
     more = r ? r.total - shown : 0;
   } else {
     const q = foldPl(raw);
+    if (!q) {
+      const listed = playlistIds.map((id) => allCarols.find((c) => c.id === id)).filter(Boolean);
+      if (listed.length) {
+        const nextId = nextOnPlaylist(listed.map((c) => c.id), currentCarol.id);
+        frag.appendChild(songSection(t('songbook.playlist')));
+        listed.forEach((carol, i) => {
+          const item = songItem(carol, null);
+          item.classList.add('song-item-listed');
+          const main = item.firstChild;
+          main.firstChild.textContent = `${i + 1}. ${carol.title}`;
+          if (carol.id === nextId) {
+            const mark = document.createElement('span');
+            mark.className = 'song-item-next';
+            mark.textContent = t('songbook.next');
+            main.insertBefore(mark, main.firstChild);
+          }
+          frag.appendChild(item);
+        });
+        frag.appendChild(songSection(t('songbook.all')));
+      }
+    }
     for (const carol of allCarols) {
       if (q && !foldPl(carol.title).includes(q)) continue;
       frag.appendChild(songItem(carol, null));

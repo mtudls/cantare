@@ -303,6 +303,9 @@ export class SyncClient {
           if (typeof msg.epoch === 'number') this.epoch = msg.epoch;
           this.handlers.onBaton?.(msg);
           break;
+        case 'playlist': // conductor devices only (team/PLAYLIST.md)
+          this.handlers.onPlaylist?.(msg);
+          break;
         case 'handoff_ticket':
           this.handlers.onHandoffTicket?.(msg);
           break;

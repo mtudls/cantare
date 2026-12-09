@@ -1,7 +1,7 @@
 import { CAROLS, buildSongTimeline } from './carols.js';
 import { SyncClient } from './sync.js';
 import { t, applyLabels, setLabelOverrides } from './labels.js';
-import { beatAt, isArmed, lineIndexAt, LIT_SCALE, litFit, countdownAt } from './playhead.js';
+import { beatAt, isArmed, lineIndexAt, LIT_SCALE, litFit, countdownAt, nextOnPlaylist } from './playhead.js';
 
 const APP_VERSION = document.documentElement.dataset.ver || '0.0.0';
 const APP_BUILD = document.documentElement.dataset.build || '';
@@ -726,7 +726,11 @@ const sync = new SyncClient({
     pendingHandoffTicket = null;
     showGate('error', msg.message || t('gate.error.default'));
   },
+  onPlaylist(msg) {
+    setPlaylist(msg.items);
+  },
   onSessionJoined(msg) {
+    if (!msg.viaCue) setPlaylist(msg.playlist); // only a device that can conduct gets one
     if (!msg.viaCue && !joinPending) sync.stopCuePolling?.(); // the socket carries the state from here (not in cue mode: no WS session arrives there)
     const wasHolding = applySession(msg);
     if (holding && !wasHolding) showToast(t('handoff.gotIt'));
@@ -1045,6 +1049,20 @@ function songItem(carol, hit) {
   return item;
 }
 
+// Playlist (team/PLAYLIST.md §5): carol ids chosen in /admin, in order. Shown first in the songbook, the next one
+// marked. A tap on a playlist row is an ordinary songbook tap (chooses the carol; ▶ starts it).
+let playlistIds = [];
+function setPlaylist(items) {
+  playlistIds = Array.isArray(items) ? items.filter((id) => typeof id === 'string') : [];
+  renderSongbookList();
+}
+function songSection(label) {
+  const h = document.createElement('p');
+  h.className = 'song-section';
+  h.textContent = label;
+  return h;
+}
+
 songListEl.addEventListener('click', (e) => {
   const item = e.target.closest('.song-item');
   const carol = item && songRowCarol.get(item);
@@ -1072,6 +1090,28 @@ function renderSongbookList() {
   } else {
     // Empty box, or the search module is still loading: the plain title filter.
     const q = foldPl(raw);
+    if (!q) {
+      // Carols the phone does not have (pack still loading) are skipped; they appear once it arrives.
+      const listed = playlistIds.map((id) => allCarols.find((c) => c.id === id)).filter(Boolean);
+      if (listed.length) {
+        const nextId = nextOnPlaylist(listed.map((c) => c.id), currentCarol.id);
+        frag.appendChild(songSection(t('songbook.playlist')));
+        listed.forEach((carol, i) => {
+          const item = songItem(carol, null);
+          item.classList.add('song-item-listed');
+          const main = item.firstChild;
+          main.firstChild.textContent = `${i + 1}. ${carol.title}`;
+          if (carol.id === nextId) {
+            const mark = document.createElement('span');
+            mark.className = 'song-item-next';
+            mark.textContent = t('songbook.next');
+            main.insertBefore(mark, main.firstChild);
+          }
+          frag.appendChild(item);
+        });
+        frag.appendChild(songSection(t('songbook.all')));
+      }
+    }
     for (const carol of allCarols) {
       if (q && !foldPl(carol.title).includes(q)) continue;
       frag.appendChild(songItem(carol, null));
