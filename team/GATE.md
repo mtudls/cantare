@@ -264,3 +264,7 @@ Scope (owner): search, device move, auto-update, U20, U21, tree-assign, version 
 - The carol keeps playing with no conductor after an admin reclaim (accepted as P1 in pass 8).
 
 **RELEASE 0.17.3: GO a86e873** — for the no-traffic preview now. Before live traffic moves: the owner's OK on the preview, and opus's second look at my three commits above (0ffdcd9, cf690e3, a86e873). The preview must use its own data directory and take no production traffic. Any commit after a86e873 that touches code needs a new line here.
+
+### Pass 10, update
+- opus second review of U22 0ffdcd9, cf690e3 and a86e873: OK (REVIEW-LOG, b9c218e). Every commit in a86e873 now has a second reviewer.
+- **RELEASE 0.17.3: GO a86e873** stands. The only remaining condition for live traffic is the owner's OK on the preview. Still not covered: a real phone and WebKit.
