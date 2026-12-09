@@ -635,7 +635,8 @@ export function mountCarolsAdmin(container, opts = {}) {
     const d = e.detail || {};
     setStatus(saveStatusEl, d.message || '', d.ok === false ? 'err' : 'ok');
     if (playlistNoteEl && playlistNoteEl.isConnected && playlistNoteEl.dataset.act === 'playlist') {
-      playlistNoteEl.textContent = d.ok === false ? '+ do playlisty' : '✓ na playliście';
+      // The row says what happened („Dodano do playlisty.” / „Już na liście.”); a failure leaves the action as it was.
+      if (d.ok !== false && d.message) playlistNoteEl.textContent = d.message;
     }
     playlistNoteEl = null;
   });

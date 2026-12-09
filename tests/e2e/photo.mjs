@@ -127,8 +127,23 @@ try {
   check('saved: 3 verses stored, verse 2 inactive', saved && saved.verses.length === 3 && JSON.stringify(saved.inactive) === '[1]', JSON.stringify(saved?.inactive));
   const pl = await P.ev('window.__pl');
   check('„Zapisz i dodaj do playlisty” asks for the saved carol', pl.length === 1 && pl[0].id === saved?.id, JSON.stringify(pl));
+  check('„Dodano do playlisty.” is shown', (await P.ev(`document.getElementById('cp-save-status').textContent`)) === 'Dodano do playlisty.', await P.ev(`document.getElementById('cp-save-status').textContent`));
+  const plist = await (await fetch(srv.base + '/api/admin/playlist', { headers: H })).json();
+  check('GET /api/admin/playlist has the new carol', plist.items.some((x) => x.id === saved?.id), JSON.stringify(plist.items.map((x) => x.id)));
+  // „+ do playlisty” on a list row: once adds, a second tap says it is already there
+  await P.ev(`(()=>{const s=document.getElementById('cp-search'); s.value='Lulajże'; s.dispatchEvent(new Event('input'));})()`);
+  await sleep(800);
+  const rowAdd = `[...document.querySelectorAll('#cp-list .cp-row')].find(r=>r.textContent.includes('Lulajże'))?.querySelector('[data-act="playlist"]')`;
+  check('„+ do playlisty” is a glove target on a phone', (await P.ev(`${rowAdd}.getBoundingClientRect().height`)) >= 56);
+  await P.ev(`${rowAdd}.click()`); await sleep(800);
+  const first = await P.ev(`${rowAdd}.textContent`);
+  await P.ev(`${rowAdd}.click()`); await sleep(800);
+  const second = await P.ev(`${rowAdd}.textContent`);
+  check('row: first tap „Dodano do playlisty.”, second „Już na liście.”', first === 'Dodano do playlisty.' && second === 'Już na liście.', `${first} | ${second}`);
+  check('the playlist holds it once', (await (await fetch(srv.base + '/api/admin/playlist', { headers: H })).json()).items.filter((x) => x.id === 'lulajze-jezuniu').length === 1);
+  await P.shot('photo-04-row-already');
   check('the draft is gone after saving', (await P.ev(`localStorage.getItem('cantare_carol_draft_v1')`)) === null);
-  await P.shot('photo-04-saved');
+  await P.shot('photo-05-saved');
 
   // the conductor gets only the active verses
   const meta = await (await fetch(srv.base + '/data/pack-meta.json')).json();
@@ -139,7 +154,10 @@ try {
   await C.go('/?rootToken=' + adm.rootMemberToken, 1500);
   const ot = await (await fetch(srv.base + '/api/admin/owner-ticket', { method: 'POST', headers: H })).json();
   await C.go(ot.path, 4500);
-  await C.ev(`document.getElementById('btn-open-songbook').click()`); await sleep(400);
+  await C.ev(`document.getElementById('btn-open-songbook').click()`); await sleep(600);
+  const book = JSON.parse(await C.ev(`JSON.stringify({sections:[...document.querySelectorAll('#song-list .song-section')].map(e=>e.textContent), rows:[...document.querySelectorAll('#song-list .song-item-listed')].map(e=>e.textContent)})`));
+  check('conductor songbook: „Playlista” first, with the carol from the photo', book.sections[0] === 'Playlista' && book.rows.some((r) => r.includes('z kartki')), JSON.stringify(book));
+  await C.shot('photo-06-songbook-playlist');
   await C.ev(`(()=>{const i=document.getElementById('song-search'); i.focus(); i.value='z kartki'; i.dispatchEvent(new Event('input'));})()`);
   await sleep(1500);
   await C.ev(`(()=>{const r=[...document.querySelectorAll('#song-list .song-item')].find(e=>e.textContent.includes('z kartki')); r && r.click();})()`);
@@ -148,7 +166,7 @@ try {
   check('conductor: the carol from the photo', stage.title.includes('z kartki'), stage.title);
   check('conductor: „Zwrotka 1 / 2” (active verses only)', /1\s*\/\s*2/.test(stage.verse), stage.verse);
   check('conductor: the switched-off verse is not there', !stage.text.includes('Cóż masz, niebo'));
-  await C.shot('photo-05-conductor');
+  await C.shot('photo-07-conductor');
   check('no JS errors', errors.length === 0, errors.join(' | '));
   console.log('screenshots:', OUT);
 } finally {
