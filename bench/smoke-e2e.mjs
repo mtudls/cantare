@@ -4,6 +4,7 @@
 // conductor hand-off QR + reclaim, admin-only Orszak RGB colour check, label edit + pokój guard,
 // carol add + live visibility in conductor songbook, zero uncaught page errors.
 
+import '../server/env.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -13,8 +14,11 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const BENCH_MD = path.join(ROOT, 'team', 'BENCH.md');
+const SMOKE_BASE_URL = (process.env.SMOKE_BASE_URL || '').replace(/\/+$/, '');
+const WRITE_BENCH = process.argv.includes('--write') || process.env.SMOKE_WRITE_BENCH === '1';
 const PORT = Number(process.env.SMOKE_PORT || 3100);
-const PIN = '482916';
+const PIN = SMOKE_BASE_URL ? (process.env.ADMIN_PIN || '') : '482916';
 const CHROME_IMAGE = process.env.CHROME_IMAGE || 'chromedp/headless-shell:stable';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -200,7 +204,272 @@ async function newIsolatedPage(browserCdp, cdpPort, name) {
   };
 }
 
+async function runLiveSmoke(baseUrl, chrome, browser) {
+  if (!PIN) throw new Error('ADMIN_PIN is required for live smoke (loaded from .env)');
+  const wsUrl = baseUrl.replace(/^http/, 'ws') + '/ws';
+  const pages = [];
+  const steps = [];
+  let rootWs = null;
+  let smokeLinkToken = null;
+  let ownerEpoch = 0;
+  let failedStep = null;
+
+  const record = (name, ok, detail) => {
+    steps.push({ name, ok, detail });
+    console.log(`${ok ? '✓' : '✗'} ${name}: ${detail}`);
+    if (!ok && !failedStep) failedStep = name;
+  };
+
+  let startSpreadMs = null;
+  let colorSpreadMs = null;
+
+  try {
+    // 1. Admin PIN login (never log PIN)
+    const admin = await newIsolatedPage(browser, chrome.cdpPort, 'admin');
+    pages.push(admin);
+    await admin.goto(`${baseUrl}/admin`);
+    await admin.eval(`(() => {
+      document.getElementById('admin-pin-input').value = ${JSON.stringify(PIN)};
+      document.getElementById('admin-login-form').requestSubmit();
+    })()`);
+    await admin.waitFor(`!document.getElementById('dash-view').hidden`, 'admin dashboard visible', 12000);
+    const adminToken = await admin.eval(`localStorage.getItem('cantare_admin_token_v1')`);
+    assert(adminToken && !adminToken.includes(PIN), 'Admin token missing or leaked PIN');
+    record('Admin PIN login', true, 'dashboard rendered, token stored (PIN not stored)');
+
+    // 2. Create ONE invite link labelled "smoke-test" (will be deleted in finally)
+    const graphRes = await fetch(`${baseUrl}/api/admin/graph`, { headers: { 'x-admin-token': adminToken } });
+    assert.equal(graphRes.status, 200, `graph status ${graphRes.status}`);
+    const graphData = await graphRes.json();
+    const rootToken = graphData.rootMemberToken;
+    assert(rootToken, 'rootMemberToken missing');
+
+    const ticketRes = await fetch(`${baseUrl}/api/admin/owner-ticket`, {
+      method: 'POST',
+      headers: { 'x-admin-token': adminToken },
+    });
+    assert.equal(ticketRes.status, 200, `owner-ticket status ${ticketRes.status}`);
+    const { ticket: ownerTicket } = await ticketRes.json();
+
+    smokeLinkToken = await new Promise((resolve, reject) => {
+      rootWs = new WebSocket(wsUrl);
+      let tok = null;
+      let ownerReady = false;
+      const t = setTimeout(() => reject(new Error('root WS setup timeout')), 12000);
+      rootWs.addEventListener('open', () => {
+        rootWs.send(JSON.stringify({ type: 'auth_member', memberToken: rootToken }));
+      });
+      rootWs.addEventListener('message', (ev) => {
+        if (ev.data === '1' || ev.data === '0') return;
+        const m = JSON.parse(ev.data);
+        if (m.type === 'member_authed') {
+          rootWs.send(JSON.stringify({ type: 'handoff_claim', ticket: ownerTicket }));
+          rootWs.send(JSON.stringify({ type: 'create_invite_link', label: 'smoke-test' }));
+        } else if (m.type === 'session_joined' && m.role === 'owner' && m.holder === 'you') {
+          ownerEpoch = m.epoch || 0;
+          ownerReady = true;
+          if (tok) {
+            clearTimeout(t);
+            resolve(tok);
+          }
+        } else if (m.type === 'member_profile' && m.createdLink?.token) {
+          tok = m.createdLink.token;
+          if (ownerReady) {
+            clearTimeout(t);
+            resolve(tok);
+          }
+        }
+      });
+      rootWs.addEventListener('error', (e) => {
+        clearTimeout(t);
+        reject(e);
+      });
+    });
+    record('Create invite link "smoke-test"', true, 'created via root WS');
+
+    // 3. Two headless phones join anonymously + check zero buttons + footer v017 + SW 017
+    const phone1 = await newIsolatedPage(browser, chrome.cdpPort, 'phone1');
+    const phone2 = await newIsolatedPage(browser, chrome.cdpPort, 'phone2');
+    pages.push(phone1, phone2);
+
+    const joinPhone = async (p) => {
+      await p.goto(`${baseUrl}/i/${smokeLinkToken}`);
+      await p.waitFor(`!document.getElementById('gate-name').hidden`, 'name gate', 12000);
+      await p.eval(`document.getElementById('btn-gate-anon').click()`);
+      await p.waitFor(`!document.getElementById('stage-view').hidden`, 'stage visible', 12000);
+
+      const visibleBtns = await p.eval(`(() => {
+        const st = document.getElementById('stage-view');
+        return Array.from(st.querySelectorAll('button')).filter((b) => {
+          if (b.hidden || b.disabled) return false;
+          const cs = getComputedStyle(b);
+          return cs.display !== 'none' && cs.visibility !== 'hidden' && b.getBoundingClientRect().width > 0;
+        }).map((b) => b.id || b.textContent.trim());
+      })()`);
+      assert.deepEqual(visibleBtns, [], `Singer stage has buttons: ${visibleBtns}`);
+
+      const footerVer = await p.eval(`document.querySelector('#stage-view [data-version-label]')?.textContent?.trim()`);
+      assert.equal(footerVer, 'v017', `Expected footer v017, got ${footerVer}`);
+
+      // Wait up to 8 s for Service Worker registration & cantare-pwa-017 cache
+      const swInfo = await p.waitFor(
+        `(async () => {
+          if (!('serviceWorker' in navigator)) return null;
+          const reg = await navigator.serviceWorker.getRegistration();
+          const keys = 'caches' in window ? await caches.keys() : [];
+          const has017 = keys.some((k) => k.includes('017'));
+          const active = Boolean(reg && (reg.active || reg.installing || reg.waiting));
+          return active && has017 ? { caches: keys, script: (reg.active || reg.installing || reg.waiting).scriptURL } : null;
+        })()`,
+        'SW v017 registered & cached',
+        10000
+      );
+      return { footerVer, swInfo };
+    };
+
+    const [p1Meta, p2Meta] = await Promise.all([joinPhone(phone1), joinPhone(phone2)]);
+    record(
+      '2 phones anonymous join + zero buttons + v017 footer + SW 017',
+      true,
+      `footer=${p1Meta.footerVer}/${p2Meta.footerVer}, SW caches=${p1Meta.swInfo.caches.join(',')}`
+    );
+
+    // 4. Conductor starts song with 2.5 s lead; measure start-time spread between the 2 phones
+    const armWordObserver = (p) =>
+      p.eval(`(() => {
+        window.__smokeFirstWordAt = null;
+        window.__smokeOverlayAt = null;
+        const line = document.getElementById('line-active');
+        const scan = () => {
+          if (window.__smokeFirstWordAt) return;
+          const act = line && line.querySelector('.word.active');
+          if (act) window.__smokeFirstWordAt = Date.now();
+        };
+        if (line) {
+          new MutationObserver(scan).observe(line, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+        }
+        const ov = document.getElementById('orszak-overlay');
+        if (ov) {
+          new MutationObserver(() => {
+            if (!ov.hidden && !window.__smokeOverlayAt) window.__smokeOverlayAt = Date.now();
+          }).observe(ov, { attributes: true, attributeFilter: ['hidden', 'class'] });
+        }
+      })()`);
+
+    await Promise.all([armWordObserver(phone1), armWordObserver(phone2)]);
+    // Allow 4-sample WS clock calibration on both phones to settle
+    await sleep(900);
+
+    rootWs.send(JSON.stringify({ type: 'leader_action', epoch: ownerEpoch, action: 'select_song', songId: 'cicha-noc', bpm: 112 }));
+    await sleep(200);
+    rootWs.send(JSON.stringify({ type: 'leader_action', epoch: ownerEpoch, action: 'play', beat: 0, leadInMs: 2500 }));
+
+    const [t1, t2] = await Promise.all([
+      phone1.waitFor(`window.__smokeFirstWordAt`, 'phone1 first word lit', 10000),
+      phone2.waitFor(`window.__smokeFirstWordAt`, 'phone2 first word lit', 10000),
+    ]);
+    startSpreadMs = Math.abs(t1 - t2);
+    record('Conductor play (2.5 s lead) + 2-phone start spread', startSpreadMs < 150, `spread=${startSpreadMs} ms (t1=${t1}, t2=${t2})`);
+
+    rootWs.send(JSON.stringify({ type: 'leader_action', epoch: ownerEpoch, action: 'pause' }));
+    await sleep(200);
+
+    // 5. Admin colour check (do NOT change schedule, sync mode or labels)
+    const ccRes = await fetch(`${baseUrl}/api/admin/color-check`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-admin-token': adminToken },
+      body: JSON.stringify({ leadMs: 2500 }),
+    });
+    assert.equal(ccRes.status, 200, `color-check status ${ccRes.status}`);
+
+    const [o1, o2] = await Promise.all([
+      phone1.waitFor(`window.__smokeOverlayAt`, 'phone1 Orszak overlay', 10000),
+      phone2.waitFor(`window.__smokeOverlayAt`, 'phone2 Orszak overlay', 10000),
+    ]);
+    colorSpreadMs = Math.abs(o1 - o2);
+    await phone1.eval(`document.getElementById('orszak-overlay').click()`);
+    await sleep(200);
+    const stillOn = await phone1.eval(`!document.getElementById('orszak-overlay').hidden`);
+    assert.equal(stillOn, true, 'Singer click dismissed Orszak overlay');
+    record('Admin colour check (2.5 s lead, non-dismissible)', true, `overlay spread=${colorSpreadMs} ms, singer cannot dismiss`);
+
+    // 6. Zero uncaught page errors
+    const allErrors = pages.flatMap((p) => p.errors);
+    record('Zero uncaught JS errors', allErrors.length === 0, allErrors.length ? allErrors.join('; ') : '0 errors across 3 contexts');
+  } catch (err) {
+    record(failedStep || 'Live smoke exception', false, err.message);
+  } finally {
+    // Cleanup: pause playback and delete the smoke-test invite link!
+    if (rootWs && rootWs.readyState === WebSocket.OPEN) {
+      try {
+        rootWs.send(JSON.stringify({ type: 'leader_action', epoch: ownerEpoch, action: 'pause' }));
+      } catch {
+        /* ignore */
+      }
+      if (smokeLinkToken) {
+        try {
+          await new Promise((resolve) => {
+            const t = setTimeout(resolve, 3000);
+            const onMsg = (ev) => {
+              if (ev.data === '1' || ev.data === '0') return;
+              const m = JSON.parse(ev.data);
+              if (m.type === 'member_profile') {
+                clearTimeout(t);
+                rootWs.removeEventListener('message', onMsg);
+                resolve();
+              }
+            };
+            rootWs.addEventListener('message', onMsg);
+            rootWs.send(JSON.stringify({ type: 'delete_invite_link', token: smokeLinkToken }));
+          });
+          record('Cleanup: delete "smoke-test" invite link', true, 'deleted');
+        } catch (e) {
+          record('Cleanup: delete "smoke-test" invite link', false, e.message);
+        }
+      }
+      rootWs.close();
+    }
+    for (const p of pages) p.close();
+  }
+
+  const allPassed = !failedStep && steps.every((s) => s.ok);
+  const verdict = allPassed ? 'LIVE SMOKE: PASS' : `LIVE SMOKE: FAIL ${failedStep || 'unknown'}`;
+  const nowIso = new Date().toISOString().slice(0, 19) + 'Z';
+  const md = [
+    `## Live smoke v017 — ${nowIso} (${baseUrl})`,
+    '',
+    '| Step | Result | Details |',
+    '|---|---|---|',
+    ...steps.map((s) => `| ${s.name} | ${s.ok ? 'PASS' : 'FAIL'} | ${s.detail} |`),
+    '',
+    `- **2-phone start-time spread (2.5 s lead):** ${startSpreadMs !== null ? `**${startSpreadMs} ms**` : 'N/A'}`,
+    `- **2-phone Orszak colour-check spread:** ${colorSpreadMs !== null ? `**${colorSpreadMs} ms**` : 'N/A'}`,
+    '',
+    verdict,
+    '',
+  ].join('\n');
+
+  console.log('\n' + md);
+  if (WRITE_BENCH) {
+    fs.appendFileSync(BENCH_MD, `\n${md}`, 'utf8');
+    console.log(`Appended Live smoke v017 to ${BENCH_MD}`);
+  }
+  if (!allPassed) process.exitCode = 1;
+}
+
 async function main() {
+  if (SMOKE_BASE_URL) {
+    const chrome = await bootChrome();
+    const browser = await connectWs(chrome.browserWs);
+    try {
+      await runLiveSmoke(SMOKE_BASE_URL, chrome, browser);
+    } finally {
+      browser.close();
+      await chrome.stop();
+    }
+    return;
+  }
+
   const srv = await bootServer();
   const chrome = await bootChrome();
   const browser = await connectWs(chrome.browserWs);
