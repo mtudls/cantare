@@ -105,7 +105,7 @@ b61ecd4 remains deployable if the coordinator would rather not redeploy: everyth
 
 The main branch (HEAD) is **not** a GO candidate yet: it carries U8, U9, U11, U12, U13b/c, U17 and U18 from lane U, which opus has not reviewed.
 
-## Pass 6 — 00:58 UTC: branch tip as a second candidate (not a GO yet)
+## Pass 6 — 00:54 UTC: branch tip as a second candidate (not a GO yet)
 - c8dc1b5, 04e17a1, 2126a1b and the other review/inconsistency commits: notes only, nothing to gate. No new opus or neon code since pass 4.
 - opus reviewed the hotfix 06a8803 as second reviewer: OK, preferred over b61ecd4 (REVIEW-LOG, 04e17a1). The GO from pass 5 stands.
 - **Candidate: affb34f (branch tip).** On a clean export: `npm test` 55/55; bundle check clean; flow, reconnect (12/12), join (9/9), features (17/17) and pack smokes pass with no JS errors; B2 at 6× CPU / Slow 3G: word-onset p50 5, p95 6, max 6 ms; first lyric 759 ms; 6 first-load requests (was 13); CLS 0.0006; 0 long tasks; heap +0.19 MB. Every screen viewed on contact sheets at 360×640.
