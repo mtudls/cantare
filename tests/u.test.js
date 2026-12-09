@@ -174,3 +174,27 @@ test('U11/U12: variants are skins on one engine', () => {
 test('U13c: public/js/shell.js is the current build of the shell modules', () => {
   assert.equal(fs.readFileSync(SHELL_OUT, 'utf8'), buildShell(), 'stale bundle: run `npm run build` and commit public/js/shell.js');
 });
+
+test('U20: one connection dot (bottom right, grey at once on disconnect); top left shows the same dot with the number of people, for everyone', () => {
+  const html = read('index.html');
+  const css = read('styles.css');
+  const app = read('js/app.js');
+  for (const gone of ['live-dot', 'sync-dot']) {
+    assert.ok(!html.includes(gone), `${gone} still in index.html`);
+    assert.ok(!css.includes(gone), `${gone} still in styles.css`);
+    assert.ok(!app.includes(gone), `${gone} still in app.js`);
+  }
+  // top left: dot + people count, visible to singers too (count comes from the existing presence message)
+  assert.match(html, /<div class="room-badge">\s*<span class="hb-dot" data-hb-dot aria-hidden="true"><\/span>\s*<span class="participant-pill" id="participant-count">/);
+  assert.ok(!/participantCountEl\.hidden/.test(app), 'the count is not hidden from singers');
+  assert.match(app, /onPresence[\s\S]{0,200}participantCountEl\.textContent/);
+  assert.match(app, /status-col-right[^\n]*data-hb-dot/, 'hb-dot sits in the right column of the status strip');
+  assert.equal(app.match(/data-hb-dot aria-hidden/g).length, 1, 'one dot per status strip');
+  // immediate: the connection handler repaints the dot itself, not only the 1 s timer
+  assert.match(app, /onConnectionChange\(connected\) \{[^}]*renderHbDot\(\)/);
+  assert.match(app, /function renderHbDot[\s\S]{0,200}sync\.connected && lastHeartbeatAt > 0 && now - lastHeartbeatAt <= HB_GRACE_MS/);
+  assert.match(app, /HB_GRACE_MS = 50000/);
+  // no fade on the way to grey
+  const rule = css.slice(css.indexOf('.hb-dot {'), css.indexOf('}', css.indexOf('.hb-dot {')));
+  assert.ok(!/transition/.test(rule), 'grey must not fade in');
+});

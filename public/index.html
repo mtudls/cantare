@@ -162,8 +162,8 @@
       <header class="stage-header">
         <div class="header-left">
           <div class="room-badge">
-            <span class="live-dot" id="live-dot"></span>
-            <span class="participant-pill" id="participant-count" hidden>1</span>
+            <span class="hb-dot" data-hb-dot aria-hidden="true"></span>
+            <span class="participant-pill" id="participant-count">1</span>
           </div>
         </div>
 
@@ -239,7 +239,6 @@
       <!-- Singer footer: status only -->
       <footer id="follower-dock" class="follower-dock" hidden>
         <div class="sync-status" id="follower-sync-status">
-          <span class="sync-dot"></span>
           <span id="follower-sync-text"></span>
         </div>
         <div class="status-strip status-strip-stage" data-status-strip></div>
@@ -250,7 +249,6 @@
       <!-- Owner footer while someone else conducts: one big button -->
       <footer id="reclaim-dock" class="follower-dock reclaim-dock" hidden>
         <div class="sync-status">
-          <span class="sync-dot"></span>
           <span data-l="handoff.lent">Prowadzi teraz inna osoba</span>
         </div>
         <button type="button" id="btn-reclaim" class="reclaim-btn" data-l="handoff.reclaim">Odbierz prowadzenie</button>
@@ -383,9 +381,6 @@
           </div>
           <p class="invite-desc" style="text-align: left;" data-l="invite.qr.desc"></p>
           <div class="qr-box qr-box-sm" id="personal-qr-box"></div>
-        </div>
-        <div class="move-app-row">
-          <button type="button" class="move-app-link" data-move-app hidden data-l="move.open">Przenieś moją aplikację na inne urządzenie</button>
         </div>
       </div>
     </div>

@@ -300,19 +300,6 @@ body {
   cursor: pointer;
 }
 
-.live-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #6ee7b7;
-  box-shadow: 0 0 8px rgba(110, 231, 183, 0.75);
-}
-
-.live-dot.offline {
-  background: #f59e0b;
-  box-shadow: 0 0 8px rgba(245, 158, 11, 0.65);
-}
-
 .participant-pill {
   background: rgba(246, 241, 231, 0.12);
   color: var(--text-ivory);
@@ -773,14 +760,6 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.sync-dot {
-  flex-shrink: 0;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #6ee7b7;
 }
 
 /* Quiet follower mode: whisper-quiet chrome, lyrics take center stage */
@@ -1254,10 +1233,6 @@ body {
   margin: 0 auto;
 }
 
-.move-app-row {
-  text-align: center;
-}
-
 .move-sheet .move-qr {
   margin: 10px auto;
 }
@@ -1640,7 +1615,7 @@ body {
   color: rgba(255, 255, 255, 0.78);
 }
 
-/* Steady minimal green LED for healthy heartbeat; greys out only if >10s late */
+/* The one status dot: green while the heartbeat is healthy; grey at once on disconnect (no fade out). */
 .hb-dot {
   display: inline-block;
   width: 6px;
@@ -1648,13 +1623,11 @@ body {
   border-radius: 50%;
   margin-right: 5px;
   vertical-align: middle;
-  background: #34d399;
-  opacity: 0.22;
-  transition: opacity 0.8s ease;
+  background: #6b7280;
 }
 
 .hb-dot.alive {
-  opacity: 1;
+  background: #34d399;
 }
 
 /* Desktop-only QR card to open on phone */

@@ -2438,7 +2438,6 @@ const waitQrBox = $('wait-qr-box');
 const btnInstallPwa = $('btn-install-pwa');
 
 const stageView = $('stage-view');
-const liveDot = $('live-dot');
 const participantCountEl = $('participant-count');
 const conductorHeaderActions = $('conductor-header-actions');
 const btnOpenInviteStage = $('btn-open-invite-stage');
@@ -2830,7 +2829,6 @@ function renderRoleChrome() {
   btnHandoff.hidden = !(holding && isOwner);
   btnOpenSongbook.hidden = !holding;
   stageSongTitlePlain.hidden = holding;
-  participantCountEl.hidden = !holding;
   participantCountEl.textContent = String(participantCount);
   if (!holding) {
     songbookModal.hidden = true;
@@ -3014,7 +3012,7 @@ function unlockAudioIfPossible() {
 const sync = new SyncClient({
   onConnectionChange(connected) {
     if (connected) lastHeartbeatAt = Date.now();
-    liveDot.classList.toggle('offline', !connected);
+    renderHbDot(); // the one status dot goes grey the moment the connection drops
     updateFollowerStatus();
   },
   onHeartbeat(ts) {
@@ -3937,22 +3935,6 @@ function clearOutbox() {
   }
 }
 
-const MOVED_KEY = 'cantare_moved_v1';
-function setMovedFlag(on) {
-  try {
-    if (on) localStorage.setItem(MOVED_KEY, '1');
-    else localStorage.removeItem(MOVED_KEY);
-  } catch {
-  }
-}
-function movedFlag() {
-  try {
-    return localStorage.getItem(MOVED_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
 const moveLinks = Array.from(document.querySelectorAll('[data-move-app]'));
 function updateMoveLinks() {
   const off = !memberProfile || memberProfile.provisional;
@@ -3982,7 +3964,6 @@ function showMovedHere() {
   isOwner = false;
   pendingHandoffTicket = null;
   stopAudioPump();
-  setMovedFlag(true);
   const sheet = document.querySelector('.move-sheet');
   if (sheet) sheet.hidden = true;
   showGate('moved');
@@ -4004,7 +3985,6 @@ async function claimMove(token) {
       else showGate('error', t('moved.invalid'));
       return;
     }
-    setMovedFlag(false);
     clearOutbox();
     sync.forgetIdentity();
     sync.saveMemberToken(data.memberToken);
@@ -4017,7 +3997,6 @@ async function claimMove(token) {
 }
 
 function startJoin(invite, method, name, anonymous) {
-  setMovedFlag(false);
   const entry = { memberToken: newMemberToken(), invite, method, name, anonymous: Boolean(anonymous) };
   try {
     localStorage.setItem(OUTBOX_KEY, JSON.stringify(entry));
@@ -4321,6 +4300,12 @@ versionLabelEls.forEach((el) => {
   el.textContent = `v${APP_VERSION}`;
 });
 
+const HB_GRACE_MS = 50000;
+function renderHbDot(now = Date.now()) {
+  const alive = sync.connected && lastHeartbeatAt > 0 && now - lastHeartbeatAt <= HB_GRACE_MS;
+  for (const el of hbDotEls) el.classList.toggle('alive', alive);
+}
+
 function setSmoothText(el, nextText) {
   if (el.textContent === nextText) return;
   el.classList.add('fading');
@@ -4338,10 +4323,9 @@ function everySecond() {
 
   const appAge = formatSingleUnitAge(now - versionInstalledAt);
   const syncAge = lastStateSyncAt ? formatSingleUnitAge(now - lastStateSyncAt) : '—';
-  const hbHealthy = sync.connected && lastHeartbeatAt > 0 && now - lastHeartbeatAt <= 50000;
   appAgeEls.forEach((el) => setSmoothText(el, appAge));
   syncAgeEls.forEach((el) => setSmoothText(el, syncAge));
-  hbDotEls.forEach((el) => el.classList.toggle('alive', hbHealthy));
+  renderHbDot(now);
 
   if (memberProfile) refreshView(); // schedule start/end flips the screen by itself
   if (!handoffModal.hidden) renderHandoffExpiry();
@@ -4425,7 +4409,7 @@ function bootstrap() {
   }
 
   if (sync.memberToken) showGate('waiting', t('gate.wait.access'));
-  else showGate(movedFlag() ? 'moved' : 'locked');
+  else showGate('locked');
 }
 
 bootstrap();

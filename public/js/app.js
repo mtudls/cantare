@@ -52,7 +52,6 @@ const waitQrBox = $('wait-qr-box');
 const btnInstallPwa = $('btn-install-pwa');
 
 const stageView = $('stage-view');
-const liveDot = $('live-dot');
 const participantCountEl = $('participant-count');
 const conductorHeaderActions = $('conductor-header-actions');
 const btnOpenInviteStage = $('btn-open-invite-stage');
@@ -464,7 +463,6 @@ function renderRoleChrome() {
   btnHandoff.hidden = !(holding && isOwner);
   btnOpenSongbook.hidden = !holding;
   stageSongTitlePlain.hidden = holding;
-  participantCountEl.hidden = !holding;
   participantCountEl.textContent = String(participantCount);
   if (!holding) {
     songbookModal.hidden = true;
@@ -655,7 +653,7 @@ function unlockAudioIfPossible() {
 const sync = new SyncClient({
   onConnectionChange(connected) {
     if (connected) lastHeartbeatAt = Date.now();
-    liveDot.classList.toggle('offline', !connected);
+    renderHbDot(); // the one status dot goes grey the moment the connection drops
     updateFollowerStatus();
   },
   onHeartbeat(ts) {
@@ -1629,27 +1627,11 @@ function clearOutbox() {
 }
 
 // ==================== DEVICE MOVE (REQ-transfer) ====================
-const MOVED_KEY = 'cantare_moved_v1';
-function setMovedFlag(on) {
-  try {
-    if (on) localStorage.setItem(MOVED_KEY, '1');
-    else localStorage.removeItem(MOVED_KEY);
-  } catch {
-    // private mode
-  }
-}
-function movedFlag() {
-  try {
-    return localStorage.getItem(MOVED_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
-// The discreet „Przenieś moją aplikację…” link (wait screen, conductor's invite sheet; never on the stage).
+// The discreet „Przenieś moją aplikację…” link in the singer's footer (waiting screen, or the stage dock between
+// songs; never while a carol plays).
 // Its sheet loads on the first tap.
 const moveLinks = Array.from(document.querySelectorAll('[data-move-app]'));
-/** Shown to a real member; on the stage (singer dock, conductor's invite sheet) only while no carol plays. */
+/** Shown to a real member; on the stage only while no carol plays. */
 function updateMoveLinks() {
   const off = !memberProfile || memberProfile.provisional;
   for (const b of moveLinks) b.hidden = off || (roomState.isPlaying && !b.closest('#wait-view'));
@@ -1669,7 +1651,7 @@ function openMoveApp() {
 }
 for (const b of moveLinks) b.addEventListener('click', openMoveApp);
 
-/** Old device: signed out calmly. It stays on this screen (also after a reload) until an invite is used. */
+/** Old device: signed out calmly (after a reload it is a phone without an account: the normal invite gate). */
 function showMovedHere() {
   sync.forgetIdentity();
   clearOutbox();
@@ -1679,7 +1661,6 @@ function showMovedHere() {
   isOwner = false;
   pendingHandoffTicket = null;
   stopAudioPump();
-  setMovedFlag(true);
   const sheet = document.querySelector('.move-sheet');
   if (sheet) sheet.hidden = true;
   showGate('moved');
@@ -1703,7 +1684,6 @@ async function claimMove(token) {
       else showGate('error', t('moved.invalid'));
       return;
     }
-    setMovedFlag(false);
     clearOutbox();
     sync.forgetIdentity();
     sync.saveMemberToken(data.memberToken);
@@ -1716,7 +1696,6 @@ async function claimMove(token) {
 }
 
 function startJoin(invite, method, name, anonymous) {
-  setMovedFlag(false);
   const entry = { memberToken: newMemberToken(), invite, method, name, anonymous: Boolean(anonymous) };
   try {
     localStorage.setItem(OUTBOX_KEY, JSON.stringify(entry));
@@ -2028,6 +2007,14 @@ versionLabelEls.forEach((el) => {
   el.textContent = `v${APP_VERSION}`;
 });
 
+// The only status dot on the singing screen. Green while connected and a heartbeat arrived within
+// 30 s + 10 s jitter + 10 s grace (50 s); grey otherwise. Called every second and on every connection change.
+const HB_GRACE_MS = 50000;
+function renderHbDot(now = Date.now()) {
+  const alive = sync.connected && lastHeartbeatAt > 0 && now - lastHeartbeatAt <= HB_GRACE_MS;
+  for (const el of hbDotEls) el.classList.toggle('alive', alive);
+}
+
 function setSmoothText(el, nextText) {
   if (el.textContent === nextText) return;
   el.classList.add('fading');
@@ -2046,11 +2033,9 @@ function everySecond() {
 
   const appAge = formatSingleUnitAge(now - versionInstalledAt);
   const syncAge = lastStateSyncAt ? formatSingleUnitAge(now - lastStateSyncAt) : '—';
-  // Steady green LED while heartbeats arrive within 30s + 10s jitter + 10s grace (50s)
-  const hbHealthy = sync.connected && lastHeartbeatAt > 0 && now - lastHeartbeatAt <= 50000;
   appAgeEls.forEach((el) => setSmoothText(el, appAge));
   syncAgeEls.forEach((el) => setSmoothText(el, syncAge));
-  hbDotEls.forEach((el) => el.classList.toggle('alive', hbHealthy));
+  renderHbDot(now);
 
   if (memberProfile) refreshView(); // schedule start/end flips the screen by itself
   if (!handoffModal.hidden) renderHandoffExpiry();
@@ -2144,7 +2129,7 @@ function bootstrap() {
 
   // 4. Existing member, or the gate
   if (sync.memberToken) showGate('waiting', t('gate.wait.access'));
-  else showGate(movedFlag() ? 'moved' : 'locked');
+  else showGate('locked');
 }
 
 bootstrap();
