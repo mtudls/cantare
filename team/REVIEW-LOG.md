@@ -110,3 +110,9 @@ GO-retracted fix (S4 reconnect): b61ecd4. `node team/repro-owner-reconnect.mjs` 
   - The WS `reclaim` and `handoff_create` handlers both require `_isOwner`, so no one passes.
   - A new `owner-ticket` claim mints a fresh `ownerToken` (tested).
 - Behaviour to know (not a blocker): reclaim does not pause a carol that is playing. Singers finish the current song on the clock and nobody can change it until a new „Ustaw prowadzącego” code is used. /admin has no pause button, so for an immediate stop the conductor must press Pause before the admin reclaims (possible P1: reclaim also pauses). Admin state reads holder `owner` with `holderConnected:false`, which the admin view shows as „nikt nie prowadzi”.
+
+## reclaim label review f553e6a: OK (opus, 09 Dec)
+- Clean export f553e6a: `npm test` 53/53. No change to `sw.js`, `index.html` or the singer app. The only singer-side file touched is `labels.js`, which gains two admin-only keys. Phones keep their SW-cached copy, which is harmless because they never read those keys.
+- The holder label goes into `ss-status` through `esc()`, so an admin override cannot inject HTML. `admin.reclaim.done` is written with `say()` (textContent). The new labels do not contain the forbidden word.
+- `labels.js?v=0172` is a separate module instance from the singer `labels.js`. That is intended: `setLabelOverrides` only affects the admin.
+- For later: `?v=` URLs are served immutable (S13). Any future change to `labels.js` or the admin modules must bump `0172`, or laptops keep the old copy for up to a year.
