@@ -88,7 +88,7 @@ try {
 
   // 1. the symbol: top-right, visible, a 56 px hit area, an aria-label
   check('singer: share symbol visible on the singing screen', await vis(S, STAGE_BTN));
-  const b = await box(S, STAGE_BTN); const badge = await box(S, '.room-badge');
+  const b = await box(S, STAGE_BTN); const badge = await box(S, '#stage-view .room-badge');
   check('top-right corner, level with the people count', b.r > 330 && b.y < 70 && Math.abs((b.y + b.h / 2) - (badge.y + badge.h / 2)) < 2, `x ${Math.round(b.x)}–${Math.round(b.r)}, y ${Math.round(b.y)}`);
   check('aria-label „Podziel się”', (await S.ev(`document.querySelector(${JSON.stringify(STAGE_BTN)}).getAttribute('aria-label')`)) === 'Podziel się');
   const cx = b.x + b.w / 2; const cy = b.y + b.h / 2;
@@ -168,6 +168,7 @@ try {
 
   // 6. desktop singer
   const D = await page('desktop', { width: 1280, height: 800, mobile: false }); await join(D, 'Marek');
+  for (let i = 0; i < 30 && !(await vis(D, STAGE_BTN)); i++) await sleep(200); // a new singer fades in from the waiting screen
   check('desktop: symbol visible top-right', (await vis(D, STAGE_BTN)) && (await box(D, STAGE_BTN)).r > 1200);
   await tap(D, STAGE_BTN); await sleep(600);
   check('desktop: sheet with a QR', (await vis(D, '#share-modal')) && (await D.ev(`!!document.querySelector('#share-qr-box svg')`)));
