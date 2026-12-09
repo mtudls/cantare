@@ -204,3 +204,17 @@ Measured across an isolated Docker bridge network (`cantare-b4-net`) with Linux 
 - **Orszak 100k scale:** **A (CDN-cached `/cue.bin` at S14 12.5 s / 30 s + schedule-ahead)**. Even under **real kernel 20 % packet loss + 100–300 ms jitter**, scheduled start spread and late-join word error match WS/DO because position comes from `f(cue, clock)`, while cutting radio polling to **2–4.8 req/min** (letting phones drop to `RRC_IDLE`) and requiring **zero** stateful edge sockets or Durable Object billing/reconnect-storm handling.
 - **C (`workerd` Durable Objects hibernatable WS):** matches Node WS delivery and tap latency on the impaired link while offloading socket fan-out to the edge, making it the right upgrade path **only** if future 100k events ever require live unscheduled Dyrygent taps at scale.
 
+## Q4 carol search (opus) — 2026-12-09T09:00Z (`8c1ea54`, Node v26.13.1, Chromium headless-shell) — `node bench/search.mjs --browser`
+
+Corpus: 260 carols, 8,441 lyric lines, 8,838 distinct folded words. 119 keystrokes per pass (8 phrases typed letter by letter).
+
+| Metric | Baseline `8c1ea54` | Budget |
+|---|---:|---|
+| Node: index build median (×6) | 14.81 ms (88.9 ms) | on focus, not per keystroke |
+| Node: search per keystroke p50 / p95 / max (×6) | 0.10 / 0.87 / 7.19 ms (0.6 / 5.2 / 43.1 ms) | |
+| Node: index memory (heap retained) | **9.22 MB** | |
+| Chrome 6× CPU: keystroke incl. render + layout p50 / p95 / max | 3.50 / 10.50 / **44.60 ms** | < 16 ms |
+| Chrome 6× CPU: index build in page (median of 5) | 97.8 ms | |
+| Chrome 6× CPU: long tasks after first focus | **152 ms** | |
+| Q2 row `content-visibility:auto` (same keystroke metric, 26 keystrokes, scratch smoke) | p95 34.2 → 8.2 ms, max 40.8 → 8.3 ms | < 16 ms |
+
