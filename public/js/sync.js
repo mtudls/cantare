@@ -536,7 +536,9 @@ export class SyncClient {
   async _pollCue() {
     if (!this._cuePolling) return;
     if (this._hidden()) return; // no polling in the background; resync() restarts it
-    if (!this._cueClockAt || Date.now() - this._cueClockAt > 5 * 60 * 1000) await this._cueClock();
+    // A live socket already keeps the clock (ping/pong): no extra time requests then (pre-join polling, U8).
+    const wsClock = this.ws && this.ws.readyState === WebSocket.OPEN && this._pingSamples.length >= 3;
+    if (!wsClock && (!this._cueClockAt || Date.now() - this._cueClockAt > 5 * 60 * 1000)) await this._cueClock();
     const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     this._cueAbort = ctl;
     const timer = setTimeout(() => ctl?.abort(), 4000);
