@@ -1,4 +1,6 @@
 // Cantare service worker (v017).
+// build 017.1 — Dyrygent spacing fix in styles.css. A byte change here makes installed phones re-fetch the
+// whole shell into the same cache (install uses cache:'reload'); VERSION stays 017 on purpose.
 // Shell: precached per version and served only from that cache (warm start needs no network; no version skew).
 // Carol pack: /data/pack.<ver>.json is immutable; kept in its own cache that survives shell updates.
 // Never touched: /cue.bin, /cdn-cgi/, /api/, /ws, /admin (live or private).
