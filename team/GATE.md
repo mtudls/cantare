@@ -268,3 +268,16 @@ Scope (owner): search, device move, auto-update, U20, U21, tree-assign, version 
 ### Pass 10, update
 - opus second review of U22 0ffdcd9, cf690e3 and a86e873: OK (REVIEW-LOG, b9c218e). Every commit in a86e873 now has a second reviewer.
 - **RELEASE 0.17.3: GO a86e873** stands. The only remaining condition for live traffic is the owner's OK on the preview. Still not covered: a real phone and WebKit.
+
+## Pass 11 — release 0.17.4 (13:57)
+Scope (owner, 12:41 and 12:42): the 3-2-1 countdown ticks once per second; /admin's tree marks who conducts. Version „0.17.4”. Verified on a clean export of **d55e8f5** (code identical to 61d7eed; d55e8f5 only changes one wait in an e2e smoke).
+
+- Countdown CD1 bb35167, CD2 7eb289b (opus): **APPROVED.** Diff read. Headless at 360×640 against the server clock: lead 3.5 s → „3” at −2994 ms, „2” at −1994, „1” at −994, gone at +6 ms; lead 2.5 s → ·, „2” at −1988, „1” at −988, gone at +12 ms. Budget ±30 ms: met. Late joiners get no overlay (test).
+- Tree holder marking G8 249a686, ffc349e, 9921fcf, 61d7eed (fable; second review opus, „G8 OK 61d7eed”, 5939306): **APPROVED.** Finding: 0.17.3's tree showed nothing about who conducts. Now the connected holder's node has a ring and the editable label „prowadzi” (`admin.tree.holder`), also in „Tylko diody”, one legend line; the borrower is marked when lent; no owner marking. Headless: assign 3 ms, borrow 27 ms, reclaim and disconnect clear it, reconnect marks it again (test; opus found this gap), label override applies.
+- Standing rule: nothing unrequested added. Three consequences of the owner's request, not extras: the default lead is 3.5 s; a start from the top lands the first word one lead after the press (was lead + 3 beats); the admin small-group preset reads „3,5 s”. The colour check also starts one lead (now 3.5 s) after the request.
+- Evidence at d55e8f5: `npm test` 91/91, bundle fresh. Browser smokes, one at a time, no JS errors: countdown, flow, join 9/9, reconnect, transfer, autoupdate (shows 0.17.4), features, pack. Upgrade to 0.17.4 from production f553e6a (SW 017) and from 0.17.3 a86e873: the page reloads itself, footer „0.17.4”, one stamped cache, old cache gone, offline start works.
+- Not covered: a real phone and WebKit/iPhone. Device move was not re-run in the browser for the tree mark (it uses the existing admin broadcast on move; transfer tests cover the holder id). Above 2000 people the tree collapses to 3 levels and a deeper holder is not drawn.
+
+**DEPLOY STEP (required, or the owner sees ·-2-1 instead of 3-2-1):** a server whose saved session.json holds leadMs 2500 keeps 2.5 s. After the deploy, in /admin → Kolędowanie pick „3,5 s” and save, then check `/api/config` shows `leadMs` 3500.
+
+**RELEASE 0.17.4: GO d55e8f5**
