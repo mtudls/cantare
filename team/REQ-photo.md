@@ -27,3 +27,16 @@ Tests:
 Also a walkthrough at 360x640 with a fixture image (tests/fixtures/ocr-sample.jpg; generate one by rendering text to an image) through the photo, draft, toggle and save steps, then the conductor sees only the active verses.
 
 Work split: opus builds. fable reviews in parallel and gates „RELEASE 0.17.8: GO <sha>”. Use srv001 parallelism. No deploy until the owner says so.
+
+## Owner edit (14:54): step 4 added
+"4. dodaję do playlisty (kolędowania)"
+
+So 0.17.8 = photo → draft → active verses → add to playlist, in ONE release, with the playlist as designed in team/PLAYLIST.md.
+- Owner questions 1–5 are still open. Build the recommended defaults (all NO): a tap in the songbook chooses and ▶ starts; no auto-advance; no duplicates; not shown to singers; no per-item verses. These are the minimal choices, not extras.
+- Save offers „Zapisz i dodaj do playlisty” plus a plain „Zapisz”. A carol in the Śpiewnik list or in admin search results gets a „+ do playlisty” action.
+
+Split:
+- opus: photo, draft and active verses (REQ above).
+- fable: playlist server, admin card and songbook section (team/PLAYLIST.md §1–5), plus the joint walkthrough.
+
+Cross review opus ↔ fable. Tests and e2e run in parallel on srv001. Fable gates „RELEASE 0.17.8: GO <sha>”. No deploy until the owner says so.
