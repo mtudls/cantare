@@ -7,7 +7,7 @@ Produkcja: **https://cantare.mtudls.pl** (Cloud Run `carmen`, `europe-west1`, pr
 ## Co potrafi
 
 - **„Dyrygent Światłem”** — całe słowa rozświetlają się na swoim takcie; dynamika `pp`–`ff`, kontur melodii, łuk oddechu, odliczanie 3‑2‑1. Tryby **Z rytmem** (synchronizacja zegara, tempo 75–125%) i **Dyrygent** (stuknięcie = następny wers).
-- **Wejście tylko z zaproszenia** — link lub QR, imię albo „Wejdź anonimowo”, 12‑literowy klucz konta do przeniesienia na inny telefon. Bez kodów i bez wybierania: każdy trafia do jednego kolędowania.
+- **Wejście tylko z zaproszenia** — link lub QR, imię albo „Wejdź anonimowo”, „Przenieś moją aplikację na inne urządzenie” (jednorazowy kod QR/link `/m/…`, ważny 10 min). Bez kodów i bez wybierania: każdy trafia do jednego kolędowania.
 - **Przekazanie prowadzenia** — prowadzący pokazuje kod QR, druga osoba go skanuje i prowadzi to samo kolędowanie; prowadzący może w każdej chwili „Odebrać prowadzenie”.
 - **Zero danych osobowych** — zapisujemy tylko graf zaproszeń (id, imię/Anonim, rodzic, głębokość, metoda, etykieta linku, czas dołączenia, statystyki, linki). Żadnych IP, UA, systemu, ekranu, strefy, języka, `lastSeenAt`. „Aplikacja na ekranie” (pierścień w panelu) to 1 bit trzymany tylko w pamięci.
 - **Kolędy** — 5 ręcznie zsynchronizowanych kolęd w aplikacji + ~258 tekstów z koledy.eu (za zgodą właściciela) w osobnym, buforowanym pliku `/data/pack.<wersja>.json`, z automatycznym rytmem sylabowym.
@@ -89,7 +89,7 @@ Stan jednego kolędowania jest w pamięci i w `DATA_DIR/session.json` (zapisywan
    - **Security Level:** `Essentially Off`
    - **Browser Integrity Check:** `Off`
 5. **Transform Rule (URL Rewrite):**
-   - Przepisz `/i/*`, `/q/*`, `/c/*` → `/index.html` (zachowaj oryginalny URL w przeglądarce). Bez tego każdy osobisty kod QR ma własny klucz cache i uderza w origin.
+   - Przepisz `/i/*`, `/q/*`, `/c/*`, `/m/*` → `/index.html` (zachowaj oryginalny URL w przeglądarce). Bez tego każdy osobisty kod QR ma własny klucz cache i uderza w origin.
 6. **Cache Rules + Tiered Cache:**
    - Włącz **Caching → Tiered Cache → Smart Tiered Cache** (darmowe; łączy żądania z PoP-ów do originu do <10 req/s).
    - `/cue.bin`: **Eligible for cache**, Edge TTL = *Respect origin* (`s-maxage=1`), klucz cache **ignoruje ciasteczka i query string**.

@@ -11,25 +11,6 @@ function ensureDataDir() {
   }
 }
 
-const TRANSFER_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-
-function generateTransferCode() {
-  const bytes = crypto.randomBytes(12);
-  let raw = '';
-  for (let i = 0; i < 12; i += 1) {
-    raw += TRANSFER_ALPHABET[bytes[i] % TRANSFER_ALPHABET.length];
-  }
-  return `${raw.slice(0, 4)}-${raw.slice(4, 8)}-${raw.slice(8, 12)}`;
-}
-
-export function normalizeTransferCode(raw) {
-  const clean = String(raw || '')
-    .toUpperCase()
-    .replace(/[^A-Z]/g, '');
-  if (clean.length !== 12) return null;
-  return `${clean.slice(0, 4)}-${clean.slice(4, 8)}-${clean.slice(8, 12)}`;
-}
-
 export function sanitizeLabel(raw, maxLen = 60) {
   return String(raw || '')
     .trim()
@@ -84,10 +65,6 @@ export class InviteGraphStore {
             if ('device' in n || 'lastSeenAt' in n) {
               delete n.device;
               delete n.lastSeenAt;
-              this._dirtyNodes.add(n.id);
-            }
-            if (!n.transferCode) {
-              n.transferCode = generateTransferCode();
               this._dirtyNodes.add(n.id);
             }
           }
@@ -159,7 +136,6 @@ export class InviteGraphStore {
     this._byId = new Map();
     this._byMemberToken = new Map();
     this._byQr = new Map();
-    this._byTransfer = new Map();
     this._childCount = new Map();
     for (const n of this.data.nodes) this._indexNode(n);
     this._linkByToken = new Map();
@@ -176,7 +152,6 @@ export class InviteGraphStore {
     this._byId.set(n.id, n);
     if (n.memberToken) this._byMemberToken.set(n.memberToken, n);
     if (n.qrToken) this._byQr.set(n.qrToken, n);
-    if (n.transferCode) this._byTransfer.set(n.transferCode, n);
     if (n.parentId) this._childCount.set(n.parentId, (this._childCount.get(n.parentId) || 0) + 1);
   }
 
@@ -255,7 +230,6 @@ export class InviteGraphStore {
       method: 'root',
       linkLabel: null,
       memberToken: crypto.randomBytes(24).toString('hex'),
-      transferCode: generateTransferCode(),
       qrToken: crypto.randomBytes(12).toString('base64url'),
       joinedAt: new Date().toISOString(),
       stats: {
@@ -281,12 +255,6 @@ export class InviteGraphStore {
   findByMemberToken(token) {
     if (!token || typeof token !== 'string') return null;
     return this._byMemberToken.get(token) || null;
-  }
-
-  findByTransferCode(rawCode) {
-    const code = normalizeTransferCode(rawCode);
-    if (!code) return null;
-    return this._byTransfer.get(code) || null;
   }
 
   findByQrToken(qrToken) {
@@ -368,7 +336,6 @@ export class InviteGraphStore {
       linkLabel: link ? link.label : null,
       // A client-made token (S12, idempotent HTTP join) or a server-made one (WS claim).
       memberToken: memberToken || crypto.randomBytes(24).toString('hex'),
-      transferCode: generateTransferCode(),
       qrToken: crypto.randomBytes(12).toString('base64url'),
       joinedAt: new Date().toISOString(),
       stats: {
@@ -412,7 +379,6 @@ export class InviteGraphStore {
       depth: node.depth,
       method: node.method,
       linkLabel: node.linkLabel || null,
-      transferCode: node.transferCode,
       qrToken: node.qrToken,
       joinedAt: node.joinedAt,
       childrenCount,

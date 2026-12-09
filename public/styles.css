@@ -1745,21 +1745,6 @@ body {
   margin: 10px auto;
 }
 
-.wait-key-label {
-  margin: 14px 0 4px;
-  font-size: 0.74rem;
-  color: var(--text-dim);
-}
-
-.wait-key {
-  margin: 0;
-  font-size: 1.05rem;
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  color: var(--text-ivory);
-  user-select: all;
-}
-
 /* Singers: the header is information only */
 .stage-view.is-follower .room-badge {
   min-height: 0;

@@ -7,9 +7,6 @@ export const DEFAULT_LABELS = {
 
   'gate.locked.title': 'Wstęp przez link zaproszenia',
   'gate.locked.hint': 'Otwórz link zaproszenia lub zeskanuj kod QR od osoby ze środka.',
-  'gate.transfer.toggle': 'Mam klucz konta (12 liter)',
-  'gate.transfer.aria': '12-literowy klucz konta',
-  'gate.transfer.submit': 'Otwórz konto',
   'gate.name.title': 'Wejdź do śpiewnika',
   'gate.name.hint': 'Podaj swoje imię albo wejdź anonimowo.',
   'gate.name.hintFrom': 'Zaproszenie od: {name}. Podaj swoje imię lub wejdź anonimowo.',
@@ -42,7 +39,6 @@ export const DEFAULT_LABELS = {
   'wait.qr.title': 'Zaproś kolejną osobę',
   'wait.qr.hint': 'Pokaż ten kod QR. Po zeskanowaniu wystarczy podać imię.',
   'wait.qr.aria': 'Twój kod QR zaproszenia',
-  'wait.key.label': 'Klucz konta (do przeniesienia na inny telefon)',
   'wait.install': '↓ Zainstaluj aplikację na telefonie',
   'wait.note': 'Ekrany wszystkich kolędników świecą w jednym rytmie.',
 
@@ -131,10 +127,6 @@ export const DEFAULT_LABELS = {
   'invite.qr.title': 'Twój stały kod QR',
   'invite.qr.tag': 'Zawsze aktywny',
   'invite.qr.desc': 'Zeskanowanie kodu otwiera ekran wejścia pod Twoim węzłem w drzewku.',
-  'invite.key.title': 'Klucz konta',
-  'invite.key.tag': '12 liter',
-  'invite.key.copy': 'Kopiuj',
-  'invite.key.copied': 'Skopiowano 12-literowy klucz konta!',
   'invite.joined.link': '✦ {name} dołączył(a) przez link!',
   'invite.joined.qr': '✦ {name} dołączył(a) przez QR!',
   'invite.joined.label': '✦ {name} dołączył(a) przez „{label}”!',

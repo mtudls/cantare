@@ -1187,28 +1187,6 @@ wss.on('connection', (ws) => {
       return;
     }
 
-    if (msg.type === 'recover_account') {
-      const node = graph.findByTransferCode(msg.transferCode);
-      if (!node) {
-        sendJson(ws, {
-          type: 'invite_invalid',
-          message: 'Nieprawidłowy 12-znakowy kod konta.',
-        });
-        return;
-      }
-      bindMemberSocket(ws, node.id);
-      sendJson(ws, {
-        type: 'invite_admitted',
-        memberToken: node.memberToken,
-        profile: graph.getMemberProfile(node),
-        via: 'transfer',
-        activeRoomCode: SESSION_CODE,
-      });
-      attachToSession(ws);
-      scheduleAdminGraph();
-      return;
-    }
-
     if (msg.type === 'create_invite_link') {
       if (!ws._memberId) {
         sendJson(ws, { type: 'error', code: 'NOT_ADMITTED', message: 'Brak dostępu.' });

@@ -101,11 +101,6 @@ const D = await page('named'); await D.go('/i/' + prof.createdLink.token); await
 check('link gate shows the label badge', /Rodzina/.test(await txt(D, 'gate-invite-badge')));
 await D.ev(`document.getElementById('gate-name-input').value='Babcia Zosia'`); await D.click('#btn-gate-enter'); await sleep(1200);
 check('named singer lands on the stage', JSON.parse(await D.state()).stage);
-// transfer key on another device
-const key = await B.ev(`document.getElementById('wait-key').textContent`);
-const E = await page('second-device'); await E.go('/'); await E.click('#btn-toggle-transfer');
-await E.ev(`document.getElementById('transfer-code-input').value=${JSON.stringify(key)}`); await E.ev(`document.getElementById('transfer-form').requestSubmit()`); await sleep(1200);
-check('12-letter key opens the same account on a second device', JSON.parse(await E.state()).stage && /^[A-Z]{4}-[A-Z]{4}-[A-Z]{4}$/.test(key), key);
 // a member opening another invite link just walks in
 await B.go('/i/' + prof.createdLink.token); await sleep(300);
 check('existing member opening an invite link walks straight in', JSON.parse(await B.state()).stage);

@@ -59,23 +59,6 @@
         <section id="gate-locked" class="lobby-card">
           <h2 data-l="gate.locked.title">Wstęp przez link zaproszenia</h2>
           <p class="lobby-hint" data-l="gate.locked.hint">Otwórz link zaproszenia lub zeskanuj kod QR od osoby ze środka.</p>
-
-          <button type="button" id="btn-toggle-transfer" class="btn btn-ghost btn-sm" style="margin-top: 8px;" data-l="gate.transfer.toggle">
-            Mam klucz konta (12 liter)
-          </button>
-
-          <form id="transfer-form" autocomplete="off" hidden style="margin-top: 12px;">
-            <input
-              type="text"
-              id="transfer-code-input"
-              class="text-input"
-              data-l-aria="gate.transfer.aria"
-              placeholder="XXXX-XXXX-XXXX"
-              maxlength="16"
-              style="text-transform: uppercase; text-align: center; letter-spacing: 0.1em;"
-            />
-            <button type="submit" class="btn btn-primary" data-l="gate.transfer.submit">Otwórz konto</button>
-          </form>
         </section>
 
         <!-- Name / Anonymous entry when arriving via link or QR -->
@@ -153,8 +136,6 @@
           <h2 data-l="wait.qr.title">Zaproś kolejną osobę</h2>
           <div class="qr-box qr-box-sm" id="wait-qr-box"></div>
           <p class="lobby-hint" data-l="wait.qr.hint">Pokaż ten kod QR. Po zeskanowaniu wystarczy podać imię.</p>
-          <p class="wait-key-label" data-l="wait.key.label">Klucz konta (do przeniesienia na inny telefon)</p>
-          <p id="wait-key" class="wait-key">---- ---- ----</p>
         </section>
 
         <footer class="lobby-footer">
@@ -392,19 +373,6 @@
           </div>
           <p class="invite-desc" style="text-align: left;" data-l="invite.qr.desc"></p>
           <div class="qr-box qr-box-sm" id="personal-qr-box"></div>
-        </div>
-
-        <div class="invite-section">
-          <div class="invite-section-head">
-            <h4 data-l="invite.key.title">Klucz konta</h4>
-            <span class="status-tag" data-l="invite.key.tag">12 liter</span>
-          </div>
-          <div class="create-link-row" style="margin-bottom: 0;">
-            <div class="invite-url-box" id="transfer-code-display" style="margin-bottom: 0; flex: 1; text-align: center; font-weight: 600; letter-spacing: 0.1em;">
-              ---- ---- ----
-            </div>
-            <button type="button" id="btn-copy-transfer-code" class="btn btn-primary btn-compact" data-l="invite.key.copy">Kopiuj</button>
-          </div>
         </div>
       </div>
     </div>

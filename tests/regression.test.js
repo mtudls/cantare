@@ -53,7 +53,7 @@ test('HTTP endpoints, PWA manifest icons, and admin auth', async () => {
   assert.equal(auth.graph.summary.totalNodes, 1);
 });
 
-test('1-byte heartbeat, unlimited links, name/anon login, 12-letter transfer, and zero tracking', async () => {
+test('1-byte heartbeat, unlimited links, name/anon login, and zero tracking', async () => {
   const adminWs = await openWs();
   adminWs.send(JSON.stringify({ type: 'admin_subscribe', adminKey: ADMIN_KEY }));
   const initAdmin = await adminWs.nextMsg((m) => m.type === 'admin_graph_update');
@@ -67,7 +67,7 @@ test('1-byte heartbeat, unlimited links, name/anon login, 12-letter transfer, an
   const rootWs = await openWs();
   rootWs.send(JSON.stringify({ type: 'auth_member', memberToken: rootToken }));
   const rootAuthed = await rootWs.nextMsg((m) => m.type === 'member_authed');
-  assert(/^[A-Z]{4}-[A-Z]{4}-[A-Z]{4}$/.test(rootAuthed.profile.transferCode));
+  assert.equal('transferCode' in rootAuthed.profile, false, 'the 12-letter key is gone (REQ-transfer)');
 
   // Unlimited labeled links
   rootWs.send(JSON.stringify({ type: 'create_invite_link', label: 'Orszak Warszawa' }));
@@ -87,12 +87,6 @@ test('1-byte heartbeat, unlimited links, name/anon login, 12-letter transfer, an
   const admB = await guestB.nextMsg((m) => m.type === 'invite_admitted');
   assert.equal(admB.profile.name, 'Anonim');
   assert.equal(admB.profile.anonymous, true);
-
-  // 12-letter account transfer
-  const guestA2 = await openWs();
-  guestA2.send(JSON.stringify({ type: 'recover_account', transferCode: admA.profile.transferCode }));
-  const recA = await guestA2.nextMsg((m) => m.type === 'invite_admitted');
-  assert.equal(recA.profile.id, admA.profile.id);
 
   // Zero device/PII fields in DB
   const savedDb = await graphFiles(srv.dataDir);
@@ -134,6 +128,5 @@ test('1-byte heartbeat, unlimited links, name/anon login, 12-letter transfer, an
   rootWs.close();
   guestA.close();
   guestB.close();
-  guestA2.close();
   guestAReopen.close();
 });

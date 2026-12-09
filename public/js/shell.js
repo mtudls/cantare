@@ -1420,9 +1420,6 @@ const DEFAULT_LABELS = {
 
   'gate.locked.title': 'Wstęp przez link zaproszenia',
   'gate.locked.hint': 'Otwórz link zaproszenia lub zeskanuj kod QR od osoby ze środka.',
-  'gate.transfer.toggle': 'Mam klucz konta (12 liter)',
-  'gate.transfer.aria': '12-literowy klucz konta',
-  'gate.transfer.submit': 'Otwórz konto',
   'gate.name.title': 'Wejdź do śpiewnika',
   'gate.name.hint': 'Podaj swoje imię albo wejdź anonimowo.',
   'gate.name.hintFrom': 'Zaproszenie od: {name}. Podaj swoje imię lub wejdź anonimowo.',
@@ -1455,7 +1452,6 @@ const DEFAULT_LABELS = {
   'wait.qr.title': 'Zaproś kolejną osobę',
   'wait.qr.hint': 'Pokaż ten kod QR. Po zeskanowaniu wystarczy podać imię.',
   'wait.qr.aria': 'Twój kod QR zaproszenia',
-  'wait.key.label': 'Klucz konta (do przeniesienia na inny telefon)',
   'wait.install': '↓ Zainstaluj aplikację na telefonie',
   'wait.note': 'Ekrany wszystkich kolędników świecą w jednym rytmie.',
 
@@ -1544,10 +1540,6 @@ const DEFAULT_LABELS = {
   'invite.qr.title': 'Twój stały kod QR',
   'invite.qr.tag': 'Zawsze aktywny',
   'invite.qr.desc': 'Zeskanowanie kodu otwiera ekran wejścia pod Twoim węzłem w drzewku.',
-  'invite.key.title': 'Klucz konta',
-  'invite.key.tag': '12 liter',
-  'invite.key.copy': 'Kopiuj',
-  'invite.key.copied': 'Skopiowano 12-literowy klucz konta!',
   'invite.joined.link': '✦ {name} dołączył(a) przez link!',
   'invite.joined.qr': '✦ {name} dołączył(a) przez QR!',
   'invite.joined.label': '✦ {name} dołączył(a) przez „{label}”!',
@@ -2135,13 +2127,6 @@ class SyncClient {
     });
   }
 
-  recoverAccount(transferCode) {
-    this._sendOrQueue({
-      type: 'recover_account',
-      transferCode,
-    });
-  }
-
   createRoom() {
     this._sendOrQueue({ type: 'create_room' });
   }
@@ -2412,9 +2397,6 @@ const gateWaitingText = $('gate-waiting-text');
 const gateError = $('gate-error');
 const gateErrorText = $('gate-error-text');
 const btnGateHome = $('btn-gate-home');
-const transferForm = $('transfer-form');
-const transferCodeInput = $('transfer-code-input');
-const btnToggleTransfer = $('btn-toggle-transfer');
 
 const waitView = $('wait-view');
 const waitWhen = $('wait-when');
@@ -2422,7 +2404,6 @@ const waitCountdown = $('wait-countdown');
 const waitMember = $('wait-member');
 const waitInvite = $('wait-invite');
 const waitQrBox = $('wait-qr-box');
-const waitKey = $('wait-key');
 const btnInstallPwa = $('btn-install-pwa');
 
 const stageView = $('stage-view');
@@ -2494,8 +2475,6 @@ const createLinkForm = $('create-link-form');
 const inviteLabelInput = $('invite-label-input');
 const inviteLinksList = $('invite-links-list');
 const personalQrBox = $('personal-qr-box');
-const transferCodeDisplay = $('transfer-code-display');
-const btnCopyTransferCode = $('btn-copy-transfer-code');
 
 const announcementBanners = Array.from(document.querySelectorAll('[data-announcement-banner]'));
 const announcementTexts = Array.from(document.querySelectorAll('[data-announcement-text]'));
@@ -2852,10 +2831,6 @@ function updateMemberUi(profile) {
     if (!waitView.hidden) fillQr(waitQrBox, qrUrl, t('wait.qr.aria'));
     if (!inviteModal.hidden) fillQr(personalQrBox, qrUrl, t('wait.qr.aria'));
     waitInvite.hidden = false;
-  }
-  if (profile.transferCode) {
-    transferCodeDisplay.textContent = profile.transferCode;
-    waitKey.textContent = profile.transferCode;
   }
 
   inviteStatsLine.textContent = t('invite.stats', {
@@ -4021,19 +3996,6 @@ btnGateAnon.addEventListener('click', () => {
   startJoin(pendingInviteToken, pendingInviteMethod, '', true);
 });
 
-btnToggleTransfer.addEventListener('click', () => {
-  transferForm.hidden = !transferForm.hidden;
-  if (!transferForm.hidden) transferCodeInput.focus();
-});
-
-transferForm.addEventListener('submit', (e) => {
-  e.preventDefault();
-  const code = transferCodeInput.value.trim();
-  if (!code) return;
-  unlockAudio();
-  sync.recoverAccount(code);
-});
-
 function closeOnBackdrop(modal) {
   modal.addEventListener('click', (e) => {
     if (e.target === modal) modal.hidden = true;
@@ -4054,17 +4016,6 @@ createLinkForm.addEventListener('submit', (e) => {
   e.preventDefault();
   sync.createInviteLink(inviteLabelInput.value.trim());
   inviteLabelInput.value = '';
-});
-
-btnCopyTransferCode.addEventListener('click', async () => {
-  const code = memberProfile?.transferCode;
-  if (!code) return;
-  try {
-    await navigator.clipboard.writeText(code);
-    showToast(t('invite.key.copied'));
-  } catch {
-    showToast(code);
-  }
 });
 
 btnOpenSongbook.addEventListener('click', () => {

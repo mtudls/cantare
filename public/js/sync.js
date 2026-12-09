@@ -431,13 +431,6 @@ export class SyncClient {
     });
   }
 
-  recoverAccount(transferCode) {
-    this._sendOrQueue({
-      type: 'recover_account',
-      transferCode,
-    });
-  }
-
   createRoom() {
     this._sendOrQueue({ type: 'create_room' });
   }

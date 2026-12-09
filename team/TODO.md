@@ -104,3 +104,10 @@ Contracts (fixed now, so the lanes do not wait on each other):
 - [x opus] Q2 Conductor songbook wiring (lazy import on first focus, index from the cached pack + 5 timed carols, ≤50 rows, snippet line, labels). Rows use `content-visibility:auto`: 6× CPU keystroke incl. layout p95 34 → 8 ms (headless Chrome). (this commit)
 - [x opus] Q3 Admin carol list wiring: full text + exact number, ≤50 rows, rows ≥48 px (this commit).
 - [x opus] Q4 `bench/search.mjs` (6× node timing): index build, p95/max per keystroke, index memory → BENCH.md + leaderboard. Keystroke p95 14 ms at 6× CPU (max 17.5–28.9 ms, over), index 2.1 MB, no long tasks (this commit).
+
+### Transfer (team/REQ-transfer.md, owner 09 Dec) — opus
+- [x opus] T1 Remove the 12-letter key: gate form, wait/invite key, labels, `findByTransferCode`, `recover_account`, tests. Stored `transferCode` fields are ignored. (this commit)
+- [ ] T2 Server: `POST /api/transfer` (one-time 10 min token, newest only) + `POST /api/transfer/claim` (same node gets a new memberToken; old token retired → "moved" on WS/hb/join); tests.
+- [ ] T3 Client: `/m/<token>` claim route + calm „Aplikacja przeniesiona…” screen on the old device.
+- [ ] T4 Client: discreet „Przenieś moją aplikację na inne urządzenie” link + lazy sheet (QR, link, copy, share).
+- [ ] T5 Headless smoke (two devices, 360×640) + singer bundle size check.

@@ -41,9 +41,6 @@ const gateWaitingText = $('gate-waiting-text');
 const gateError = $('gate-error');
 const gateErrorText = $('gate-error-text');
 const btnGateHome = $('btn-gate-home');
-const transferForm = $('transfer-form');
-const transferCodeInput = $('transfer-code-input');
-const btnToggleTransfer = $('btn-toggle-transfer');
 
 const waitView = $('wait-view');
 const waitWhen = $('wait-when');
@@ -51,7 +48,6 @@ const waitCountdown = $('wait-countdown');
 const waitMember = $('wait-member');
 const waitInvite = $('wait-invite');
 const waitQrBox = $('wait-qr-box');
-const waitKey = $('wait-key');
 const btnInstallPwa = $('btn-install-pwa');
 
 const stageView = $('stage-view');
@@ -123,8 +119,6 @@ const createLinkForm = $('create-link-form');
 const inviteLabelInput = $('invite-label-input');
 const inviteLinksList = $('invite-links-list');
 const personalQrBox = $('personal-qr-box');
-const transferCodeDisplay = $('transfer-code-display');
-const btnCopyTransferCode = $('btn-copy-transfer-code');
 
 const announcementBanners = Array.from(document.querySelectorAll('[data-announcement-banner]'));
 const announcementTexts = Array.from(document.querySelectorAll('[data-announcement-text]'));
@@ -502,10 +496,6 @@ function updateMemberUi(profile) {
     if (!waitView.hidden) fillQr(waitQrBox, qrUrl, t('wait.qr.aria'));
     if (!inviteModal.hidden) fillQr(personalQrBox, qrUrl, t('wait.qr.aria'));
     waitInvite.hidden = false;
-  }
-  if (profile.transferCode) {
-    transferCodeDisplay.textContent = profile.transferCode;
-    waitKey.textContent = profile.transferCode;
   }
 
   inviteStatsLine.textContent = t('invite.stats', {
@@ -1732,19 +1722,6 @@ btnGateAnon.addEventListener('click', () => {
   startJoin(pendingInviteToken, pendingInviteMethod, '', true);
 });
 
-btnToggleTransfer.addEventListener('click', () => {
-  transferForm.hidden = !transferForm.hidden;
-  if (!transferForm.hidden) transferCodeInput.focus();
-});
-
-transferForm.addEventListener('submit', (e) => {
-  e.preventDefault();
-  const code = transferCodeInput.value.trim();
-  if (!code) return;
-  unlockAudio();
-  sync.recoverAccount(code);
-});
-
 // ---- Conductor only ----
 function closeOnBackdrop(modal) {
   modal.addEventListener('click', (e) => {
@@ -1766,17 +1743,6 @@ createLinkForm.addEventListener('submit', (e) => {
   e.preventDefault();
   sync.createInviteLink(inviteLabelInput.value.trim());
   inviteLabelInput.value = '';
-});
-
-btnCopyTransferCode.addEventListener('click', async () => {
-  const code = memberProfile?.transferCode;
-  if (!code) return;
-  try {
-    await navigator.clipboard.writeText(code);
-    showToast(t('invite.key.copied'));
-  } catch {
-    showToast(code);
-  }
 });
 
 btnOpenSongbook.addEventListener('click', () => {
