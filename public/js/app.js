@@ -1,7 +1,7 @@
 import { CAROLS, buildSongTimeline } from './carols.js';
 import { SyncClient } from './sync.js';
 import { t, applyLabels, setLabelOverrides } from './labels.js';
-import { beatAt, isArmed, lineIndexAt } from './playhead.js';
+import { beatAt, isArmed, lineIndexAt, LIT_SCALE, litFit } from './playhead.js';
 
 const APP_VERSION = document.documentElement.dataset.ver || '0.0.0';
 const APP_BUILD = document.documentElement.dataset.build || '';
@@ -1149,6 +1149,7 @@ function renderThreeTierLines(lineIndex, mode) {
     frag.appendChild(span);
   });
   lineActiveEl.appendChild(frag);
+  fitLitWords(currLine);
 
   stageVerseLabel.textContent = `${currLine.verseLabel} / ${currentCarol.verses.length}`;
   stageDynamicLabel.textContent = currLine.dynamicLabel || currentCarol.mood || '';
@@ -1173,6 +1174,25 @@ function setLineLit(on) {
   if (lineWordsLit === on) return;
   lineWordsLit = on;
   lineActiveEl.classList.toggle('conductor-line', on);
+}
+
+// The lit layer of a word is heavier and scaled up, so it is wider than the resting word it covers. Left
+// alone it eats the space to the next word. Once per drawn line: read both widths (one layout
+// pass, all reads before all writes) and give each word a --fit factor, so the lit word reaches at most
+// LIT_OVERHANG_EM past each side of its slot (the word gap is 0.3em). Transform only; nothing moves in the flow.
+function fitLitWords(line) {
+  if (!wordEls.length) return;
+  const emPx = parseFloat(getComputedStyle(lineActiveEl).fontSize) || 16;
+  const sizes = wordEls.map((el) => [el.firstChild.offsetWidth, el.lastChild.offsetWidth]);
+  for (let i = 0; i < wordEls.length; i += 1) {
+    const fit = litFit(sizes[i][0], sizes[i][1], LIT_SCALE[line.words[i]?.dyn] || 1.05, emPx);
+    if (fit < 1) wordEls[i].style.setProperty('--fit', String(fit));
+  }
+  // Take the fitted size as the starting style without animating into it: otherwise the first word of the
+  // line would shrink from its unfitted width while it lights up.
+  lineActiveEl.classList.add('fitting');
+  void lineActiveEl.offsetWidth;
+  lineActiveEl.classList.remove('fitting');
 }
 
 let shownDyn = null;

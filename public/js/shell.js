@@ -1640,6 +1640,14 @@ function locate(timeline, state, nowMs, leadBeats = 0) {
   }
   return { beat, lineIdx, wordIdx, countdown: Boolean(state.isPlaying && beat < 0) };
 }
+
+const LIT_SCALE = { pp: 1.01, p: 1.03, mp: 1.05, mf: 1.08, f: 1.12, ff: 1.16 }; // = styles.css scales
+const LIT_OVERHANG_EM = 0.05;
+function litFit(restW, litW, scale, emPx) {
+  if (!(restW > 0) || !(litW > 0)) return 1;
+  const fit = (restW + 2 * LIT_OVERHANG_EM * emPx) / (litW * scale);
+  return fit >= 1 ? 1 : Math.round(fit * 1000) / 1000;
+}
 // ---- cue.js ----
 const CUE_BYTES = 48;
 const CUE_VERSION = 1;
@@ -3489,6 +3497,7 @@ function renderThreeTierLines(lineIndex, mode) {
     frag.appendChild(span);
   });
   lineActiveEl.appendChild(frag);
+  fitLitWords(currLine);
 
   stageVerseLabel.textContent = `${currLine.verseLabel} / ${currentCarol.verses.length}`;
   stageDynamicLabel.textContent = currLine.dynamicLabel || currentCarol.mood || '';
@@ -3513,6 +3522,19 @@ function setLineLit(on) {
   if (lineWordsLit === on) return;
   lineWordsLit = on;
   lineActiveEl.classList.toggle('conductor-line', on);
+}
+
+function fitLitWords(line) {
+  if (!wordEls.length) return;
+  const emPx = parseFloat(getComputedStyle(lineActiveEl).fontSize) || 16;
+  const sizes = wordEls.map((el) => [el.firstChild.offsetWidth, el.lastChild.offsetWidth]);
+  for (let i = 0; i < wordEls.length; i += 1) {
+    const fit = litFit(sizes[i][0], sizes[i][1], LIT_SCALE[line.words[i]?.dyn] || 1.05, emPx);
+    if (fit < 1) wordEls[i].style.setProperty('--fit', String(fit));
+  }
+  lineActiveEl.classList.add('fitting');
+  void lineActiveEl.offsetWidth;
+  lineActiveEl.classList.remove('fitting');
 }
 
 let shownDyn = null;

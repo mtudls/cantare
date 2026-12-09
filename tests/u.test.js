@@ -222,3 +222,40 @@ test('U21: dynamics dots are a vertical column left of the lyrics (pp bottom, ff
   assert.deepEqual(levels, ['pp', 'p', 'mp', 'mf', 'f', 'ff']);
   assert.ok(!/em-label|em-text/.test(html), 'no labels added');
 });
+
+test('U22: a lit word never reaches into the space before the next word (--fit), and mp lights three dynamics dots', async () => {
+  const { LIT_SCALE, LIT_OVERHANG_EM, litFit } = await import('../public/js/playhead.js');
+  const css = read('styles.css');
+  const app = read('js/app.js');
+  // the JS scale table is the CSS one, and every lit transform goes through --fit (lite tier too)
+  for (const [dyn, sc] of Object.entries(LIT_SCALE)) {
+    const at = css.indexOf(`.word.active.dyn-${dyn} .wl {`);
+    assert.ok(at >= 0, dyn);
+    assert.ok(css.slice(at, css.indexOf('}', at)).includes(`scale(calc(${sc} * var(--fit, 1)))`), `${dyn} scale`);
+  }
+  assert.match(css, /\[data-tier='lite'\] \.word\.active \.wl \{\s*transform: translate3d\(-50%, 0, 0\) scale\(var\(--fit, 1\)\);/);
+  assert.match(app, /lineActiveEl\.appendChild\(frag\);\s*fitLitWords\(currLine\);/);
+  assert.match(app, /classList\.add\('fitting'\);\s*void lineActiveEl\.offsetWidth;\s*lineActiveEl\.classList\.remove\('fitting'\)/);
+  assert.match(css, /\.fitting \.wl \{\s*transition: none;/);
+  // the resting lit layer is fitted too, so it is never wider than its final size while it fades in
+  assert.match(css, /\n\.wl \{[^}]*transform: translate3d\(-50%, 0, 0\) scale\(var\(--fit, 1\)\);/);
+  // „Pokój” at 360 px: resting 110 px, lit (weight 600) 114 px, mp scale 1.05, 35 px font, word gap 0.3em
+  const em = 35;
+  const gap = 0.3 * em;
+  for (const [rest, lit, dyn] of [[110, 114, 'mp'], [210, 228, 'ff'], [60, 61, 'pp'], [300, 330, 'f']]) {
+    const fit = litFit(rest, lit, LIT_SCALE[dyn], em);
+    const shown = lit * LIT_SCALE[dyn] * fit;
+    const overhang = (shown - rest) / 2;
+    assert.ok(overhang <= LIT_OVERHANG_EM * em + 0.2, `${dyn}: overhang ${overhang}`);
+    assert.ok(gap - overhang >= 0.2 * em, `${dyn}: at least 0.2em of space stays before the next word`);
+    assert.ok(fit <= 1 && fit > 0.7);
+  }
+  assert.equal(litFit(100, 100, 1.0, em), 1, 'a word that already fits is left alone');
+  assert.equal(litFit(0, 0, 1.05, em), 1);
+  // dots: order pp…ff, lit up to and including the current level, so mp lights 3
+  const levels = [...read('index.html').matchAll(/class="em-dot" data-level="(\w+)"/g)].map((m) => m[1]);
+  assert.deepEqual(levels, ['pp', 'p', 'mp', 'mf', 'f', 'ff']);
+  assert.match(app, /const DYN_LEVELS = \['pp', 'p', 'mp', 'mf', 'f', 'ff'\];/);
+  assert.match(app, /dot\.classList\.toggle\('lit', idx <= levelIdx\)/);
+  assert.equal(levels.filter((_, idx) => idx <= levels.indexOf('mp')).length, 3);
+});

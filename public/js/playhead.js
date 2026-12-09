@@ -48,3 +48,12 @@ export function locate(timeline, state, nowMs, leadBeats = 0) {
   }
   return { beat, lineIdx, wordIdx, countdown: Boolean(state.isPlaying && beat < 0) };
 }
+
+// Lit-word fit (see app.js fitLitWords). Pure, so node tests can check it.
+export const LIT_SCALE = { pp: 1.01, p: 1.03, mp: 1.05, mf: 1.08, f: 1.12, ff: 1.16 }; // = styles.css scales
+export const LIT_OVERHANG_EM = 0.05;
+export function litFit(restW, litW, scale, emPx) {
+  if (!(restW > 0) || !(litW > 0)) return 1;
+  const fit = (restW + 2 * LIT_OVERHANG_EM * emPx) / (litW * scale);
+  return fit >= 1 ? 1 : Math.round(fit * 1000) / 1000;
+}

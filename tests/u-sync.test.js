@@ -127,7 +127,7 @@ test('late joiners land on the reference word at random offsets, across tempo ch
 test('there is exactly one beat formula in the client', () => {
   const app = fs.readFileSync(path.join(ROOT, 'public/js/app.js'), 'utf8');
   assert(!/startedAtServerMs\)\s*[*/]/.test(app), 'app.js computes a beat itself');
-  assert(/import \{ beatAt, isArmed, lineIndexAt \} from '\.\/playhead\.js'/.test(app));
+  assert(/import \{ beatAt, isArmed, lineIndexAt[^}]*\} from '\.\/playhead\.js'/.test(app));
   // the scheduler renders from the clock on every wake; it keeps no running position
   assert(!/currentBeat\s*\+=|beat\s*\+=/.test(app));
 });
