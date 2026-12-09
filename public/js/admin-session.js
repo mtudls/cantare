@@ -2,6 +2,10 @@
 import { renderQrSvg } from './qr.js';
 import { t, setLabelOverrides } from './labels.js';
 import { setAdminDirty, notifyAdminSaved } from './admin-autoupdate.js';
+import { CAROLS, buildSongTimeline } from './carols.js';
+import { previewAt, nextChangeMs, createConfirmTap } from './admin-preview.js';
+
+const MEMBER_STORAGE_KEY = 'carmen_member_token_v1'; // sync.js MEMBER_STORAGE_KEY
 
 // BRIEF revision 23:37: in scale mode phones poll every 10-15 s, so a start is >= 30 s ahead.
 const LEAD_PRESETS = [
@@ -37,7 +41,9 @@ export function mountSessionAdmin(root, { getAuthHeaders, onUnauthorized } = {})
   root.innerHTML = `
     <style>
       .ss-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
-      @media (max-width: 900px) { .ss-grid { grid-template-columns: 1fr; } }
+      @media (max-width: 900px) { .ss-grid { grid-template-columns: minmax(0, 1fr); } }
+      .ss-card { min-width: 0; }
+      .ss-card select { max-width: 100%; }
       .ss-card { border: 1px solid var(--border); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
       .ss-card h3 { margin: 0; font-family: 'Cormorant Garamond', serif; font-size: 1.3rem; color: var(--gold-bright); }
       .ss-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
@@ -57,8 +63,31 @@ export function mountSessionAdmin(root, { getAuthHeaders, onUnauthorized } = {})
       .ss-msg.err { color: #fca5a5; }
       .ss-qr { width: 220px; height: 220px; background: #0b0e14; border-radius: 12px; padding: 8px; }
       .ss-qr svg { width: 100%; height: 100%; }
+      .ss-wide { grid-column: 1 / -1; }
+      .pv-head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+      .pv-title { font-weight: 600; color: var(--text); }
+      .pv-chip { font-size: 0.78rem; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
+      .pv-chip[data-chip='playing'] { border-color: var(--emerald); color: var(--emerald); }
+      .pv-chip[data-chip='countdown'] { border-color: var(--gold); color: var(--gold-bright); }
+      .pv-line { font-size: 1.15rem; line-height: 1.5; min-height: 1.6em; color: var(--muted); }
+      .pv-line .on { color: var(--gold-bright); font-weight: 700; }
+      .pv-line .sung { color: var(--text); }
+      .ss-take { min-height: 56px; width: 100%; max-width: 420px; font-size: 1rem; }
+      .ss-take.confirm { background: #b91c1c; border-color: #f87171; color: #fff; }
+      .ss-take:disabled { opacity: 0.5; cursor: default; }
     </style>
     <div class="ss-grid">
+      <div class="ss-card ss-wide" id="ss-preview">
+        <h3 id="pv-heading"></h3>
+        <div class="pv-head"><span class="pv-title" id="pv-title">—</span><span class="pv-chip" id="pv-chip" hidden></span><span class="ss-status" id="pv-verse"></span></div>
+        <div class="pv-line" id="pv-line" aria-live="off"></div>
+      </div>
+      <div class="ss-card ss-wide">
+        <div class="ss-status" id="ss-take-now"></div>
+        <button type="button" class="ss-btn primary ss-take" id="ss-take"></button>
+        <div class="ss-status" id="ss-take-hint"></div>
+        <div class="ss-msg" id="ss-take-msg" role="status"></div>
+      </div>
       <div class="ss-card">
         <h3>Stan</h3>
         <div class="ss-status" id="ss-status">Ładuję…</div>
@@ -155,8 +184,164 @@ export function mountSessionAdmin(root, { getAuthHeaders, onUnauthorized } = {})
     $('ss-lead-custom').value = preset ? '' : String(ms / 1000);
   }
 
+  // ---- Podgląd (ADMIN 0.17.5 §2): the singer's playhead on the admin_session state; one timer per word edge. ----
+  const pv = { state: null, timeline: null, carol: null, songId: null, offset: 0, timer: 0, visible: true, pack: null };
+  const serverNow = () => Date.now() + pv.offset;
+  async function measureClock() {
+    let best = Infinity;
+    for (let i = 0; i < 3; i += 1) {
+      try {
+        const t0 = Date.now();
+        const cfg = await fetch('/api/config', { cache: 'no-store' }).then((r) => r.json());
+        const t1 = Date.now();
+        if (t1 - t0 < best && Number.isFinite(cfg.serverTime)) {
+          best = t1 - t0;
+          pv.offset = cfg.serverTime - (t0 + t1) / 2;
+        }
+      } catch {
+        /* keep the offset from admin_session */
+      }
+    }
+    drawPreview();
+  }
+  async function carolFor(id) {
+    const timed = CAROLS.find((c) => c.id === id);
+    if (timed) return timed;
+    try {
+      if (!pv.pack) {
+        const meta = await (await fetch('/data/pack-meta.json')).json();
+        const [list, timing] = await Promise.all([fetch(meta.url).then((r) => r.json()), import('./carol-timing.js')]);
+        pv.pack = { list: Array.isArray(list) ? list : [], synth: timing.synthesizeTimedCarol };
+      }
+      const raw = pv.pack.list.find((c) => c && c.id === id);
+      return raw ? pv.pack.synth(raw) : null;
+    } catch {
+      return null;
+    }
+  }
+  async function setPreviewState(v) {
+    if (Number.isFinite(v.serverTime) && !pv.state) pv.offset = v.serverTime - Date.now();
+    pv.state = v.state || null;
+    const id = pv.state?.songId || null;
+    if (id !== pv.songId) {
+      pv.songId = id;
+      pv.carol = null;
+      pv.timeline = null;
+      const carol = id ? await carolFor(id) : null;
+      if (pv.songId !== id) return; // a newer song arrived meanwhile
+      pv.carol = carol;
+      pv.timeline = carol ? buildSongTimeline(carol) : null;
+    }
+    drawPreview();
+  }
+  function drawPreview() {
+    clearTimeout(pv.timer);
+    if (!pv.visible || document.hidden) return;
+    const now = serverNow();
+    const p = previewAt(pv.timeline, pv.state, now);
+    $('pv-title').textContent = pv.carol?.title || '—';
+    const chip = $('pv-chip');
+    chip.hidden = p.chip === 'idle';
+    chip.dataset.chip = p.chip;
+    chip.textContent =
+      p.chip === 'countdown' ? t('admin.preview.countdown', { s: p.seconds }) : p.chip === 'playing' ? t('admin.preview.playing') : t('admin.preview.paused');
+    $('pv-verse').textContent = p.chip === 'idle' || !p.verses ? '' : t('admin.preview.verse', { n: p.verse, of: p.verses });
+    const lineEl = $('pv-line');
+    const line = pv.timeline?.flatLines?.[p.lineIdx];
+    if (p.chip === 'idle' || !line) {
+      lineEl.textContent = t('admin.preview.idle');
+    } else {
+      lineEl.replaceChildren(
+        ...line.words.flatMap((w, i) => {
+          const span = document.createElement('span');
+          span.textContent = w.text;
+          if (i === p.wordIdx) span.className = 'on';
+          else if (p.chip === 'playing' && p.wordIdx >= 0 && i < p.wordIdx) span.className = 'sung';
+          return i ? [' ', span] : [span];
+        })
+      );
+    }
+    lineEl.dataset.line = String(p.lineIdx);
+    lineEl.dataset.word = String(p.wordIdx);
+    const next = nextChangeMs(pv.timeline, pv.state, now);
+    if (next < Infinity) pv.timer = setTimeout(drawPreview, Math.max(4, next - now + 2));
+  }
+  // Stopped while the tab is hidden (another admin tab, display:none) or the page is in the background.
+  if (typeof IntersectionObserver === 'function') {
+    new IntersectionObserver((entries) => {
+      pv.visible = entries.some((e) => e.isIntersecting);
+      drawPreview();
+    }).observe($('ss-preview'));
+  }
+  document.addEventListener('visibilitychange', drawPreview);
+
+  // ---- Przejmij prowadzenie (ADMIN 0.17.5 §1 + owner 13:08 second-tap confirm) ----
+  const confirmTap = createConfirmTap({ windowMs: 3000, guardMs: 300 });
+  let takeBusy = false;
+  let takeWsOpen = true;
+  let disarmTimer = 0;
+  function drawTake() {
+    const b = $('ss-take');
+    b.textContent = confirmTap.armed ? t('admin.takeover.confirm') : t('admin.takeover');
+    b.classList.toggle('confirm', confirmTap.armed);
+    b.disabled = takeBusy || !takeWsOpen;
+    $('ss-take-hint').textContent = t('admin.takeover.hint');
+    if (!takeWsOpen) say('ss-take-msg', t('admin.takeover.offline'), true);
+    else if ($('ss-take-msg').textContent === t('admin.takeover.offline')) say('ss-take-msg', '');
+  }
+  $('ss-take').addEventListener('click', async () => {
+    const r = confirmTap.tap(performance.now());
+    if (r === 'ignore') return;
+    clearTimeout(disarmTimer);
+    if (r === 'arm') {
+      disarmTimer = setTimeout(() => {
+        confirmTap.reset();
+        drawTake();
+      }, 3000);
+      drawTake();
+      return;
+    }
+    takeBusy = true;
+    drawTake();
+    say('ss-take-msg', '');
+    try {
+      const tk = await api('/api/admin/takeover', 'POST', {});
+      try {
+        // Identity: keep this device's own member token; only a device without one signs in as root.
+        if (!localStorage.getItem(MEMBER_STORAGE_KEY) && tk.rootMemberToken) localStorage.setItem(MEMBER_STORAGE_KEY, tk.rootMemberToken);
+      } catch {
+        /* private mode: the conductor screen asks for a name */
+      }
+      location.assign(tk.path); // same tab: Back returns here
+    } catch (e) {
+      takeBusy = false;
+      drawTake();
+      say('ss-take-msg', e.message, true);
+    }
+  });
+  window.addEventListener('cantare:admin-ws', (e) => {
+    takeWsOpen = Boolean(e.detail?.open);
+    if (!takeWsOpen) {
+      clearTimeout(disarmTimer);
+      confirmTap.reset();
+    }
+    drawTake();
+  });
+  window.addEventListener('pageshow', (e) => {
+    // Back from the conductor screen (bfcache): the button works again.
+    if (e.persisted) {
+      takeBusy = false;
+      confirmTap.reset();
+      drawTake();
+    }
+  });
+
   function render(v) {
     if (!v || !v.schedule) return;
+    $('pv-heading').textContent = t('admin.preview.title');
+    $('ss-take-now').textContent = v.holderConnected ? t('admin.takeover.now', { name: v.holderName || 'Anonim' }) : t('admin.holder.none');
+    drawTake();
+    setPreviewState(v);
     const sch = v.schedule;
     const st = v.state || {};
     const holder =
@@ -290,5 +475,6 @@ export function mountSessionAdmin(root, { getAuthHeaders, onUnauthorized } = {})
   // Live updates pushed over the admin WebSocket (admin.js re-dispatches `admin_session`).
   window.addEventListener('cantare:admin-session', (e) => render(e.detail));
   refresh();
+  measureClock();
   return { refresh };
 }

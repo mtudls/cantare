@@ -308,6 +308,7 @@ function connectAdminWs() {
     liveStatus.classList.remove('pulsing', 'offline');
     liveStatus.textContent = '● Na żywo';
     ws.send(JSON.stringify({ type: 'admin_subscribe', adminToken: token }));
+    window.dispatchEvent(new CustomEvent('cantare:admin-ws', { detail: { open: true } })); // „Przejmij prowadzenie” enabled
   });
 
   ws.addEventListener('message', (ev) => {
@@ -360,6 +361,7 @@ function connectAdminWs() {
   });
 
   ws.addEventListener('close', () => {
+    window.dispatchEvent(new CustomEvent('cantare:admin-ws', { detail: { open: false } })); // takeover disabled offline
     // Pulse calmly while reconnecting; only switch to settled offline text after 6s
     liveStatus.classList.add('pulsing');
     clearTimeout(offlineGraceTimer);

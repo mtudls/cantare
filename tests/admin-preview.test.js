@@ -45,3 +45,74 @@ test('admin_session follows play, pause, seek, song and tempo, with serverTime, 
     await srv.stop();
   }
 });
+
+// ---- pure parts (public/js/admin-preview.js) ----
+import { previewAt, nextChangeMs, createConfirmTap } from '../public/js/admin-preview.js';
+import { locate } from '../public/js/playhead.js';
+import { CAROLS, buildSongTimeline } from '../public/js/carols.js';
+
+test('Podgląd: idle, countdown seconds, playing word = the singer playhead, paused, Dyrygent', () => {
+  const carol = CAROLS.find((c) => c.id === 'cicha-noc');
+  const tl = buildSongTimeline(carol);
+  const idle = { songId: carol.id, mode: 'auto', isPlaying: false, startBeat: 0, startedAtServerMs: 0, bpm: 112, tempoScale: 1 };
+  assert.equal(previewAt(tl, idle, 5000).chip, 'idle');
+  const S = 100_000; // song start (beat 0)
+  const st = { ...idle, isPlaying: true, startBeat: -3, startedAtServerMs: S - (3 * 60000) / 112 };
+  assert.deepEqual([previewAt(tl, st, S - 2500).chip, previewAt(tl, st, S - 2500).seconds], ['countdown', 3]);
+  assert.equal(previewAt(tl, st, S - 999).seconds, 1);
+  // over the first minute, every 7 ms: line and lit word equal the singer's locate()
+  let lit = 0;
+  for (let now = S + 1; now < S + 60000; now += 7) {
+    const p = previewAt(tl, st, now);
+    const s = locate(tl, st, now);
+    assert.equal(p.chip, 'playing');
+    assert.deepEqual([p.lineIdx, p.wordIdx], [s.lineIdx, s.wordIdx], `t+${now - S}`);
+    assert.equal(p.verse, tl.flatLines[s.lineIdx].verseIndex + 1);
+    if (p.wordIdx >= 0) lit += 1;
+  }
+  assert.ok(lit > 1000);
+  const paused = { ...idle, startBeat: 20 };
+  assert.equal(previewAt(tl, paused, 0).chip, 'paused');
+  assert.equal(previewAt(tl, paused, 0).lineIdx, locate(tl, paused, 0).lineIdx);
+  const dyr = { ...idle, mode: 'conductor', manualLineIndex: 2, manualWordIndex: 1 };
+  assert.deepEqual([previewAt(tl, dyr, 0).lineIdx, previewAt(tl, dyr, 0).wordIdx], [2, 1]);
+});
+
+test('Podgląd: the timer wakes exactly on word edges and countdown seconds (no polling)', () => {
+  const carol = CAROLS.find((c) => c.id === 'cicha-noc');
+  const tl = buildSongTimeline(carol);
+  const S = 100_000;
+  const st = { songId: carol.id, mode: 'auto', isPlaying: true, startBeat: -3, startedAtServerMs: S - (3 * 60000) / 112, bpm: 112, tempoScale: 1 };
+  assert.equal(Math.round(nextChangeMs(tl, st, S - 3400)), S - 3000);
+  assert.equal(Math.round(nextChangeMs(tl, st, S - 1500)), S - 1000);
+  assert.equal(Math.round(nextChangeMs(tl, st, S - 200)), S);
+  let now = S + 1;
+  let wakes = 0;
+  while (now < S + 20000) {
+    const next = nextChangeMs(tl, st, now);
+    assert.ok(next > now, 'moves forward');
+    const before = previewAt(tl, st, next - 1);
+    const at = previewAt(tl, st, next + 1);
+    assert.ok(before.wordIdx !== at.wordIdx || before.lineIdx !== at.lineIdx, `a change at ${next - S}`);
+    now = next + 1;
+    wakes += 1;
+  }
+  assert.ok(wakes > 10 && wakes < 200, `${wakes} wakes in 20 s`);
+  assert.equal(nextChangeMs(tl, { ...st, isPlaying: false }, S), Infinity);
+});
+
+test('confirm tap (owner 13:08): one tap sends nothing, two taps in 3 s fire once, after 3 s re-arms, <300 ms ignored', () => {
+  const c = createConfirmTap({ windowMs: 3000, guardMs: 300 });
+  assert.equal(c.tap(0), 'arm');
+  assert.equal(c.armed, true);
+  assert.equal(c.tap(120), 'ignore', 'gloved double tap');
+  assert.equal(c.tap(299), 'ignore');
+  assert.equal(c.tap(800), 'fire');
+  assert.equal(c.armed, false);
+  assert.equal(c.tap(900), 'arm', 'after firing, the next tap arms again');
+  assert.equal(c.tap(3900), 'arm', 'a tap after 3 s only re-arms');
+  assert.equal(c.tap(6800), 'fire');
+  c.tap(10_000);
+  c.reset();
+  assert.equal(c.tap(10_500), 'arm', 'reset (timer, socket closed) disarms');
+});
