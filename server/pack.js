@@ -114,8 +114,9 @@ export function createPackStore({ dataDir, seedFile = DEFAULT_SEED_FILE, isAdmin
     seedCarols = [];
   }
 
-  // Persisted state: { nextCustomN: 1000, verNum: 1, custom: [], overrides: {}, tombstones: [] }
-  let customState = { nextCustomN: 1000, verNum: 1, custom: [], overrides: {}, tombstones: [] };
+  // Persisted state: { nextCustomN: 1000, verNum: 1, custom: [], overrides: {}, tombstones: [], inactive: {} }
+  // inactive (REQ-photo „aktywne zwrotki”): { carolId: [verse indices switched off] }. Stored, never sent to phones.
+  let customState = { nextCustomN: 1000, verNum: 1, custom: [], overrides: {}, tombstones: [], inactive: {} };
   try {
     if (fs.existsSync(customFile)) {
       const saved = JSON.parse(fs.readFileSync(customFile, 'utf8'));
@@ -126,6 +127,7 @@ export function createPackStore({ dataDir, seedFile = DEFAULT_SEED_FILE, isAdmin
           custom: Array.isArray(saved.custom) ? saved.custom : [],
           overrides: saved.overrides && typeof saved.overrides === 'object' ? saved.overrides : {},
           tombstones: Array.isArray(saved.tombstones) ? saved.tombstones : [],
+          inactive: saved.inactive && typeof saved.inactive === 'object' ? saved.inactive : {},
         };
       }
     }
@@ -153,9 +155,29 @@ export function createPackStore({ dataDir, seedFile = DEFAULT_SEED_FILE, isAdmin
   let packVer = '0';
   let packUrl = '/data/pack.0.json';
 
+  /**
+   * The ONE place where switched-off verses leave the carol: the published pack carries only the active verses, in
+   * order, so the conductor, the singers, the timing („Zwrotka 1 / N”), search and the admin Podgląd all see the
+   * same N. A carol with nothing switched off keeps its exact previous shape.
+   */
+  function activeVerses(id, verses) {
+    const off = customState.inactive[id];
+    if (!Array.isArray(off) || off.length === 0) return verses;
+    const set = new Set(off);
+    const kept = verses.filter((_, i) => !set.has(i));
+    return kept.length ? kept : verses; // never an empty carol (the server refuses that anyway)
+  }
+
+  // Q-P1 default (fable, QUESTIONS.md): a change to the carol being sung right now reaches phones at its next start,
+  // never mid-song. While isHeld(id) is true, the published entry of that carol stays as it was; release() publishes.
+  let isHeld = () => false;
+  let lastById = new Map();
+  let heldPending = false;
+
   function rebuild() {
     const tombSet = new Set(customState.tombstones);
     const merged = [];
+    heldPending = false;
 
     for (const s of seedCarols) {
       if (!s || HAND_TIMED_IDS.has(s.id) || tombSet.has(s.id)) continue;
@@ -164,7 +186,7 @@ export function createPackStore({ dataDir, seedFile = DEFAULT_SEED_FILE, isAdmin
         n: s.n,
         id: s.id,
         title: ov?.title || s.title,
-        verses: ov?.verses || s.verses,
+        verses: activeVerses(s.id, ov?.verses || s.verses),
       };
       if (ov?.refrain || s.refrain) item.refrain = ov?.refrain || s.refrain;
       merged.push(item);
@@ -176,13 +198,21 @@ export function createPackStore({ dataDir, seedFile = DEFAULT_SEED_FILE, isAdmin
         n: c.n,
         id: c.id,
         title: c.title,
-        verses: c.verses,
+        verses: activeVerses(c.id, c.verses),
       };
       if (c.refrain) item.refrain = c.refrain;
       merged.push(item);
     }
 
+    for (let i = 0; i < merged.length; i += 1) {
+      const prev = lastById.get(merged[i].id);
+      if (prev && isHeld(merged[i].id) && JSON.stringify(prev) !== JSON.stringify(merged[i])) {
+        merged[i] = prev;
+        heldPending = true;
+      }
+    }
     merged.sort((a, b) => a.title.localeCompare(b.title, 'pl'));
+    lastById = new Map(merged.map((c) => [c.id, c]));
     packList = merged;
     packBuf = Buffer.from(JSON.stringify(packList), 'utf8');
     packGz = zlib.gzipSync(packBuf, { level: 6 });
@@ -231,6 +261,7 @@ export function createPackStore({ dataDir, seedFile = DEFAULT_SEED_FILE, isAdmin
         title: ov?.title || s.title,
         verses,
         refrain: ov?.refrain || s.refrain || null,
+        inactive: customState.inactive[s.id] || [],
         source: 'seed',
         hidden: tombSet.has(s.id),
         protected: false,
@@ -246,6 +277,7 @@ export function createPackStore({ dataDir, seedFile = DEFAULT_SEED_FILE, isAdmin
         title: c.title,
         verses: c.verses,
         refrain: c.refrain || null,
+        inactive: customState.inactive[c.id] || [],
         source: 'custom',
         hidden: tombSet.has(c.id),
         protected: false,
@@ -258,11 +290,31 @@ export function createPackStore({ dataDir, seedFile = DEFAULT_SEED_FILE, isAdmin
 
   function upsertCarol(body) {
     const title = String(body?.title || '').replace(/\s+/g, ' ').trim().slice(0, 140);
-    const verses = sanitizeVerses(body?.verses);
+    // REQ-photo: verses may come as an array with a parallel `active` array (one flag per verse). Empty verses are
+    // dropped together with their flag, so the indices stored below always match the stored verses.
+    let verses;
+    let inactive = [];
+    if (Array.isArray(body?.verses) && Array.isArray(body?.active)) {
+      verses = [];
+      body.verses.forEach((v, i) => {
+        const clean = sanitizeVerses([v]);
+        if (!clean.length) return;
+        if (body.active[i] === false) inactive.push(verses.length);
+        verses.push(clean[0]);
+      });
+    } else {
+      verses = sanitizeVerses(body?.verses);
+    }
     const refrain = body?.refrain ? sanitizeVerses([body.refrain])[0] || null : null;
 
     if (!title) return { status: 400, body: { ok: false, error: 'TITLE_REQUIRED' } };
     if (verses.length === 0) return { status: 400, body: { ok: false, error: 'VERSES_REQUIRED' } };
+    // Q-P2 default: at least one verse stays active.
+    if (inactive.length >= verses.length) return { status: 400, body: { ok: false, error: 'NO_ACTIVE_VERSE' } };
+    const setInactive = (id) => {
+      if (inactive.length) customState.inactive[id] = inactive;
+      else delete customState.inactive[id];
+    };
 
     const requestedId = body?.id ? slugify(body.id) : null;
     if (requestedId && HAND_TIMED_IDS.has(requestedId)) {
@@ -273,13 +325,14 @@ export function createPackStore({ dataDir, seedFile = DEFAULT_SEED_FILE, isAdmin
     const existingSeed = requestedId ? seedCarols.find((s) => s.id === requestedId) : null;
     if (existingSeed) {
       customState.overrides[existingSeed.id] = { title, verses, ...(refrain ? { refrain } : {}) };
+      setInactive(existingSeed.id);
       customState.tombstones = customState.tombstones.filter((x) => x !== existingSeed.id);
       customState.verNum += 1;
       saveCustom();
       rebuild();
       const meta = getMeta();
       onChanged?.(meta);
-      return { status: 200, body: { ok: true, carol: { n: existingSeed.n, id: existingSeed.id, title, verses, refrain }, pack: meta } };
+      return { status: 200, body: { ok: true, carol: { n: existingSeed.n, id: existingSeed.id, title, verses, refrain, inactive }, pack: meta } };
     }
 
     // Editing an existing custom carol
@@ -287,6 +340,7 @@ export function createPackStore({ dataDir, seedFile = DEFAULT_SEED_FILE, isAdmin
     if (existingCustom) {
       existingCustom.title = title;
       existingCustom.verses = verses;
+      setInactive(existingCustom.id);
       if (refrain) existingCustom.refrain = refrain;
       else delete existingCustom.refrain;
       customState.tombstones = customState.tombstones.filter((x) => x !== existingCustom.id);
@@ -295,7 +349,7 @@ export function createPackStore({ dataDir, seedFile = DEFAULT_SEED_FILE, isAdmin
       rebuild();
       const meta = getMeta();
       onChanged?.(meta);
-      return { status: 200, body: { ok: true, carol: existingCustom, pack: meta } };
+      return { status: 200, body: { ok: true, carol: { ...existingCustom, inactive }, pack: meta } };
     }
 
     // Adding a new custom carol
@@ -317,12 +371,13 @@ export function createPackStore({ dataDir, seedFile = DEFAULT_SEED_FILE, isAdmin
     };
     customState.nextCustomN += 1;
     customState.custom.push(carol);
+    setInactive(id);
     customState.verNum += 1;
     saveCustom();
     rebuild();
     const meta = getMeta();
     onChanged?.(meta);
-    return { status: 201, body: { ok: true, carol, pack: meta } };
+    return { status: 201, body: { ok: true, carol: { ...carol, inactive }, pack: meta } };
   }
 
   function deleteOrHideCarol(id, permanent = false) {
@@ -474,6 +529,20 @@ export function createPackStore({ dataDir, seedFile = DEFAULT_SEED_FILE, isAdmin
   return {
     handle,
     getMeta,
+    /** @param {(id:string)=>boolean} fn true while that carol is being sung */
+    setHold(fn) {
+      isHeld = typeof fn === 'function' ? fn : () => false;
+    },
+    /** Publish a change that waited for the end of the song. No-op when nothing waits. */
+    release() {
+      if (!heldPending) return null;
+      const before = packVer;
+      rebuild();
+      if (packVer === before) return null; // still being sung: nothing new to publish
+      const meta = getMeta();
+      onChanged?.(meta);
+      return meta;
+    },
     listForAdmin,
     upsertCarol,
     deleteOrHideCarol,

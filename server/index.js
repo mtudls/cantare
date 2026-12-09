@@ -360,6 +360,13 @@ function rebuildCarolNumbers() {
   carolInfoById = new Map(rows.map((c) => [c.id, { title: c.title, available: !c.hidden }]));
 }
 rebuildCarolNumbers();
+// REQ-photo, Q-P1 default: a carol's published verses do not change while it is being sung (playing, or Dyrygent
+// begun); the change goes out on pause, stop or the next carol (packStore.release() after each state change).
+packStore.setHold((id) => {
+  const s = liveRoom.state;
+  if (!s || s.songId !== id) return false;
+  return Boolean(s.isPlaying || (s.mode === 'conductor' && (s.manualLineIndex > 0 || s.manualWordIndex >= 0)));
+});
 
 // ==================== Playlist (team/PLAYLIST.md) ====================
 // Kept in session.json. It goes to admin sockets and to the devices that can conduct (holder and owners) only:
@@ -1886,6 +1893,7 @@ wss.on('connection', (ws) => {
         serverTime: now,
       });
       if (room.isSession) broadcastAdminSession(); // ADMIN 0.17.5 Podgląd: the admin preview follows every state change
+      if (room.isSession) packStore.release(); // REQ-photo: a verse change held during the song goes out now
     }
   });
 

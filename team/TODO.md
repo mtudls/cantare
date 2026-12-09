@@ -129,3 +129,9 @@ Contracts (fixed now, so the lanes do not wait on each other):
 - [x opus] TK4 Client: `TAKEOVER_STALE` → „Prowadzi teraz inne urządzenie” (editable label). Smoke: a second device claiming a same-epoch ticket gets the toast and sings along; holder unchanged.
 - [x opus] TK5a Server for the UI: the takeover response carries `rootMemberToken` (authed body, never a URL); `admin_session` carries `holderName` for „Teraz prowadzi: …”.
 - [x opus] TK5b /admin Kolędowanie: Podgląd card + „Przejmij prowadzenie” with the owner's second-tap confirm (3 s, 300 ms guard), identity rule, disabled offline; editable labels admin.preview.*, admin.takeover*. tests/admin-preview.test.js (pure: preview = singer playhead, word-edge timer, confirm tap) and tests/e2e/admin-takeover.mjs (phone 360×640 + laptop 1280×800): preview within 3.4 ms of the singers' clock, 0.38 % main thread at 6×, one tap = no request, <300 ms ignored, 3 s reset, three taps = exactly one request, mid-song singer ±6 ms, reload keeps the phone. (this commit)
+
+### Photo → draft → active verses (team/REQ-photo.md, owner 14:54, 0.17.8) — opus
+- [x opus] PH1 Server: inactive verses per carol (`customState.inactive`), filtered out in ONE place (pack.js rebuild), so pack, timing („Zwrotka 1 / N”), search and Podgląd see only active verses; carols with nothing off are byte-identical; last active verse cannot go (Q-P2); a change to the carol being sung waits for pause/stop/next carol (Q-P1, `setHold`/`release`). tests/photo.test.js. (this commit)
+- [ ] PH2 Admin draft: OCR → title + verses split on blank lines; one big textarea per verse with an „aktywna” toggle; draft in localStorage; „Zapisz” / „Zapisz i dodaj do playlisty”; „+ do playlisty” in the list.
+- [ ] PH3 Phone: „Zrób zdjęcie tekstu” (capture=environment), 56 px targets, no sideways scroll at 360 px.
+- [ ] PH4 Walkthrough 360×640 with tests/fixtures/ocr-sample.jpg (own container).
