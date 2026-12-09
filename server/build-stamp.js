@@ -162,12 +162,12 @@ export function stampAdminHtml(html, { version, stamp }) {
   out = out.replace(/src="\/js\/admin\.js(?:\?v=[^"]*)?"/, `src="/js/admin.js?v=${stamp}"`);
   out = out.replace(
     /(<div[^>]*id="admin-version"[^>]*>)[^<]*(<\/div>)/,
-    `$1${version} (${stamp})$2`
+    `$1${version}$2`
   );
   // Fallback if admin-version id isn't yet present on disk
   out = out.replace(
     /(<div style="margin-top: 8px; opacity: 0\.6; font-family: monospace;">)v\d+(<\/div>)/,
-    `$1${version} (${stamp})$2`
+    `$1${version}$2`
   );
   return out;
 }

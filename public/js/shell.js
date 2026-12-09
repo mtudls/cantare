@@ -4297,9 +4297,10 @@ function maybeReloadForUpdate() {
 
 const SW_UPDATE_MIN_MS = 5 * 60 * 1000;
 const SW_UPDATE_JITTER_MS = 5 * 60 * 1000;
+const SW_UPDATE_QUERY_MS = Number(new URLSearchParams(window.location.search).get('updateMs') || 0);
 
 function swUpdateDelayMs() {
-  const raw = Number(new URLSearchParams(window.location.search).get('updateMs') || window.__CANTARE_UPDATE_MS || 0);
+  const raw = SW_UPDATE_QUERY_MS || Number(window.__CANTARE_UPDATE_MS || 0);
   if (Number.isFinite(raw) && raw > 0) {
     const base = Math.max(250, raw);
     return Math.round(base + Math.random() * base * 0.15);
@@ -4377,52 +4378,9 @@ const appAgeEls = Array.from(document.querySelectorAll('[data-app-age]'));
 const versionLabelEls = Array.from(document.querySelectorAll('[data-version-label]'));
 const syncAgeEls = Array.from(document.querySelectorAll('[data-sync-age]'));
 const hbDotEls = Array.from(document.querySelectorAll('[data-hb-dot]'));
-let showBuildStamp = false;
-let buildStampTimer = null;
-function renderVersionLabels() {
-  const txt = showBuildStamp && APP_BUILD ? `${APP_VERSION} · ${APP_BUILD}` : APP_VERSION;
-  versionLabelEls.forEach((el) => {
-    el.textContent = txt;
-    if (APP_BUILD) el.title = APP_BUILD_KEY;
-  });
-}
-function toggleBuildStamp(forceShow) {
-  if (!APP_BUILD) return;
-  showBuildStamp = typeof forceShow === 'boolean' ? forceShow : !showBuildStamp;
-  clearTimeout(buildStampTimer);
-  renderVersionLabels();
-  if (showBuildStamp) {
-    buildStampTimer = setTimeout(() => {
-      showBuildStamp = false;
-      renderVersionLabels();
-    }, 4500);
-  }
-}
 versionLabelEls.forEach((el) => {
-  const col = el.closest('.status-col') || el;
-  let holdTimer = null;
-  let held = false;
-  col.addEventListener('pointerdown', () => {
-    held = false;
-    clearTimeout(holdTimer);
-    holdTimer = setTimeout(() => {
-      held = true;
-      toggleBuildStamp(true);
-    }, 450);
-  });
-  const cancelHold = () => clearTimeout(holdTimer);
-  col.addEventListener('pointerup', cancelHold);
-  col.addEventListener('pointercancel', cancelHold);
-  col.addEventListener('pointerleave', cancelHold);
-  col.addEventListener('click', () => {
-    if (held) {
-      held = false;
-      return;
-    }
-    toggleBuildStamp();
-  });
+  el.textContent = APP_VERSION;
 });
-renderVersionLabels();
 
 const HB_GRACE_MS = 50000;
 function renderHbDot(now = Date.now()) {
