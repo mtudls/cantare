@@ -396,6 +396,7 @@ function buildConfig() {
     startAt: sch.startAt,
     endAt: sch.endAt,
     leadMs: sch.leadMs,
+    effectiveLeadMs: sch.effectiveLeadMs,
     live: sch.live,
     configVer: session.data.configVer,
     pack: packStore.getMeta(),
@@ -1701,7 +1702,10 @@ wss.on('connection', (ws) => {
           s.mode = 'auto';
           s.isPlaying = true;
           s.startBeat = fromBeat;
-          s.startedAtServerMs = now + Math.max(leadInMs, sessionLeadMs);
+          // Countdown (owner 09 Dec 12:41): a start from the top puts the first word exactly one lead after the
+          // press, so the count-in beats sit inside the lead and the 3-2-1 (whole seconds) fits a lead >= 3 s.
+          const countInMs = room.isSession && fromBeat < 0 ? (-fromBeat * 60000) / (s.bpm * s.tempoScale) : 0;
+          s.startedAtServerMs = Math.round(now + Math.max(leadInMs, sessionLeadMs) - countInMs);
           break;
         }
         case 'pause': {

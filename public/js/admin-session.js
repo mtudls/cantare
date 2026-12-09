@@ -5,7 +5,7 @@ import { setAdminDirty, notifyAdminSaved } from './admin-autoupdate.js';
 
 // BRIEF revision 23:37: in scale mode phones poll every 10-15 s, so a start is >= 30 s ahead.
 const LEAD_PRESETS = [
-  { ms: 2500, label: '2,5 s', hint: 'próba, mała grupa' },
+  { ms: 3500, label: '3,5 s', hint: 'próba, mała grupa' },
   { ms: 30000, label: '30 s', hint: 'Orszak, zwykłe LTE' },
   { ms: 45000, label: '45 s', hint: 'tłok w sieci' },
   { ms: 60000, label: '60 s', hint: 'przeciążone nadajniki' },
@@ -111,7 +111,7 @@ export function mountSessionAdmin(root, { getAuthHeaders, onUnauthorized } = {})
     </div>`;
 
   const $ = (id) => root.querySelector(`#${id}`);
-  let leadMs = 2500;
+  let leadMs = 3500;
   let qrTimer = null;
   let savedSchedule = null;
   let sessionDirty = false;

@@ -117,3 +117,7 @@ Contracts (fixed now, so the lanes do not wait on each other):
 - [x opus] A2 /admin inspector: „Ustaw jako prowadzącego” (editable label) for online members only. Headless: offline node has no button; online member → phone switches to the conductor view, no JS errors. Tree holder marking does not exist: Q-A1. (this commit)
 - [x opus] T6 Conducting moves with the account (owner decision, item 8): owner → new owner token, borrower → new baton, old device loses the seat with an epoch bump; new device takes it on sign-in. Tests for owner and borrower moving. (this commit)
 - [x opus] T7 Owner item 6 = NO: move link on the waiting screen only (stage-dock link, its CSS and the U2 test exception removed; smoke uses the waiting screen). (this commit)
+
+### Countdown (owner, 12:41: „UX byłby lepszy gdyby licznik (3,2,1) szedł co 1 s.”) — opus
+- [x opus] CD1 Server: DEFAULT_LEAD_MS 2500 → 3500 (admin small-group preset 3,5 s); a start from the top lands the first word exactly one lead after the press (the 3 count-in beats sit inside the lead); `/api/config` carries `effectiveLeadMs`. Scale mode untouched (30 s). Note: these server/index.js hunks were first swept into fable's 249a686 and taken out again in 9921fcf. (this commit)
+- [ ] CD2 Client: the 3-2-1 overlay ticks once per wall-clock second, anchored to the song start ("1" ends at the start); only digits that fit in the lead; late joiners still skip it; tests/countdown.test.js (±30 ms).

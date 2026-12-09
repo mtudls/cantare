@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 export const SESSION_CODE = 'LIVE';
-export const DEFAULT_LEAD_MS = 2500;
+export const DEFAULT_LEAD_MS = 3500; // a full 3-2-1 (one per second) plus 0.5 s to reach the phones
 export const LEAD_MIN_MS = 1000;
 export const LEAD_MAX_MS = 60000;
 export const APP_VER = 17;

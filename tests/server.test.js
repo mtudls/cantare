@@ -109,7 +109,7 @@ test('admitted members auto-join the single kolędowanie (no codes)', async () =
     assert.equal(authed.activeRoomCode, 'LIVE');
     const sj = await root.nextMsg((m) => m.type === 'session_joined');
     assert.equal(sj.role, 'singer');
-    assert.equal(sj.schedule.leadMs, 2500);
+    assert.equal(sj.schedule.leadMs, 3500);
     assert.equal(sj.schedule.live, true);
 
     const guest = await srv.openWs();
@@ -246,7 +246,7 @@ test('labels: /api/config, admin edit, pokój guard, config_changed, persisted',
   try {
     const c0 = await json(await fetch(`${srv.base}/api/config`));
     assert.deepEqual(c0.labels, {});
-    assert.equal(c0.leadMs, 2500);
+    assert.equal(c0.leadMs, 3500);
     const ws = await srv.openWs();
     assert.equal((await post(srv.base, '/api/admin/labels', { labels: { 'role.conductor': 'x' } })).status, 401);
     const bad = await post(srv.base, '/api/admin/labels', { labels: { 'role.conductor': 'Wejdź do pokoju' } }, H);
