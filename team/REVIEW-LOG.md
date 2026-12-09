@@ -530,3 +530,12 @@ Clean export of a2de44f: npm test 109/109, bundle fresh.
 ## void-3b review: OK 2ea1fdb (fable)
 - Read the diff: a fresh phone at /c/<ticket> checks the ticket first; used or expired → „Ten kod przekazania jest nieważny albo już wykorzystany.” on the error gate with the how-to-join sentence, never the name form; valid → the hand-off name form; slow socket → the name form after 2.5 s (same fallback as invites). npm test 121/121 on my export of the branch tip.
 - admin175.mjs: passes alone on the tip (it has no 300 ms step; both confirm taps are already in-page). Under heavy parallel load it can exceed a 280 s timeout; I run it with a longer one when gating.
+
+## MV1 review: OK c61ca8e (neon)
+- Clean export of `c61ca8e`: `npm test` 121/121 PASS, `node scripts/build-shell.mjs --check` fresh.
+- Device-move UI hidden everywhere: `MOVE_UI_SHOWN = false` keeps `[data-move-app]` hidden on waiting/singer/Gospel screens and guards `openMoveApp()` so `move-sheet.js` is never loaded; markup starts `hidden`.
+- Endpoints & `/m/` token mechanism intact for iOS install claim (all install-claim & transfer tests pass).
+- Dead `/m/` link calm fallback (no void): `moved.invalid` no longer refers to the hidden sheet (`Ten kod przeniesienia wygasł albo został już użyty.`) and `gate-error` shows `gate.locked.hint` directly below.
+- Minor non-blocking note: `server/index.js:1274` still carries the old `message` string in the 404 JSON body for `MOVE_INVALID`, though the client ignores `data.message` and renders `t('moved.invalid')`.
+- Standing rules: nothing extra, no voids, no „pokój”.
+- Note on `team/REQ-roles.md` (0.17.11): no `team/ROLES.md` or implementation commits are on the branch yet (`HEAD = bda04a7`); ready to review as soon as fable posts them.
