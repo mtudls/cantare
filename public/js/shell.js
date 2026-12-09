@@ -2666,6 +2666,9 @@ function pluralPl(n, one, few, many) {
 }
 
 function showToast(message) {
+  const header = stageView.hidden ? null : stageView.querySelector('.stage-header');
+  toastEl.style.top = header ? `${Math.round(header.getBoundingClientRect().bottom + 8)}px` : '';
+  toastEl.classList.toggle('compact', Boolean(header)); // one short line in the gap above the lyric
   toastEl.textContent = message;
   toastEl.hidden = false;
   clearTimeout(toastTimer);

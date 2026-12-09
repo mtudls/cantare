@@ -308,6 +308,10 @@ function pluralPl(n, one, few, many) {
 }
 
 function showToast(message) {
+  // On the stage the toast sits just under the header, never on top of the title or the buttons.
+  const header = stageView.hidden ? null : stageView.querySelector('.stage-header');
+  toastEl.style.top = header ? `${Math.round(header.getBoundingClientRect().bottom + 8)}px` : '';
+  toastEl.classList.toggle('compact', Boolean(header)); // one short line in the gap above the lyric
   toastEl.textContent = message;
   toastEl.hidden = false;
   clearTimeout(toastTimer);

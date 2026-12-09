@@ -2087,3 +2087,12 @@ body {
 [data-tier='lite'] .lyric-active.conductor-line .wb {
   text-shadow: none;
 }
+
+/* Toast on the stage: one compact line in the gap between the header and the lyric */
+.toast.compact {
+  padding: 5px 14px;
+  font-size: 0.8rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
