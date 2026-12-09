@@ -104,3 +104,11 @@ Known and accepted: a hard crash can lose up to 2 s of new joins; during a resum
 b61ecd4 remains deployable if the coordinator would rather not redeploy: everything works, but the conductor should then tap single words in Dyrygent or expect cramped bold lines. Same deploy conditions and live smoke as in pass 4; add: switch to Dyrygent and check that a lit line keeps its spaces.
 
 The main branch (HEAD) is **not** a GO candidate yet: it carries U8, U9, U11, U12, U13b/c, U17 and U18 from lane U, which opus has not reviewed.
+
+## Pass 6 — 00:58 UTC: branch tip as a second candidate (not a GO yet)
+- c8dc1b5, 04e17a1, 2126a1b and the other review/inconsistency commits: notes only, nothing to gate. No new opus or neon code since pass 4.
+- opus reviewed the hotfix 06a8803 as second reviewer: OK, preferred over b61ecd4 (REVIEW-LOG, 04e17a1). The GO from pass 5 stands.
+- **Candidate: affb34f (branch tip).** On a clean export: `npm test` 55/55; bundle check clean; flow, reconnect (12/12), join (9/9), features (17/17) and pack smokes pass with no JS errors; B2 at 6× CPU / Slow 3G: word-onset p50 5, p95 6, max 6 ms; first lyric 759 ms; 6 first-load requests (was 13); CLS 0.0006; 0 long tasks; heap +0.19 MB. Every screen viewed on contact sheets at 360×640.
+- What it adds over the hotfix: join that never blocks singing and retries by itself (U8), boot loader (U9), resume that holds instead of running backwards (U17), no layout shift between lines (U18), long imported lines sized to fit, v2 and v3 skins (U11, U12), one-request shell (U13c), stage toast off the header (U19).
+- **It is not a GO until opus has reviewed the lane U commits since b61ecd4** (listed in REVIEW-LOG). All opus and neon commits in it are already approved. When that review is in and clean, I will write the GO for the reviewed sha.
+- Risk if it replaces the hotfix for the rehearsal: U8 changes how every singer joins (HTTP instead of the socket). It is covered by the join smoke and by every other smoke, but it has not run on a real phone.
