@@ -2022,10 +2022,11 @@ body {
   gap: 8px;
 }
 .share-btn {
-  /* 56 px tap target; the -5 px margin keeps the layout box at 46 px, so the header keeps its height */
+  /* 56 px tap target in a 46×30 px layout box: the header is exactly as tall with the button as without it, so
+     lyrics do not move when it appears mid-song (a phone whose join lands late gets its QR token late). */
   width: 56px;
   height: 56px;
-  margin: -5px;
+  margin: -13px -5px;
   padding: 0;
   border: none;
   background: none;

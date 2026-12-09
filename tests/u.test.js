@@ -83,7 +83,7 @@ test('U23: „Podziel się” for every singer — top-right, 56 px hit area, sh
   assert.match(/<main id="wait-view"[\s\S]*?<\/main>/.exec(html)[0], /class="share-btn share-btn-wait" data-share-open hidden/);
   assert.equal((html.match(/data-share-open/g) || []).length, 2);
   // 46 px box (header height unchanged) with a 56 px hit area
-  assert.match(css, /\.share-btn \{[^}]*width: 56px;\s*height: 56px;\s*margin: -5px;/);
+  assert.match(css, /\.share-btn \{[^}]*width: 56px;\s*height: 56px;\s*margin: -13px -5px;/);
   assert.match(css, /\.share-face \{\s*width: 46px;/);
   assert.match(css, /\.share-backdrop \{\s*backdrop-filter: none;/, 'no blur over the running lyrics');
   assert.match(css, /\.qr-box-lg \{[^}]*background: #fff;/);

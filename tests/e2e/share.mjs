@@ -94,6 +94,12 @@ try {
   const cx = b.x + b.w / 2; const cy = b.y + b.h / 2;
   const hit = await S.ev(`[[-27,0],[0,-27],[0,27],[12,0]].every(([dx,dy])=>{const e=document.elementFromPoint(${cx}+dx, ${cy}+dy); return !!e && !!e.closest('[data-share-open]')})`);
   check('hit area at least 56 px (taps 27 px from the centre land on it)', hit === true);
+  // the button may appear mid-song (late join): the header and the lyrics must not move when it does
+  const hh = async () => JSON.parse(await S.ev(`JSON.stringify([document.querySelector('.stage-header').getBoundingClientRect().height, document.querySelector('.lyric-stage').getBoundingClientRect().top])`));
+  const shown = await hh();
+  await S.ev(`document.querySelector(${JSON.stringify(STAGE_BTN)}).hidden = true`); const hiddenH = await hh();
+  await S.ev(`document.querySelector(${JSON.stringify(STAGE_BTN)}).hidden = false`);
+  check('header and lyrics at the same height with the button shown and hidden', shown[0] === hiddenH[0] && shown[1] === hiddenH[1], `${shown} vs ${hiddenH}`);
   await shot(S, 'singer-stage');
 
   // 2. a song plays; open the sheet with a real tap at the edge of the hit area
