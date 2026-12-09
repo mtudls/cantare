@@ -66,6 +66,7 @@ export function mountSessionAdmin(root, { getAuthHeaders, onUnauthorized } = {})
       .ss-wide { grid-column: 1 / -1; }
       .pv-head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
       .pv-title { font-weight: 600; color: var(--text); }
+      #pv-verse { flex-basis: 100%; min-height: 1.4em; } /* own line, always: the card keeps its height when a song starts */
       .pv-chip { font-size: 0.78rem; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
       .pv-chip[data-chip='playing'] { border-color: var(--emerald); color: var(--emerald); }
       .pv-chip[data-chip='countdown'] { border-color: var(--gold); color: var(--gold-bright); }
