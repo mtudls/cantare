@@ -75,3 +75,21 @@ Blocker found by my own follow-up test of the GO commit (owner reload / reconnec
 **Workaround if f7f9077 is already deployed:** the conductor must not reload or lock the phone. If the controls stop responding, press „Odbierz prowadzenie” in /admin → Kolędowanie (it re-attaches the owner's phone), or show a new „Ustaw prowadzącego” code and scan it again.
 
 I will give a new GO only after re-running, on a clean export of the fixed commit: the full suite, the three-phone flow, and the reconnect cases (owner reload, borrower reload, server restart mid-song, screen off/on).
+
+## Pass 4 — 00:20 UTC (re-gate after the retraction)
+- b61ecd4 APPROVED — S4-fix. A reconnecting owner or borrower is seated in the session room; a `leader_action` outside a room now answers `NOT_LEADER`. **Supersedes 6473be8.** New server tests cover owner reload, borrower reconnect and the stray action.
+- a9a02ec APPROVED — U7 (diff read). In `ws` mode the poller is only a fallback after three failed WebSocket reconnects and stops when the socket returns; the scale modes stay off without `CANTARE_ENABLE_CUE=1`.
+- 5cbb13c APPROVED — R5 bench tooling.
+
+All run on a clean export of b61ecd4 (`git archive`), one browser run at a time:
+- `npm test` 51/51; `node team/repro-owner-reconnect.mjs` 5/5 OK.
+- Reconnect smoke, 12/12: owner reload then Play reaches both phones; server restart mid-song, both phones on the same word and the owner can pause; borrower reload then Play; owner reload while lent shows the reclaim button; reclaim; singer screen off/on lands on the same word; owner network drop and return, then pause.
+- Flow smoke (owner, singer, borrower): pass, no JS errors, no control on the singer stage.
+- Feature smoke, 17/17: tempo change and verse seek mid-song, chords, Dyrygent line and word taps, announcement, live label override, forbidden word rejected, labelled invite link joined by name, transfer key on a second device, member re-opening a link, colour check start and stop, no PII field in any data file.
+- Carol pack: 260 carols in the songbook, text-only carol in tap and auto mode, late joiner on the right word.
+- B2 (6× CPU, Slow 3G): word-onset p50 5 ms, p95 6 ms, max 6 ms; first lyric 776 ms; CLS 0.0065; 0 long tasks; heap +0.20 MB. Over the stretch lines: shell 47.9 KB br, 13 requests.
+
+**REHEARSAL BUILD: GO b61ecd4**
+Deploy exactly that commit. Conditions: `ADMIN_PIN` set on Cloud Run; `--max-instances=1 --min-instances=1`; do not set `CANTARE_ENABLE_CUE`; leave DNS as it is. After the deploy, on the live URL: `/api/health`, PIN login, one phone becomes conductor through „Ustaw prowadzącego”, a second joins by QR, Play, **reload the conductor phone and press Pause**, colour check.
+Not tested by me, because it needs real devices: iOS Safari, audio output, wake lock, PWA install, the v016 → v017 upgrade on a phone that has the old app installed (only simulated).
+Known and accepted: a hard crash can lose up to 2 s of new joins; during a resume from pause the lyrics run through the lead time before the resume point (2.5 s at rehearsal settings).
