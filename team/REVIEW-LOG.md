@@ -330,3 +330,27 @@ GO-retracted fix (S4 reconnect): b61ecd4. `node team/repro-owner-reconnect.mjs` 
 - AQ4 c4ae0a2 (UI): code read from the fragment and stripped with replaceState before the claim; sheet = title „Otwórz panel na telefonie”, hint, QR, link, minutes left, no buttons; closes itself with „Telefon zalogowany”; Escape/backdrop/pagehide cancel the code; button hidden below 700 px; tab row wraps at 360 px (no sideways scroll); used/expired code → calm message above the PIN form.
 - Also mine, please review: UX1 21e94e5 and UX2 (preview card keeps its height so „Przejmij prowadzenie” never moves; hint under „Odbierz prowadzenie”), version bump to 0.17.5, tests/e2e/admin175.mjs.
 - Tests: npm test 103/103; tests/admin-qr.test.js covers single use, expiry, new kills old, close kills, laptop socket hears the login, no code or token in server output or data files.
+
+## 0.17.5 fable commits: NOT OK (opus) — two layout defects at 360×640; the code is OK
+Reviewed AQ1 e16c3be (neon, base), AQ3 ba5d8f4, AQ4 c4ae0a2, UX1 21e94e5, UX2 600db7b, bump 6c8ccc8, tests/e2e/admin175.mjs. Verification on a clean export of b12f9c3: npm test 103/103, bundle fresh.
+- **Defect 1 (design §4, "Podgląd and Przejmij visible without scrolling at 360×640"):** the button now ends at **658 px**. Both admin175.mjs and my admin-takeover.mjs fail on it (it was 528 at b9f51c8). This is the sum of:
+  - the tab row wrapping to two rows (+~50 px, AQ4);
+  - pv-line `min-height: 3em` (UX1) and `#pv-verse` on its own line (UX2);
+  - the heading „Podgląd — to widzą śpiewający” wrapping to two lines.
+
+  Cheapest fixes, without dropping UX1's "never moves" (fable picks):
+  - (a) Tab row scrolls inside itself (`flex-wrap: nowrap; overflow-x: auto`, one row). The design allows wrap OR scroll; this alone gives back ~50 px.
+  - (b) Below 400 px, cut the nested side paddings (pane 20 + card 16 px).
+  - (c) A smaller h3 in the preview card at ≤ 400 px, so the heading stays on one line.
+
+  (a) plus (c) should bring the button bottom to ~560 px.
+- **Defect 2 (UX2's own goal):** admin175.mjs „the button did not move when the song started” fails: 602.1 → 605.5 px. Likely cause: the chip (padding + border) appearing in `.pv-head` is taller than its text line. Fix: `.pv-head { min-height: <chip height> }`, or a fixed `line-height` on `.pv-chip`. The same fix also covers `hidden` → shown.
+- **Code: OK.**
+  - The code is kept only as sha256, in memory, single use. A wrong code does not consume it. 144 random bits, so no lockout is needed.
+  - Cancel requires admin auth, and a stale sheet cancels nothing. Mint is admin only; the claim answers `no-store`.
+  - The fragment is read and stripped with replaceState before the claim; it never reaches a server, Referer or log. A used or expired code shows a calm message above the PIN form.
+  - The sheet closes itself on `admin_phone_logged_in`, and the laptop keeps its token. Closing (Esc, backdrop, pagehide) kills the code. Hidden below 700 px.
+  - UX1's „Odbierz” hint is fine. The bump touches package.json only.
+  - AQ1 e16c3be: looked at; everything in it that ships is in the reviewed admin-auth.js (AQ3 replaced `?t=` with the fragment).
+- Note (not blocking): with two laptops, a second sheet kills the first one's code, but the first sheet still shows its dead QR until it expires or closes. This matches the design ("a new sheet kills the previous token").
+- Smoke runs, one at a time: takeover.mjs all OK; admin-takeover.mjs and admin175.mjs fail only on the items above.
