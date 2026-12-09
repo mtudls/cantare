@@ -488,6 +488,7 @@ function updateFollowerStatus() {
 function updateMemberUi(profile) {
   memberProfile = profile;
   if (!profile) return;
+  updateMoveLinks();
 
   const displayName = profile.name || 'Anonim';
   waitMember.textContent = `✦ ${displayName}`;
@@ -889,6 +890,7 @@ function dispatchLeaderAction(action, extra = {}) {
 }
 
 function updateStageChrome() {
+  updateMoveLinks();
   stageSongTitle.textContent = currentCarol.title;
   stageSongTitlePlain.textContent = currentCarol.title;
   playIcon.textContent = roomState.isPlaying ? '⏸' : '▶';
@@ -1644,6 +1646,29 @@ function movedFlag() {
   }
 }
 
+// The discreet „Przenieś moją aplikację…” link (wait screen, conductor's invite sheet; never on the stage).
+// Its sheet loads on the first tap.
+const moveLinks = Array.from(document.querySelectorAll('[data-move-app]'));
+/** Shown to a real member; on the stage (singer dock, conductor's invite sheet) only while no carol plays. */
+function updateMoveLinks() {
+  const off = !memberProfile || memberProfile.provisional;
+  for (const b of moveLinks) b.hidden = off || (roomState.isPlaying && !b.closest('#wait-view'));
+  if (roomState.isPlaying) {
+    const sheet = document.querySelector('.move-sheet');
+    if (sheet && !stageView.hidden) sheet.hidden = true; // the move sheet never stays over a song
+  }
+}
+function openMoveApp() {
+  if (!sync.memberToken || !memberProfile || memberProfile.provisional) return;
+  import('./move-sheet.js')
+    .then((m) => m.openMoveSheet({ memberToken: sync.memberToken, t, toast: showToast }))
+    .then((r) => {
+      if (r === 'moved') showMovedHere();
+    })
+    .catch(() => {});
+}
+for (const b of moveLinks) b.addEventListener('click', openMoveApp);
+
 /** Old device: signed out calmly. It stays on this screen (also after a reload) until an invite is used. */
 function showMovedHere() {
   sync.forgetIdentity();
@@ -1655,6 +1680,8 @@ function showMovedHere() {
   pendingHandoffTicket = null;
   stopAudioPump();
   setMovedFlag(true);
+  const sheet = document.querySelector('.move-sheet');
+  if (sheet) sheet.hidden = true;
   showGate('moved');
 }
 
@@ -1671,7 +1698,9 @@ async function claimMove(token) {
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.memberToken) {
       cleanUrl();
-      showGate('error', t('moved.invalid'));
+      // A phone that already is a member (e.g. the new phone reopening a used link) simply stays itself.
+      if (sync.memberToken) showGate('waiting', t('gate.wait.access'));
+      else showGate('error', t('moved.invalid'));
       return;
     }
     setMovedFlag(false);

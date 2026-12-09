@@ -41,13 +41,15 @@ export function getEntry(filePath, opts = {}) {
   }
   if (!st.isFile()) return null;
   const key = opts.key || filePath;
+  const stamp = opts.stamp ?? null;
   const hit = cache.get(key);
-  if (hit && hit.mtimeMs === st.mtimeMs && hit.size === st.size) return hit;
+  if (hit && hit.mtimeMs === st.mtimeMs && hit.size === st.size && hit.stamp === stamp) return hit;
   let buf = fs.readFileSync(filePath);
   if (opts.transform) buf = Buffer.from(opts.transform(buf.toString('utf8')), 'utf8');
   const entry = build(buf, path.extname(filePath));
   entry.mtimeMs = st.mtimeMs;
   entry.size = st.size;
+  entry.stamp = stamp;
   cache.set(key, entry);
   return entry;
 }
@@ -65,8 +67,8 @@ export function pickEncoding(entry, acceptEncoding = '') {
  * @param {import('node:http').IncomingMessage} req
  * @param {import('node:http').ServerResponse} res
  */
-export function serveStatic(req, res, filePath, { contentType, cacheControl, key, transform } = {}) {
-  const entry = getEntry(filePath, { key, transform });
+export function serveStatic(req, res, filePath, { contentType, cacheControl, key, transform, stamp } = {}) {
+  const entry = getEntry(filePath, { key, transform, stamp });
   if (!entry) return false;
   const headers = {
     'Content-Type': contentType,

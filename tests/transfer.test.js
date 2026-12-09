@@ -141,3 +141,19 @@ test('T2 a conductor who moves does not carry conducting: it is revoked as by th
     await srv.stop();
   }
 });
+
+test('T4 the move sheet loads on demand; the key is gone from the singer path', async () => {
+  const fs = await import('node:fs');
+  const read = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
+  const shell = read('public/js/shell.js');
+  assert(shell.includes("import('./move-sheet.js')"));
+  assert(!/function openMoveSheet/.test(shell), 'sheet code is not in the bundle');
+  assert(!/transferCode|recover_account|wait-key|btn-toggle-transfer/.test(shell + read('public/index.html')));
+  assert(read('public/sw.js').includes("'/js/move-sheet.js'"));
+  const { DEFAULT_LABELS } = await import('../public/js/labels.js');
+  assert.equal(DEFAULT_LABELS['move.open'], 'Przenieś moją aplikację na inne urządzenie');
+  assert.equal(DEFAULT_LABELS['moved.title'], 'Aplikacja przeniesiona na inne urządzenie');
+  const all = Object.entries(DEFAULT_LABELS).filter(([k]) => /^moved?\./.test(k)).map(([, v]) => v).join(' ');
+  assert(!/pok[oó]j/i.test(all));
+  assert(!/innerHTML/.test(read('public/js/move-sheet.js').replace(/s\.qr\.innerHTML = renderQrSvg/, '')), 'only the QR SVG uses innerHTML');
+});

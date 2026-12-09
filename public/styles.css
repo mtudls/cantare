@@ -1226,6 +1226,47 @@ body {
   padding-bottom: 2px;
 }
 
+.move-app-link {
+  /* REQ-transfer: discreet (small, dim text), but a full 48 px touch target */
+  display: block;
+  margin: 6px auto 0;
+  min-height: 48px;
+  padding: 0 12px;
+  background: none;
+  border: 0;
+  font: inherit;
+  font-size: 0.78rem;
+  color: var(--text-dim);
+  text-decoration: underline dotted rgba(246, 241, 231, 0.25);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.follower-dock {
+  position: relative;
+}
+
+.move-app-link.move-app-stage {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  right: 0;
+  margin: 0 auto;
+}
+
+.move-app-row {
+  text-align: center;
+}
+
+.move-sheet .move-qr {
+  margin: 10px auto;
+}
+
+.move-sheet .move-link-url {
+  word-break: break-all;
+  font-size: 0.8rem;
+}
+
 .admin-subtle-link:hover {
   color: var(--gold-soft);
 }

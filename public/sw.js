@@ -14,6 +14,7 @@ const SHELL = [
   '/js/audio.js',
   '/js/qr.js',
   '/js/carol-timing.js',
+  '/js/move-sheet.js', // „Przenieś moją aplikację…” sheet, loaded on tap
   '/js/carol-search.js', // conductor songbook search, loaded on first focus
 ];
 const VARIANTS = ['/v1', '/v2', '/v3'];

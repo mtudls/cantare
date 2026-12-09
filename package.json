@@ -1,6 +1,6 @@
 {
   "name": "carmen",
-  "version": "1.0.0",
+  "version": "0.17.3",
   "description": "Carmen — śpiewniki na żywo. Zsynchronizowane kolędowanie jako PWA.",
   "type": "module",
   "main": "server/index.js",

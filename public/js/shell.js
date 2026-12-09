@@ -1434,6 +1434,14 @@ const DEFAULT_LABELS = {
   'gate.wait.invite': 'Sprawdzam link zaproszenia…',
   'gate.wait.access': 'Sprawdzam dostęp…',
   'gate.wait.handoff': 'Przejmuję prowadzenie…',
+  'move.open': 'Przenieś moją aplikację na inne urządzenie',
+  'move.title': 'Przenieś aplikację',
+  'move.hint': 'Zeskanuj ten kod drugim telefonem albo otwórz na nim link. Tam pojawi się Twoje konto, a tu aplikacja się wyloguje.',
+  'move.copy': 'Kopiuj link',
+  'move.share': 'Udostępnij',
+  'move.copied': 'Skopiowano link przeniesienia.',
+  'move.note': 'Kod działa 10 minut i tylko raz. Każde otwarcie tego okna tworzy nowy kod.',
+  'move.offline': 'Brak połączenia. Spróbuj za chwilę.',
   'moved.title': 'Aplikacja przeniesiona na inne urządzenie',
   'moved.hint': 'Aby śpiewać znowu na tym telefonie, zeskanuj kod QR zaproszenia od kogoś ze środka.',
   'moved.wait': 'Przenoszę aplikację na to urządzenie…',
@@ -2846,6 +2854,7 @@ function updateFollowerStatus() {
 function updateMemberUi(profile) {
   memberProfile = profile;
   if (!profile) return;
+  updateMoveLinks();
 
   const displayName = profile.name || 'Anonim';
   waitMember.textContent = `✦ ${displayName}`;
@@ -3233,6 +3242,7 @@ function dispatchLeaderAction(action, extra = {}) {
 }
 
 function updateStageChrome() {
+  updateMoveLinks();
   stageSongTitle.textContent = currentCarol.title;
   stageSongTitlePlain.textContent = currentCarol.title;
   playIcon.textContent = roomState.isPlaying ? '⏸' : '▶';
@@ -3943,6 +3953,26 @@ function movedFlag() {
   }
 }
 
+const moveLinks = Array.from(document.querySelectorAll('[data-move-app]'));
+function updateMoveLinks() {
+  const off = !memberProfile || memberProfile.provisional;
+  for (const b of moveLinks) b.hidden = off || (roomState.isPlaying && !b.closest('#wait-view'));
+  if (roomState.isPlaying) {
+    const sheet = document.querySelector('.move-sheet');
+    if (sheet && !stageView.hidden) sheet.hidden = true; // the move sheet never stays over a song
+  }
+}
+function openMoveApp() {
+  if (!sync.memberToken || !memberProfile || memberProfile.provisional) return;
+  import('./move-sheet.js')
+    .then((m) => m.openMoveSheet({ memberToken: sync.memberToken, t, toast: showToast }))
+    .then((r) => {
+      if (r === 'moved') showMovedHere();
+    })
+    .catch(() => {});
+}
+for (const b of moveLinks) b.addEventListener('click', openMoveApp);
+
 function showMovedHere() {
   sync.forgetIdentity();
   clearOutbox();
@@ -3953,6 +3983,8 @@ function showMovedHere() {
   pendingHandoffTicket = null;
   stopAudioPump();
   setMovedFlag(true);
+  const sheet = document.querySelector('.move-sheet');
+  if (sheet) sheet.hidden = true;
   showGate('moved');
 }
 
@@ -3968,7 +4000,8 @@ async function claimMove(token) {
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.memberToken) {
       cleanUrl();
-      showGate('error', t('moved.invalid'));
+      if (sync.memberToken) showGate('waiting', t('gate.wait.access'));
+      else showGate('error', t('moved.invalid'));
       return;
     }
     setMovedFlag(false);

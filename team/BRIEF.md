@@ -1,5 +1,13 @@
 # Cantare: team brief (read fully before doing anything)
 
+## STANDING OWNER RULE (09 Dec, 09:16 UTC) — read first
+His words: "zasada na przyszłość: żeby coś dodać, musi istnieć potrzeba, efekt pożądany. Pytaj przed dodaniem czegoś kolejny raz."
+- Nothing gets added without a real need and a clear desired effect.
+- Any UI element, feature or behaviour the owner did not ask for must be asked about first, through the coordinator, and not built until he says yes.
+- Removing and simplifying are always welcome.
+- Fable gates on this rule: an unrequested addition is a NO-GO until the owner approves it.
+
+
 ## 0. Source of truth
 **`docs/REQUIREMENTS_AND_ARCHITECTURE.md` (owner, commit ab26249) is the binding baseline.** Read it first, completely.
 Everything it lists as implemented in v016 must keep working unless a change in §2 below simplifies it.
