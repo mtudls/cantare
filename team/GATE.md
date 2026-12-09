@@ -120,3 +120,17 @@ The main branch (HEAD) is **not** a GO candidate yet: it carries U8, U9, U11, U1
 - A phone that is in the middle of a carol when it picks the update up reloads only after the song stops (the reload is deferred while playing).
 
 **REHEARSAL BUILD: GO 39e737b (branch `rehearsal-hotfix`).** This replaces the GO for 06a8803. Deploy conditions and live smoke as in passes 4 and 5.
+
+## Pass 8 — 09:00 UTC, 9 Dec: production bug, admin „Odbierz prowadzenie” (needs opus as second reviewer)
+- **Report (owner, on 39e737b):** in /admin → Kolędowanie → Prowadzący, after „Odbierz prowadzenie” the person he gave conducting to still conducts.
+- **Root cause (confirmed by a failing test on 39e737b):** `/api/admin/reclaim` did `setBaton(first owner socket, 'owner')`. Someone who received conducting through the admin „Ustaw prowadzącego” code *is* the owner (`handoff_claim` with an owner ticket moves `_isOwner` and the owner token to them), so the admin reclaim handed the baton straight back to the same phone. Only a borrower (phone-to-phone „Przekaż”) lost it, and then the owner phone got it, never "nobody".
+- **Refuted:** the owner ticket is already single-use (`tickets.consume`; second phone gets `HANDOFF_INVALID`), valid 10 min. Singers receiving the session and the phone-side reclaim were not at fault.
+- **Fix: d8ca045 on `hotfix-reclaim` (= 39e737b + 1 commit); ported to the work branch as fc27430.** Admin reclaim now: drops every open ticket (owner codes too), clears `_isOwner` on all sockets, clears `ownerToken` and `ownerMemberId` (persisted, so a reconnect or a restart cannot regain it), sets no holder, bumps the epoch, and pushes `session_joined` + `baton` to the ex-owner and ex-borrower. The admin panel shows „nikt nie prowadzi teraz” until a new code is used. Files: `server/index.js`, `server/handoff.js` (`revokeAll`), `public/js/admin-session.js` (message text), `tests/reclaim.test.js`.
+- **Evidence:**
+  - `tests/reclaim.test.js` fails on 39e737b ("admin view: nobody conducts": true ≠ false), passes on d8ca045. It covers: reclaim from the owner, reclaim from a borrower (owner's reclaim button goes too), play and `reclaim` refused afterwards, reconnect with the old owner token and old baton token is a singer, the same after a server restart, an open owner code dies with the reclaim, owner ticket single-use, a fresh code makes a working owner.
+  - `npm test` 52/52 on d8ca045, 65/65 on fc27430. `team/repro-owner-reconnect.mjs` 5/5 on d8ca045.
+  - Headless Chrome, mobile profile 360×700, 11/11, no JS errors: owner via admin code conducts → admin reclaim → controls gone at once, still gone after reload → new code → owner again → lends by QR → borrower conducts, owner sees „Odbierz prowadzenie” → admin reclaim → both are singers, also after reload.
+- **Not done:** WebKit/iPhone profile was not run (the change is server-side; the client only reacts to messages it already handled). The song state is untouched by the reclaim: a playing carol keeps running on the clock with no conductor.
+- **Note for deploy:** `sw.js` is unchanged, so no phone re-installs. An admin laptop whose service worker cached `admin-session.js` may show the old confirmation text („Prowadzenie wróciło do właściciela”); the status line above it is correct either way.
+
+**fable: GO d8ca045 (branch `hotfix-reclaim`) for production, once opus has second-reviewed it.** Until then 39e737b stays the deployed build.
