@@ -134,3 +134,14 @@ test('U13b: the synth, the QR generator and the text-carol timer are not on the 
   assert.deepEqual(statics, ['carols.js', 'labels.js', 'playhead.js', 'sync.js']);
   for (const lazy of ['audio.js', 'qr.js', 'carol-timing.js']) assert(app.includes(`import('./${lazy}')`), lazy);
 });
+
+test('U9: inline boot loader retries by itself and stays under 2 KB', () => {
+  const m = /<script>\s*\(function \(\) \{\s*var KEY = 'cantare-boot-tries';[\s\S]*?<\/script>/.exec(html);
+  assert(m, 'boot loader missing');
+  assert(Buffer.byteLength(m[0]) <= 2048, `loader is ${Buffer.byteLength(m[0])} bytes`);
+  assert(/location\.reload\(\)/.test(m[0]) && /Math\.random\(\)/.test(m[0]), 'reload with jitter');
+  assert(/id="boot-wait"[^>]*hidden/.test(html), 'wait message starts hidden');
+  const wait = /<div id="boot-wait"[\s\S]*?<\/div>\s*<script>/.exec(html)[0];
+  assert(!/<button|<a |<input/.test(wait), 'no retry button: the user never has to act');
+  assert(/__cantareBooted\?\.\(\)/.test(app));
+});

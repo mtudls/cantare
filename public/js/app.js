@@ -1839,3 +1839,4 @@ function bootstrap() {
 }
 
 bootstrap();
+window.__cantareBooted?.(); // tells the inline loader in index.html that the shell is up

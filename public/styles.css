@@ -1954,3 +1954,32 @@ body {
 .reclaim-dock .status-strip-stage {
   flex-basis: auto;
 }
+
+/* Inline boot loader (index.html): shown only while the shell is still downloading */
+.boot-wait {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 24px;
+  text-align: center;
+  background: var(--bg-deep);
+  color: var(--text-ivory);
+  font-family: var(--font-serif);
+  font-size: 1.5rem;
+}
+
+.boot-wait p {
+  margin: 0;
+}
+
+.boot-wait-sub {
+  font-family: var(--font-sans);
+  font-size: 0.95rem;
+  color: var(--text-muted);
+  max-width: 300px;
+}
