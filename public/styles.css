@@ -149,58 +149,10 @@ body {
   color: var(--text-muted);
 }
 
-.code-cells {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 10px;
-  margin-bottom: 16px;
-}
-
-.code-cell {
-  width: 100%;
-  height: 62px;
-  border-radius: 16px;
-  border: 1.5px solid rgba(245, 206, 130, 0.22);
-  background: rgba(11, 14, 20, 0.75);
-  color: var(--gold-bright);
-  font-family: var(--font-sans);
-  font-size: 1.7rem;
-  font-weight: 600;
-  text-align: center;
-  text-transform: uppercase;
-  outline: none;
-  transition: border-color 180ms ease, box-shadow 180ms ease, transform 160ms ease;
-}
-
-.code-cell:focus {
-  border-color: var(--gold-main);
-  box-shadow: 0 0 0 3px rgba(244, 199, 107, 0.2);
-  transform: translateY(-1px);
-}
-
 .lobby-error {
   margin: 12px 0 0;
   font-size: 0.86rem;
   color: #ff9b85;
-}
-
-.lobby-divider {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  color: var(--text-dim);
-  font-size: 0.82rem;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-}
-
-.lobby-divider::before,
-.lobby-divider::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: rgba(246, 241, 231, 0.1);
 }
 
 .lobby-actions {
@@ -833,13 +785,6 @@ body {
   background: #6ee7b7;
 }
 
-.follower-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-}
-
 /* Quiet follower mode: whisper-quiet chrome, lyrics take center stage */
 .stage-view.is-follower .stage-header {
   background: rgba(11, 14, 20, 0.35);
@@ -1177,15 +1122,6 @@ body {
 }
 
 /* Share / QR */
-.share-code-big {
-  font-family: var(--font-sans);
-  font-size: 2.8rem;
-  font-weight: 700;
-  letter-spacing: 0.24em;
-  color: var(--gold-bright);
-  padding-left: 0.24em;
-  margin: 4px 0 4px;
-}
 
 .share-sub {
   margin: 0 0 16px;
@@ -1269,44 +1205,6 @@ body {
 
 .admin-subtle-link:hover {
   color: var(--gold-soft);
-}
-
-.member-bar {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.member-pill {
-  max-width: 52%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 0.78rem;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  color: var(--text-muted);
-  background: rgba(246, 241, 231, 0.06);
-  border: 1px solid rgba(246, 241, 231, 0.1);
-  padding: 6px 11px;
-  border-radius: 999px;
-}
-
-.invite-pill-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  border: 1px solid var(--border-strong);
-  background: rgba(244, 199, 107, 0.14);
-  color: var(--gold-bright);
-  font-family: var(--font-sans);
-  font-size: 0.82rem;
-  font-weight: 600;
-  padding: 7px 13px;
-  border-radius: 999px;
-  cursor: pointer;
 }
 
 .invite-count {
@@ -1686,14 +1584,13 @@ body {
   border-radius: 50%;
   margin-right: 5px;
   vertical-align: middle;
-  background: rgba(246, 241, 231, 0.25);
-  box-shadow: none;
-  transition: background 0.8s ease, box-shadow 0.8s ease;
+  background: #34d399;
+  opacity: 0.22;
+  transition: opacity 0.8s ease;
 }
 
 .hb-dot.alive {
-  background: #34d399;
-  box-shadow: 0 0 6px rgba(52, 211, 153, 0.55);
+  opacity: 1;
 }
 
 /* Desktop-only QR card to open on phone */
