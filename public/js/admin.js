@@ -1,4 +1,4 @@
-import { layoutTree, collapseDeep } from './tree-layout.js';
+import { layoutTree, collapseDeep, holderMark } from './tree-layout.js';
 import { t, setLabelOverrides } from './labels.js';
 import { startAdminAutoUpdate, setAdminDirty, notifyAdminSaved } from './admin-autoupdate.js';
 
@@ -129,8 +129,21 @@ async function assignConductor(memberId) {
 // Admin-edited labels apply here too; a failure just leaves the defaults.
 fetch('/api/config')
   .then((r) => r.json())
-  .then((cfg) => cfg?.labels && setLabelOverrides(cfg.labels))
+  .then((cfg) => {
+    if (!cfg?.labels) return;
+    setLabelOverrides(cfg.labels);
+    showHolderLegend();
+    if (lastGraph) renderGraph(lastGraph);
+  })
   .catch(() => {});
+
+// G8 (owner request 12:42): the device that conducts now is marked in the tree. Null when nobody conducts.
+let holderId = null;
+function showHolderLegend() {
+  const el = $('legend-holder');
+  if (el) el.textContent = t('admin.tree.holder');
+}
+showHolderLegend();
 
 const DIODES_STORAGE = 'cantare_admin_diodes_v1';
 const diodesToggle = $('diodes-toggle');
@@ -207,6 +220,7 @@ function renderGraph(graph) {
     );
   }
 
+  let holderGroup = '';
   for (const p of layout.placed) {
     const n = byId.get(p.id);
     if (!n) continue;
@@ -214,6 +228,7 @@ function renderGraph(graph) {
     const sel = n.id === selectedNodeId ? ' selected' : '';
     const state = n.online ? 'on' : 'off';
     const ring = n.online && n.visible ? `<circle class="vis-ring" r="${r + (diodes ? 3 : 5)}" />` : '';
+    const holds = n.id === holderId;
     const more = n.hiddenCount ? `<text class="more" y="${r + 11}" text-anchor="middle">+${n.hiddenCount}</text>` : '';
     let body;
     if (isRoot) {
@@ -224,10 +239,11 @@ function renderGraph(graph) {
       body = `<circle class="node-ring ${state} ${n.method === 'qr' ? 'qr' : 'link'}" r="${r}" />
         <text class="nm" y="4" text-anchor="middle">${esc((n.name || 'Anonim').slice(0, 10))}</text>`;
     }
-    parts.push(
-      `<g class="node-group${sel}" data-node-id="${esc(n.id)}" transform="translate(${p.x},${p.y})"><title>${esc(n.name || 'Anonim')} · ${esc(n.id)}</title>${ring}${body}${more}</g>`
-    );
+    const group = `<g class="node-group${sel}${holds ? ' holder' : ''}" data-node-id="${esc(n.id)}" transform="translate(${p.x},${p.y})"><title>${esc(n.name || 'Anonim')} · ${esc(n.id)}</title>${ring}${body}${more}${holds ? holderMark(r, diodes, esc(t('admin.tree.holder')), n.hiddenCount ? 8 : 0) : ''}</g>`;
+    if (holds) holderGroup = group; // drawn last, so its label is never under a neighbour
+    else parts.push(group);
   }
+  if (holderGroup) parts.push(holderGroup);
   if (collapsed) {
     parts.push(`<text class="collapsed-note" x="${width / 2}" y="${height - 8}" text-anchor="middle">Pokazano 3 poziomy; ukryto ${hidden} osób (liczby „+N” pod węzłami).</text>`);
   }
@@ -298,6 +314,11 @@ function connectAdminWs() {
     }
 
     if (msg.type === 'admin_session') {
+      const next = msg.holderConnected ? msg.holderMemberId || null : null;
+      if (next !== holderId) {
+        holderId = next;
+        if (lastGraph) renderGraph(lastGraph);
+      }
       window.dispatchEvent(new CustomEvent('cantare:admin-session', { detail: msg }));
       return;
     }

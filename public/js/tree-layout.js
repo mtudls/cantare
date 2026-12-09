@@ -145,3 +145,12 @@ export function collapseDeep(nodes, { maxNodes = 2000, maxDepth = 3 } = {}) {
   }
   return { nodes: [...kept.values()], collapsed: true, hidden };
 }
+
+/**
+ * G8: SVG for the node that conducts now, drawn inside its node group (centre 0,0). A thick ring plus the
+ * label under the node (`below` px lower when a „+N” line sits there), in both the named and the „Tylko diody” view. `label` must already be escaped.
+ */
+export function holderMark(r, diodes, label, below = 0) {
+  const ringR = r + (diodes ? 6 : 9);
+  return `<circle class="holder-ring" r="${ringR}" /><text class="holder-label" y="${ringR + 13 + below}" text-anchor="middle">${label}</text>`;
+}
