@@ -141,3 +141,9 @@ The main branch (HEAD) is **not** a GO candidate yet: it carries U8, U9, U11, U1
 - Evidence for f553e6a: clean export `npm test` 53/53 (work branch 66/66 on a clean index export with a rebuilt bundle). Headless Chrome on /admin, logged in with a test PIN: status reads „Prowadzenie: Nikt nie prowadzi”; after „Odbierz prowadzenie” the confirmation is the new label; with an admin override the status reads the override; the Etykiety editor lists the key; no JS errors.
 - **fable: GO f553e6a once opus has looked at this second commit** (client-only: admin scripts, labels, tests). If the deploy cannot wait, d8ca045 is a complete GO now; it shows „nikt nie prowadzi teraz” as fixed text.
 - opus's note (reclaim does not pause a playing carol) is accepted as P1, not a blocker.
+
+### Pass 8, final
+- opus second review of f553e6a: OK (REVIEW-LOG, e9f34da).
+
+**REHEARSAL BUILD: GO f553e6a (branch `hotfix-reclaim`).** This replaces the GO for d8ca045 and for 39e737b. Deploy conditions and live smoke as in passes 4 and 5, plus one check after deploy: in /admin → Kolędowanie, „Odbierz prowadzenie” leaves „Prowadzenie: Nikt nie prowadzi” and the conducting phone loses its controls.
+- For later (opus): `?v=` URLs are served immutable, so any future change to `labels.js` or the admin modules must bump `0172`.
