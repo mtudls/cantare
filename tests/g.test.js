@@ -96,7 +96,7 @@ test('G6 laptop tabs; carols panel mounts lazily (admin-carols not imported up f
 test('G4 session panel: schedule, lead presets, admin colour check, owner QR, reclaim (lazy module)', () => {
   const m = fs.readFileSync('public/js/admin-session.js', 'utf8');
   const j = fs.readFileSync('public/js/admin.js', 'utf8');
-  assert.match(j, /import\('\.\/admin-session\.js'\)/);
+  assert.match(j, /import\('\.\/admin-session\.js(\?v=\w+)?'\)/);
   for (const ep of ['/api/admin/session', '/api/admin/color-check', '/api/admin/owner-ticket', '/api/admin/reclaim']) assert.ok(m.includes(ep), ep);
   assert.match(m, /id="ss-sync"/);
   assert.ok(m.includes('opt.disabled = !sch.cueEnabled'), 'scale modes disabled unless the server enables them');
@@ -110,7 +110,7 @@ test('G4 session panel: schedule, lead presets, admin colour check, owner QR, re
 test('G5 labels editor covers every default label key, guards pokój, lazy', async () => {
   const m = fs.readFileSync('public/js/admin-labels.js', 'utf8');
   const j = fs.readFileSync('public/js/admin.js', 'utf8');
-  assert.match(j, /import\('\.\/admin-labels\.js'\)/);
+  assert.match(j, /import\('\.\/admin-labels\.js(\?v=\w+)?'\)/);
   assert.match(m, /Object\.keys\(DEFAULT_LABELS\)/);
   assert.match(m, /\/api\/admin\/labels/);
   assert.match(m, /pok\[oó\]j/);

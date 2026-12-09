@@ -126,3 +126,36 @@ test('R-reclaim: admin reclaim removes conducting from owner and borrower; recon
     await srv.stop();
   }
 });
+
+test('R-reclaim: „Nikt nie prowadzi” is an editable label used by the admin panel; admin scripts load past an old SW cache', async () => {
+  const fs = await import('node:fs');
+  const { DEFAULT_LABELS, t, setLabelOverrides } = await import('../public/js/labels.js');
+  assert.equal(DEFAULT_LABELS['admin.holder.none'], 'Nikt nie prowadzi');
+  assert.ok(DEFAULT_LABELS['admin.reclaim.done']);
+  setLabelOverrides({ 'admin.holder.none': 'Brak prowadzącego' });
+  assert.equal(t('admin.holder.none'), 'Brak prowadzącego');
+  setLabelOverrides({});
+  const src = fs.readFileSync(new URL('../public/js/admin-session.js', import.meta.url), 'utf8');
+  assert.match(src, /t\('admin\.holder\.none'\)/);
+  assert.match(src, /t\('admin\.reclaim\.done'\)/);
+  assert.doesNotMatch(src, /nikt nie prowadzi/i);
+
+  const srv = await startServer({ ADMIN_KEY: KEY });
+  try {
+    for (const u of ['/js/admin.js?v=0172', '/js/admin-session.js?v=0172', '/js/admin-labels.js?v=0172', '/js/labels.js?v=0172']) {
+      const r = await fetch(srv.base + u);
+      assert.equal(r.status, 200, u);
+      assert.match(r.headers.get('content-type'), /javascript/);
+    }
+    const r = await fetch(`${srv.base}/api/admin/labels`, {
+      method: 'POST',
+      headers: { ...H, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ labels: { 'admin.holder.none': 'Brak prowadzącego' } }),
+    });
+    assert.equal(r.status, 200);
+    const cfg = await (await fetch(`${srv.base}/api/config`)).json();
+    assert.equal(cfg.labels['admin.holder.none'], 'Brak prowadzącego');
+  } finally {
+    await srv.stop();
+  }
+});

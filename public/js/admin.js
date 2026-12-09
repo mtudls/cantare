@@ -470,14 +470,14 @@ const tabButtons = Array.from(document.querySelectorAll('.tab[data-tab]'));
 const tabPages = Array.from(document.querySelectorAll('.tab-page[data-page]'));
 const tabLoaders = {
   labels: () =>
-    import('./admin-labels.js').then((m) =>
+    import('./admin-labels.js?v=0172').then((m) =>
       m.mountLabelsAdmin(document.getElementById('labels-panel'), {
         getAuthHeaders: (extra = {}) => authHeaders(extra),
         onUnauthorized: forceLogin,
       })
     ),
   session: () =>
-    import('./admin-session.js').then((m) =>
+    import('./admin-session.js?v=0172').then((m) =>
       m.mountSessionAdmin(document.getElementById('session-panel'), {
         getAuthHeaders: (extra = {}) => authHeaders(extra),
         onUnauthorized: forceLogin,

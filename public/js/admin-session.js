@@ -1,5 +1,6 @@
 // Admin "Kolędowanie" tab (G4): schedule, schedule-ahead lead, colour check (admin only), conductor owner QR, reclaim.
 import { renderQrSvg } from './qr.js';
+import { t, setLabelOverrides } from './labels.js?v=0172'; // ?v= steps past a copy an older service worker cached
 
 // BRIEF revision 23:37: in scale mode phones poll every 10-15 s, so a start is >= 30 s ahead.
 const LEAD_PRESETS = [
@@ -151,7 +152,7 @@ export function mountSessionAdmin(root, { getAuthHeaders, onUnauthorized } = {})
           : 'pożyczone, telefon rozłączony'
         : v.holderConnected
           ? 'prowadzący (właściciel)'
-          : 'nikt nie prowadzi teraz';
+          : t('admin.holder.none');
     const when = (ms) => (ms ? new Date(ms).toLocaleString('pl-PL', { dateStyle: 'short', timeStyle: 'short' }) : '—');
     $('ss-status').innerHTML = `
       Kolędowanie: <b>${sch.live ? 'trwa' : 'poza czasem'}</b><br />
@@ -174,6 +175,9 @@ export function mountSessionAdmin(root, { getAuthHeaders, onUnauthorized } = {})
 
   async function refresh() {
     try {
+      // Admin-edited labels (Etykiety tab) apply here too; a failure just leaves the defaults.
+      const cfg = await fetch('/api/config').then((r) => r.json()).catch(() => null);
+      if (cfg?.labels) setLabelOverrides(cfg.labels);
       render(await api('/api/admin/session'));
     } catch (e) {
       $('ss-status').textContent = e.message;
@@ -249,7 +253,7 @@ export function mountSessionAdmin(root, { getAuthHeaders, onUnauthorized } = {})
   $('ss-reclaim').addEventListener('click', async () => {
     try {
       render(await api('/api/admin/reclaim', 'POST', {}));
-      say('ss-owner-msg', 'Odebrano. Nikt nie prowadzi, dopóki ktoś nie użyje nowego kodu „Ustaw prowadzącego”.');
+      say('ss-owner-msg', t('admin.reclaim.done'));
     } catch (e) {
       say('ss-owner-msg', e.message, true);
     }

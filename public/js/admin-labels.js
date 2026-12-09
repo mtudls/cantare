@@ -1,5 +1,5 @@
 // Admin "Etykiety" tab (G5): every user-visible label is editable (D12). key · default · override · reset.
-import { DEFAULT_LABELS } from './labels.js';
+import { DEFAULT_LABELS } from './labels.js?v=0172';
 
 const FORBIDDEN = /pok[oó]j/i;
 const esc = (s) =>
