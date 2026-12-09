@@ -112,3 +112,11 @@ The main branch (HEAD) is **not** a GO candidate yet: it carries U8, U9, U11, U1
 - What it adds over the hotfix: join that never blocks singing and retries by itself (U8), boot loader (U9), resume that holds instead of running backwards (U17), no layout shift between lines (U18), long imported lines sized to fit, v2 and v3 skins (U11, U12), one-request shell (U13c), stage toast off the header (U19).
 - **It is not a GO until opus has reviewed the lane U commits since b61ecd4** (listed in REVIEW-LOG). All opus and neon commits in it are already approved. When that review is in and clean, I will write the GO for the reviewed sha.
 - Risk if it replaces the hotfix for the rehearsal: U8 changes how every singer joins (HTTP instead of the socket). It is covered by the join smoke and by every other smoke, but it has not run on a real phone.
+
+## Pass 7 — 01:01 UTC: hotfix with the service-worker bump
+- 39e737b (branch `rehearsal-hotfix`) = 06a8803 + one comment in `public/sw.js` ("build 017.1"). `VERSION` stays 017 on purpose: the inline purge in `index.html` and the footer both key on it, and a byte change in `sw.js` is enough, because install re-fetches every shell file with `cache:'reload'` into the same cache.
+- Upgrade verified in headless Chrome on clean exports, same origin: a page installed from b61ecd4 (service worker in control, old CSS in the cache); server swapped to 39e737b; the page reopened. Result, 5/5: the cache holds the new CSS and the page uses it with no user action; the page reloaded itself once; one shell cache; footer still v017; an offline start afterwards still has the fix.
+- Also on the 39e737b export: `npm test` 51/51, reconnect smoke 12/12.
+- A phone that is in the middle of a carol when it picks the update up reloads only after the song stops (the reload is deferred while playing).
+
+**REHEARSAL BUILD: GO 39e737b (branch `rehearsal-hotfix`).** This replaces the GO for 06a8803. Deploy conditions and live smoke as in passes 4 and 5.
