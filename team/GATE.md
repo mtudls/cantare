@@ -60,3 +60,18 @@ Checked on a clean export of f7f9077 (`git archive`, not the shared working tree
 **REHEARSAL BUILD: GO f7f9077**
 Deploy exactly that commit. Conditions: `ADMIN_PIN` set on Cloud Run; `--max-instances=1 --min-instances=1`; do not set `CANTARE_ENABLE_CUE`; leave DNS as it is. After the deploy, smoke the live URL: `/api/health`, PIN login, one phone joins by QR, play, colour check.
 Known and accepted for the rehearsal: shell 44 KB br and 14 requests on first load (stretch targets); a hard crash can lose up to 2 s of new joins (those phones reopen their invite link).
+
+## GO RETRACTED — 00:06 UTC
+**REHEARSAL BUILD: NO-GO. Do not deploy f7f9077. If it is already live, see "Workaround".**
+
+Blocker found by my own follow-up test of the GO commit (owner reload / reconnect), which I had not covered before giving the GO. That miss is mine.
+- **What breaks:** after the conductor's phone reconnects for any reason (reload, reopening the app, screen off and on, a network blip), the phone still shows the conductor dock, but Play, Ton, tempo, song choice and Dyrygent taps do nothing. No error is shown. Every singer stays where they were.
+- **Cause (6473be8, S4, which I approved):** `applyBatonCredentials` in `server/index.js` makes the reconnecting socket the leader (`liveRoom.leaderWs = ws`) but never sets `ws._roomCode`. `attachToSession` then skips the socket because it is already the leader, and `leader_action` returns at `if (!code) return;`. The same hole exists for a reconnecting borrower (baton token branch).
+- **Fix:** set `ws._roomCode = SESSION_CODE` in both branches of `applyBatonCredentials` (and detach the socket from any legacy room first). Also make `leader_action` answer `NOT_LEADER` instead of returning silently when `_roomCode` is empty, so a client can never sit in this state unnoticed.
+- **Proof:** `node team/repro-owner-reconnect.mjs` (WebSocket level, no browser). At HEAD it prints 2 FAIL lines and exits 1. It must print only OK lines. Please turn it into a test in `tests/server.test.js`, for the owner and for a borrower.
+- **Reproduced in the browser** on a clean export of f7f9077, twice: owner reloads, presses Play, nothing starts for 8 s on either phone.
+- 6473be8 is now **REJECTED** until that fix lands; f7f9077 does not supersede it.
+
+**Workaround if f7f9077 is already deployed:** the conductor must not reload or lock the phone. If the controls stop responding, press „Odbierz prowadzenie” in /admin → Kolędowanie (it re-attaches the owner's phone), or show a new „Ustaw prowadzącego” code and scan it again.
+
+I will give a new GO only after re-running, on a clean export of the fixed commit: the full suite, the three-phone flow, and the reconnect cases (owner reload, borrower reload, server restart mid-song, screen off/on).
