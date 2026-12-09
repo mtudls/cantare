@@ -21,10 +21,10 @@ async function member(srv, rootToken) {
   send(ws, { type: 'claim_invite', token: qr, method: 'qr', anonymous: true });
   const adm = await ws.nextMsg((m) => m.type === 'invite_admitted');
   await ws.nextMsg((m) => m.type === 'session_joined');
-  return { ws, id: adm.profile.id };
+  return { ws, id: adm.profile.id, memberToken: adm.memberToken };
 }
 
-test('G8: the admin socket hears who conducts on subscribe, assign, borrow, reclaim and disconnect, each within 1 s', async () => {
+test('G8: the admin socket hears who conducts on subscribe, assign, borrow, reclaim, disconnect and reconnect, each within 1 s', async () => {
   const srv = await startServer({ ADMIN_KEY: KEY });
   try {
     const g = await (await fetch(`${srv.base}/api/admin/graph`, { headers: H })).json();
@@ -60,12 +60,19 @@ test('G8: the admin socket hears who conducts on subscribe, assign, borrow, recl
     // A second admin page opened now starts with the same answer.
     await post(srv, '/api/admin/assign-conductor', { memberId: b.id });
     await hear((x) => x.holderMemberId === b.id);
+    const owned = await b.ws.nextMsg((m) => m.type === 'session_joined' && m.ownerToken);
     const admin2 = await srv.openWs();
     send(admin2, { type: 'admin_subscribe', adminKey: KEY });
     assert.equal((await admin2.nextMsg((x) => x.type === 'admin_session')).holderMemberId, b.id);
 
     b.ws.close();
     assert.equal((await hear((x) => !x.holderConnected)).holderMemberId, null, 'holder gone: the mark goes');
+
+    // The conductor's phone reconnects (screen woke up): marked again without any other event.
+    const b2 = await srv.openWs();
+    send(b2, { type: 'auth_member', memberToken: b.memberToken, ownerToken: owned.ownerToken });
+    assert.equal((await hear((x) => x.holderConnected)).holderMemberId, b.id, 'holder back: marked again');
+    b2.close();
     admin.close();
     admin2.close();
     a.ws.close();

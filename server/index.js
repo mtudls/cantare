@@ -575,6 +575,7 @@ function takeBatonSeat(ws) {
   ws._roomCode = SESSION_CODE;
   ws._role = 'leader';
   liveRoom.lastActivity = Date.now();
+  broadcastAdminSession(); // G8: a conductor's phone that reconnects is marked in the tree again
 }
 
 /** Owner/borrower re-proves itself after a reconnect (auth_member carries ownerToken / batonToken). */
