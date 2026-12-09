@@ -203,7 +203,7 @@ try {
   await shot(P, 'phone-next-carol'); await shot(S, 'singer-next-carol'); await shot(L, 'laptop-preview-next-carol');
 
   // 8. no dead end: Back on the phone returns to /admin, still logged in
-  await P.ev('history.back()'); await sleep(2500);
+  await P.ev('setTimeout(() => history.back(), 50)'); await sleep(2500); // navigate after the evaluate returns (it raced under load)
   check('phone: Back returns to /admin, logged in', (await P.ev('location.pathname')) === '/admin' && (await vis(P, '#dash-view')));
   await shot(P, 'phone-back-in-admin');
   check('no JS errors', errors.length === 0, errors.join(' | '));
