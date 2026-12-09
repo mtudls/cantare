@@ -116,3 +116,12 @@ test('Q2 songbook: search loads on demand, is precached, and its label avoids th
   assert.match(DEFAULT_LABELS['songbook.search'], /tekst/);
   assert(!/pok[oó]j/i.test(DEFAULT_LABELS['songbook.search'] + DEFAULT_LABELS['songbook.more']));
 });
+
+test('Q3 admin carol list: same module, lazy, hits filled from text nodes', async () => {
+  const fs = await import('node:fs');
+  const src = fs.readFileSync(new URL('../public/js/admin-carols.js', import.meta.url), 'utf8');
+  assert(src.includes("import('./carol-search.js')"));
+  assert(!/^import .*carol-search/m.test(src), 'not loaded until the box is focused');
+  assert(/\$\{hit \? '' : esc\(c\.title\)\}/.test(src), 'a hit title is never put into the HTML template');
+  assert(src.includes('renderMarked(document, hit.snippet)'));
+});

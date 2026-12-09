@@ -1,6 +1,8 @@
 // Cantare Admin — Laptop Carols Manager (C4) + Lazy Browser OCR via tesseract.js@5 (C5, D16)
 // Loaded lazily ONLY on /admin. Never imported by the singer bundle or Service Worker.
 
+import { t } from './labels.js';
+
 const ADMIN_TOKEN_STORAGE = 'cantare_admin_token_v1';
 const TESSERACT_CDN = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.esm.min.js';
 
@@ -67,6 +69,10 @@ function injectStyles() {
     .cp-row-sub { font-size: 0.73rem; color: var(--muted); display: flex; gap: 8px; margin-top: 2px; }
     .cp-badge { padding: 1px 6px; border-radius: 6px; font-size: 0.68rem; border: 1px solid rgba(244,199,107,0.28); color: var(--gold); }
     .cp-badge-custom { border-color: rgba(110,231,183,0.4); color: var(--emerald, #6ee7b7); }
+    .cp-row { min-height: 48px; box-sizing: border-box; flex-shrink: 0; }
+    .cp-row-snip { font-size: 0.78rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 3px; }
+    .cp-row mark { background: rgba(244,199,107,0.28); color: inherit; border-radius: 3px; padding: 0 1px; }
+    .cp-more { padding: 10px; text-align: center; color: var(--muted); font-size: 0.8rem; }
     .cp-row-actions { display: flex; gap: 6px; flex-shrink: 0; }
     .cp-sm-btn { height: 30px; padding: 0 10px; border-radius: 8px; border: 1px solid rgba(246,241,231,0.14); background: rgba(246,241,231,0.06); color: var(--text); font-size: 0.75rem; cursor: pointer; }
     .cp-sm-btn:hover { border-color: var(--gold); }
@@ -111,7 +117,7 @@ export function mountCarolsAdmin(container, opts = {}) {
       <div class="cp-grid">
         <div>
           <div class="cp-toolbar">
-            <input type="search" id="cp-search" class="input" placeholder="Szukaj po tytule lub numerze…" aria-label="Szukaj kolędy" />
+            <input type="search" id="cp-search" class="input" placeholder="${esc(t('songbook.search'))} (lub numer)" aria-label="${esc(t('songbook.search'))}" />
           </div>
           <div class="cp-filters" id="cp-filters" style="margin-bottom:10px;">
             <button type="button" class="cp-chip active" data-filter="active">Aktywne</button>
@@ -216,55 +222,122 @@ export function mountCarolsAdmin(container, opts = {}) {
     titleEl.focus();
   }
 
-  function renderList() {
-    const q = searchEl.value.trim().toLowerCase();
-    const filtered = carols.filter((c) => {
-      if (filterMode === 'active' && c.hidden) return false;
-      if (filterMode === 'hidden' && !c.hidden) return false;
-      if (filterMode === 'custom' && c.source !== 'custom') return false;
-      if (!q) return true;
-      return c.title.toLowerCase().includes(q) || String(c.n) === q || c.id.includes(q);
-    });
+  // Q3: full-text search (carol-search.js, shared with the songbook) loads on the first focus of the box.
+  // The 5 hand-timed carols come without text from the API, so their words are taken from carols.js.
+  let carolSearch = null;
+  let searchLoading = false;
+  let searchIndex = null;
+  let searchIndexOf = null;
+  let timedById = new Map();
+  const SEARCH_LIMIT = 50;
+  function loadSearch() {
+    if (carolSearch || searchLoading) return;
+    searchLoading = true;
+    Promise.all([import('./carol-search.js'), import('./carols.js')])
+      .then(([m, timed]) => {
+        carolSearch = m;
+        timedById = new Map(timed.CAROLS.map((c) => [c.id, c]));
+        renderList();
+      })
+      .catch(() => {})
+      .finally(() => {
+        searchLoading = false;
+      });
+  }
+  function currentIndex() {
+    if (searchIndexOf !== carols) {
+      const docs = carols.map((c) => {
+        const timed = c.verses ? null : timedById.get(c.id);
+        return timed ? { ...c, verses: timed.verses } : c;
+      });
+      searchIndex = carolSearch.buildIndex(docs);
+      searchIndexOf = carols;
+    }
+    return searchIndex;
+  }
 
-    if (filtered.length === 0) {
+  function passesFilter(c) {
+    if (filterMode === 'active' && c.hidden) return false;
+    if (filterMode === 'hidden' && !c.hidden) return false;
+    if (filterMode === 'custom' && c.source !== 'custom') return false;
+    return true;
+  }
+
+  function rowHtml(c, hit) {
+    const badge =
+      c.source === 'timed'
+        ? '<span class="cp-badge">Ręczna ★</span>'
+        : c.source === 'custom'
+          ? '<span class="cp-badge cp-badge-custom">Własna</span>'
+          : '<span class="cp-badge">koledy.eu</span>';
+    const actions = c.protected
+      ? '<span style="font-size:0.72rem;color:var(--muted);">Chroniona</span>'
+      : `
+        <button type="button" class="cp-sm-btn" data-act="edit" data-id="${esc(c.id)}">Edytuj</button>
+        ${
+          c.hidden
+            ? `<button type="button" class="cp-sm-btn" data-act="restore" data-id="${esc(c.id)}">Przywróć</button>`
+            : `<button type="button" class="cp-sm-btn danger" data-act="hide" data-id="${esc(c.id)}">${c.source === 'custom' ? 'Usuń' : 'Ukryj'}</button>`
+        }
+      `;
+    // With a search hit, title and snippet are filled from text nodes + <mark> after parsing (never as HTML).
+    return `
+      <div class="cp-row${c.hidden ? ' hidden-carol' : ''}">
+        <div class="cp-row-info">
+          <div class="cp-row-title">${hit ? '' : esc(c.title)}</div>
+          <div class="cp-row-sub">
+            <span>#${c.n}</span>
+            ${badge}
+            ${c.versesCount ? `<span>${c.versesCount} zwr.</span>` : ''}
+            ${c.hidden ? '<span>(ukryta)</span>' : ''}
+          </div>
+          ${hit && hit.snippet.text ? '<div class="cp-row-snip"></div>' : ''}
+        </div>
+        <div class="cp-row-actions">${actions}</div>
+      </div>
+    `;
+  }
+
+  function renderList() {
+    const raw = searchEl.value.trim();
+    let rows;
+    let total = 0;
+    if (raw && carolSearch) {
+      const byNumber = /^\d+$/.test(raw) ? carols.filter((c) => String(c.n) === raw && passesFilter(c)) : [];
+      const r = carolSearch.search(currentIndex(), raw, { limit: Infinity });
+      const hits = (r ? r.results : []).filter((h) => passesFilter(h.carol) && !byNumber.includes(h.carol));
+      rows = byNumber.map((c) => ({ c, hit: null })).concat(hits.map((h) => ({ c: h.carol, hit: h })));
+      total = rows.length;
+      rows = rows.slice(0, SEARCH_LIMIT);
+    } else {
+      const q = raw.toLowerCase();
+      rows = carols
+        .filter((c) => passesFilter(c) && (!q || c.title.toLowerCase().includes(q) || String(c.n) === q || c.id.includes(q)))
+        .map((c) => ({ c, hit: null }));
+      total = rows.length;
+    }
+
+    if (rows.length === 0) {
       listEl.innerHTML = `<div style="padding:18px;text-align:center;color:var(--muted);font-size:0.84rem;">Brak kolęd pasujących do filtra.</div>`;
       return;
     }
 
-    listEl.innerHTML = filtered
-      .map((c) => {
-        const badge =
-          c.source === 'timed'
-            ? '<span class="cp-badge">Ręczna ★</span>'
-            : c.source === 'custom'
-              ? '<span class="cp-badge cp-badge-custom">Własna</span>'
-              : '<span class="cp-badge">koledy.eu</span>';
-        const actions = c.protected
-          ? '<span style="font-size:0.72rem;color:var(--muted);">Chroniona</span>'
-          : `
-            <button type="button" class="cp-sm-btn" data-act="edit" data-id="${esc(c.id)}">Edytuj</button>
-            ${
-              c.hidden
-                ? `<button type="button" class="cp-sm-btn" data-act="restore" data-id="${esc(c.id)}">Przywróć</button>`
-                : `<button type="button" class="cp-sm-btn danger" data-act="hide" data-id="${esc(c.id)}">${c.source === 'custom' ? 'Usuń' : 'Ukryj'}</button>`
-            }
-          `;
-        return `
-          <div class="cp-row${c.hidden ? ' hidden-carol' : ''}">
-            <div class="cp-row-info">
-              <div class="cp-row-title">${esc(c.title)}</div>
-              <div class="cp-row-sub">
-                <span>#${c.n}</span>
-                ${badge}
-                ${c.versesCount ? `<span>${c.versesCount} zwr.</span>` : ''}
-                ${c.hidden ? '<span>(ukryta)</span>' : ''}
-              </div>
-            </div>
-            <div class="cp-row-actions">${actions}</div>
-          </div>
-        `;
-      })
-      .join('');
+    const tpl = document.createElement('template');
+    tpl.innerHTML = rows.map(({ c, hit }) => rowHtml(c, hit)).join('');
+    const els = tpl.content.querySelectorAll('.cp-row');
+    rows.forEach(({ hit }, i) => {
+      if (!hit) return;
+      els[i].querySelector('.cp-row-title').appendChild(carolSearch.renderMarked(document, hit.title));
+      const snip = els[i].querySelector('.cp-row-snip');
+      if (snip) snip.appendChild(carolSearch.renderMarked(document, hit.snippet));
+    });
+    if (total > rows.length) {
+      const more = document.createElement('div');
+      more.className = 'cp-more';
+      more.textContent = t('songbook.more', { n: rows.length, total });
+      tpl.content.appendChild(more);
+    }
+    listEl.replaceChildren(tpl.content);
   }
 
   async function refresh() {
@@ -327,7 +400,11 @@ export function mountCarolsAdmin(container, opts = {}) {
     }
   }
 
-  searchEl.addEventListener('input', renderList);
+  searchEl.addEventListener('focus', loadSearch);
+  searchEl.addEventListener('input', () => {
+    loadSearch();
+    renderList();
+  });
   filtersEl.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-filter]');
     if (!btn) return;
