@@ -242,3 +242,25 @@ The before p50/p95 were measured on a shorter run (one cold pass). The after num
 | Singer path, brotli | 41,213 B | 41,668 B (**+455 B**) | ≤ +1 KB |
 | `move-sheet.js` (lazy, loaded on tap, precached by the SW) | — | 1,290 B | off the first-lyric path |
 The 12-letter key removal pays for most of the new link, the moved screen and the claim route. The after figure also contains U20 (one status dot, swept into `89e39a4`).
+
+## Release time breakdown (coordinator, 09 Dec; from commit times and the deploy log)
+0.17.6 („Podziel się”), from request 14:24 to live 14:44 UTC: 20 min.
+
+| step | time | share |
+|---|---|---|
+| fable builds + tests + walkthrough (first version) | 7 min | 35 % |
+| opus review → NOT OK (16 px jump) | 2.5 min | 12 % |
+| fix + re-run | 6 min | 30 % |
+| opus OK + gate written | 2.5 min | 12 % |
+| deploy (Cloud Build from source) + live smoke | 2.5 min | 12 % |
+
+0.17.7 (install): request 14:43, first version committed 14:48 (5 min) with parallel tests on srv001.
+
+Reading:
+- About 75 % is agent build-and-fix time, not machine time.
+- Infrastructure (image build + deploy + smoke) is about 2.5 min. A prebuilt image on srv001 would save about 1 min, but it needs an Artifact Registry push credential on srv001, which is a security change and needs the owner's OK.
+
+Levers in use from 0.17.7:
+1. Tests and e2e sharded across srv001's 16 cores (fable).
+2. Review runs in parallel with the checks, not after them.
+3. Reviewers check layout shift first, since that was the 0.17.6 miss: the builder's walkthrough now asserts header/lyric y before review.
