@@ -51,7 +51,8 @@
         <!-- Locked state -->
         <section id="gate-locked" class="lobby-card">
           <h2 data-l="gate.locked.title">Wstęp przez link zaproszenia</h2>
-          <p class="lobby-hint" data-l="gate.locked.hint">Otwórz link zaproszenia lub zeskanuj kod QR od osoby ze środka.</p>
+          <p class="lobby-hint" data-l="gate.locked.hint">Poproś kogoś z grupy, żeby pokazał Ci swój kod QR „Podziel się”, i zeskanuj go aparatem telefonu.</p>
+          <p class="lobby-hint" id="gate-locked-ios" hidden data-l="gate.locked.ios">Masz już Cantare w Safari? Otwórz je tam, stuknij Udostępnij i wybierz „Do ekranu początkowego” jeszcze raz.</p>
         </section>
 
         <!-- Name / Anonymous entry when arriving via link or QR -->
@@ -142,7 +143,7 @@
         <footer class="lobby-footer">
           <button type="button" class="install-pill" data-install-btn hidden data-l="wait.install">↓ Zainstaluj aplikację na telefonie</button>
           <div class="install-ios" data-install-ios hidden>
-            <span data-l="install.ios">Aby zainstalować: stuknij Udostępnij, potem „Do ekranu początkowego”.</span>
+            <span class="install-ios-text"><span data-l="install.ios.a">Aby zainstalować, stuknij</span> <svg class="ios-share" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg> <span data-l="install.ios.b">w Safari, potem „Do ekranu początkowego”. Aplikacja otworzy się z Twoim kontem.</span></span>
             <button type="button" class="install-ios-close" data-install-ios-close data-l-aria="common.close">✕</button>
           </div>
           <p class="lobby-note" data-l="wait.note">Ekrany wszystkich kolędników świecą w jednym rytmie.</p>
@@ -242,7 +243,7 @@
         <div class="stage-install" data-stage-install hidden>
           <button type="button" class="install-pill" data-install-btn hidden data-l="wait.install">↓ Zainstaluj aplikację na telefonie</button>
           <div class="install-ios" data-install-ios hidden>
-            <span data-l="install.ios">Aby zainstalować: stuknij Udostępnij, potem „Do ekranu początkowego”.</span>
+            <span class="install-ios-text"><span data-l="install.ios.a">Aby zainstalować, stuknij</span> <svg class="ios-share" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg> <span data-l="install.ios.b">w Safari, potem „Do ekranu początkowego”. Aplikacja otworzy się z Twoim kontem.</span></span>
             <button type="button" class="install-ios-close" data-install-ios-close data-l-aria="common.close">✕</button>
           </div>
         </div>
@@ -258,7 +259,7 @@
         <div class="stage-install" data-stage-install hidden>
           <button type="button" class="install-pill" data-install-btn hidden data-l="wait.install">↓ Zainstaluj aplikację na telefonie</button>
           <div class="install-ios" data-install-ios hidden>
-            <span data-l="install.ios">Aby zainstalować: stuknij Udostępnij, potem „Do ekranu początkowego”.</span>
+            <span class="install-ios-text"><span data-l="install.ios.a">Aby zainstalować, stuknij</span> <svg class="ios-share" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg> <span data-l="install.ios.b">w Safari, potem „Do ekranu początkowego”. Aplikacja otworzy się z Twoim kontem.</span></span>
             <button type="button" class="install-ios-close" data-install-ios-close data-l-aria="common.close">✕</button>
           </div>
         </div>

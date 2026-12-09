@@ -3,6 +3,13 @@ import { SyncClient } from './sync.js';
 import { t, applyLabels, setLabelOverrides } from './labels.js';
 import { beatAt, isArmed, lineIndexAt, LIT_SCALE, litFit, countdownAt, nextOnPlaylist } from './playhead.js';
 
+const isStandalone = () =>
+  window.matchMedia?.('(display-mode: standalone)').matches === true || window.navigator.standalone === true;
+const isIos = () =>
+  /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+// An iPhone/iPad browser tab (not the installed app): the only place where the home-screen copy cannot see our storage.
+const wantsInstallClaim = () => isIos() && !isStandalone();
+
 const APP_VERSION = document.documentElement.dataset.ver || '0.0.0';
 const APP_BUILD = document.documentElement.dataset.build || '';
 const APP_BUILD_KEY = APP_BUILD ? `${APP_VERSION}+${APP_BUILD}` : APP_VERSION;
@@ -113,6 +120,7 @@ const handoffExpires = $('handoff-expires');
 
 const inviteModal = $('invite-modal');
 const shareModal = $('share-modal');
+const gateLockedIos = $('gate-locked-ios');
 const shareQrBox = $('share-qr-box');
 const shareLink = $('share-link');
 const shareOpenBtns = document.querySelectorAll('[data-share-open]');
@@ -380,6 +388,8 @@ function showGate(mode, message = '') {
   gateWaiting.hidden = mode !== 'waiting';
   gateError.hidden = mode !== 'error';
   gateMoved.hidden = mode !== 'moved';
+  // An installed iPhone app that opened without an account: say how to get it here.
+  gateLockedIos.hidden = !(mode === 'locked' && isIos() && isStandalone());
   if (mode === 'waiting') gateWaitingText.textContent = message || t('gate.wait.access');
   if (mode === 'error') gateErrorText.textContent = message || t('gate.error.default');
 }
@@ -505,6 +515,7 @@ function updateMemberUi(profile) {
     waitInvite.hidden = false;
   }
   for (const b of shareOpenBtns) b.hidden = !profile.qrToken;
+  keepAddressPersonal();
 
   inviteStatsLine.textContent = t('invite.stats', {
     name: displayName,
@@ -796,14 +807,68 @@ const sync = new SyncClient({
   },
 });
 
+// No voids (owner rule, hotfix 0.17.8): the address bar of a member is never the generic root. It is their personal
+// invite (/q/<token>), so whatever the browser itself shares, bookmarks or puts on the home screen is rooted in the
+// tree. On an iPhone in Safari it also carries a one-time claim (?a=…): a home-screen app has separate storage, and
+// with the claim it opens as the same member instead of at the gate. Someone else opening that address is not in
+// standalone mode, so for them it is an ordinary invite.
+const INSTALL_CLAIM_KEY = 'cantare_install_claim_v1';
+const manifestLink = document.querySelector('link[rel="manifest"]');
+let installClaim = null; // { token, exp } kept in this browser's storage and reused until it is used or expires
+try {
+  installClaim = JSON.parse(localStorage.getItem(INSTALL_CLAIM_KEY) || 'null');
+} catch {
+  /* private mode */
+}
+let installClaimChecked = false; // asked the server once on this page load
+let installClaimBusy = false;
+function personalAddress() {
+  const q = memberProfile && memberProfile.qrToken;
+  if (!q) return '/';
+  const claim = wantsInstallClaim() && installClaimChecked && installClaim && installClaim.token;
+  return claim ? `/q/${q}?a=${claim}` : `/q/${q}`;
+}
 function cleanUrl() {
+  const want = personalAddress();
   try {
-    if (window.location.pathname !== '/' || window.location.search) {
-      window.history.replaceState({}, '', '/');
-    }
+    if (window.location.pathname + window.location.search !== want) window.history.replaceState({}, '', want);
   } catch {
     // ignore
   }
+  // The manifest an iPhone reads at „Do ekranu początkowego” starts the app at the same address.
+  const href = want.includes('?a=') ? `/manifest.webmanifest?s=${encodeURIComponent(want)}` : '/manifest.webmanifest';
+  if (manifestLink && manifestLink.getAttribute('href') !== href) manifestLink.setAttribute('href', href);
+}
+/** Keep the address personal once nothing in it is still needed (an invite or hand-off in progress reads it first). */
+function keepAddressPersonal() {
+  if (!memberProfile || pendingInviteToken || pendingHandoffTicket || joinPending) return;
+  cleanUrl();
+  if (!wantsInstallClaim() || installClaimChecked || installClaimBusy || !sync.memberToken) return;
+  installClaimBusy = true;
+  fetch('/api/install-link', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ memberToken: sync.memberToken, have: installClaim ? installClaim.token : undefined }),
+    cache: 'no-store',
+  })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((d) => {
+      if (!d || !d.token) return;
+      installClaim = { token: d.token, exp: d.expiresAt };
+      installClaimChecked = true;
+      try {
+        localStorage.setItem(INSTALL_CLAIM_KEY, JSON.stringify(installClaim));
+      } catch {
+        /* ignore */
+      }
+      cleanUrl();
+    })
+    .catch(() => {})
+    .finally(() => {
+      setTimeout(() => {
+        installClaimBusy = false; // offline: try again later
+      }, 5000);
+    });
 }
 
 function applyConfig(cfg) {
@@ -2087,10 +2152,6 @@ const IOS_HINT_KEY = 'cantare_install_hint_dismissed_v1';
 const installBtns = document.querySelectorAll('[data-install-btn]');
 const installIosEls = document.querySelectorAll('[data-install-ios]');
 const stageInstallEls = document.querySelectorAll('[data-stage-install]');
-const isStandalone = () =>
-  window.matchMedia?.('(display-mode: standalone)').matches === true || window.navigator.standalone === true;
-const isIos = () =>
-  /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 let appInstalled = false;
 let iosHintDismissed = false;
 try {
@@ -2108,6 +2169,7 @@ function renderInstall() {
   const begun = roomState.mode === 'conductor' && (roomState.manualLineIndex > 0 || roomState.manualWordIndex >= 0);
   const onStage = (canPrompt || iosHint) && !holding && !stageView.hidden && !isMidSong() && !begun;
   for (const el of stageInstallEls) setHidden(el, !onStage);
+  keepAddressPersonal();
 }
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
@@ -2352,7 +2414,24 @@ function bootstrap() {
 
   // 3. Invite link (/i/<token>) or QR (/q/<token>). A phone that is already a member just walks in.
   const inviteMatch = /^\/([iq])\/([A-Za-z0-9_-]+)\/?$/.exec(path);
+  // 3a. The installed iPhone app opening its claim address for the first time: become the same member.
+  const claim = params.get('a');
+  if (inviteMatch && claim && /^[A-Za-z0-9_-]{16,64}$/.test(claim) && !sync.memberToken && isStandalone()) {
+    claimInstall(claim, () => startInvite(inviteMatch));
+    return;
+  }
   if (inviteMatch && !sync.memberToken) {
+    startInvite(inviteMatch);
+    return;
+  }
+
+  // 4. Existing member, or the gate
+  if (sync.memberToken) showGate('waiting', t('gate.wait.access'));
+  else showGate('locked');
+}
+
+function startInvite(inviteMatch) {
+  {
     pendingInviteToken = inviteMatch[2];
     pendingInviteMethod = inviteMatch[1] === 'q' ? 'qr' : 'link';
     showGate('waiting', t('gate.wait.invite'));
@@ -2364,12 +2443,38 @@ function bootstrap() {
         showGate('name');
       }
     }, 2500);
-    return;
   }
+}
 
-  // 4. Existing member, or the gate
-  if (sync.memberToken) showGate('waiting', t('gate.wait.access'));
-  else showGate('locked');
+/**
+ * Installed iPhone app, first launch: exchange the one-time claim for this member's credential (the Safari copy keeps
+ * working). If the claim is used or expired the address is still that member's invite, so the name gate follows:
+ * never a dead end. A network error is retried a few times first.
+ */
+async function claimInstall(token, fallback, attempt = 0) {
+  showGate('waiting', t('install.claiming'));
+  try {
+    const res = await fetch('/api/install-link/claim', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token }),
+      cache: 'no-store',
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.memberToken) {
+      sync.saveMemberToken(data.memberToken);
+      if (data.profile) updateMemberUi(data.profile);
+      sync.authMember(data.memberToken); // from here on: the normal singer view
+      return;
+    }
+  } catch {
+    if (attempt < 4) {
+      setTimeout(() => claimInstall(token, fallback, attempt + 1), 3000);
+      return;
+    }
+  }
+  showToast(t('install.claimFailed'));
+  fallback();
 }
 
 bootstrap();
