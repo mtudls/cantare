@@ -16,7 +16,7 @@ import { serveStatic } from './static.js';
 import { encodeCue } from './cue.js';
 import * as shed from './shed.js';
 import * as presence from './presence.js';
-import { createMoveTickets, MOVE_TOKEN_RE } from './move.js';
+import { createMoveTickets, createInstallClaims, MOVE_TOKEN_RE } from './move.js';
 import {
   createBuildStampTracker,
   stampIndexHtml,
@@ -63,7 +63,15 @@ const moveTickets = createMoveTickets({ ttlMs: Number(process.env.MOVE_TTL_MS) |
 // Safari keeps a one-time claim in its address (/q/<own invite>?a=<claim>); the installed app opens that address and
 // becomes the SAME member. Unlike a device move, the Safari copy is not signed out. Single use; 7 days, because the
 // app is often installed at home and first opened at the event.
-const installTickets = createMoveTickets({ ttlMs: Number(process.env.INSTALL_TTL_MS) || 7 * 24 * 60 * 60 * 1000 });
+// Kept in session.json (hashes only), so a deploy does not drop them.
+const installTickets = createInstallClaims({
+  ttlMs: Number(process.env.INSTALL_TTL_MS) || 7 * 24 * 60 * 60 * 1000,
+  load: () => session.data.installClaims,
+  save: (claims) => {
+    session.data.installClaims = claims;
+    session.changed();
+  },
+});
 const INSTALL_START_RE = /^\/q\/[A-Za-z0-9_-]{1,64}\?a=[A-Za-z0-9_-]{16,64}$/;
 
 /** @type {Set<any>} */
@@ -354,8 +362,30 @@ const packStore = createPackStore({
     rebuildCarolNumbers();
     configChanged();
     pushPlaylist(); // a carol hidden, restored or renamed: the playlist rows follow
+    leaveRemovedCarol();
   },
 });
+
+/**
+ * No voids: when the carol that is selected right now is hidden or deleted, phones would show an empty stage for
+ * ever. The session goes back to the first carol, stopped, and everyone is told.
+ */
+function leaveRemovedCarol() {
+  const s = liveRoom.state;
+  const row = packStore.listForAdmin().find((c) => c.id === s.songId);
+  if (row && !row.hidden) return;
+  const now = Date.now();
+  const first = createInitialState();
+  s.songId = first.songId;
+  s.bpm = first.bpm;
+  s.mode = 'auto';
+  s.isPlaying = false;
+  s.startBeat = 0;
+  s.startedAtServerMs = now;
+  s.manualLineIndex = 0;
+  s.manualWordIndex = -1;
+  broadcastSessionState(now);
+}
 
 /** songId -> stable carol number for the cue (timed 1-5, koledy 100+, custom 1000+). */
 let carolNoById = new Map();

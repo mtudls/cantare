@@ -53,6 +53,13 @@ test('install claim: the installed app becomes the same member; Safari keeps wor
     const other = await member(srv, g.rootMemberToken);
     assert.notEqual((await post(srv, '/api/install-link', { memberToken: other.memberToken, have: a.body.token })).body.token, a.body.token);
 
+    // a deploy (server restart) must not drop it: installed at home, opened at the event
+    await new Promise((r) => setTimeout(r, 300));
+    await srv.restart();
+    const { readFile: rf } = await import('node:fs/promises');
+    const stored = await rf(`${srv.dataDir}/session.json`, 'utf8');
+    assert.ok(/"installClaims"/.test(stored) && !stored.includes(a.body.token), 'kept in session.json as a hash only');
+
     // the installed app claims: same credential, same node, no new node
     const c = await post(srv, '/api/install-link/claim', { token: a.body.token });
     assert.equal(c.status, 200);
@@ -122,6 +129,9 @@ test('no voids: personal address, claim only in an iPhone browser tab, calm fall
   const fn = /async function claimInstall[\s\S]*?\n\}/.exec(app)[0];
   assert.match(fn, /showToast\(t\('install\.claimFailed'\)\);\s*fallback\(\);/, 'a dead claim leads to the name gate, not a dead end');
   assert.doesNotMatch(fn, /forgetIdentity|ownerToken|batonToken/, 'nobody is signed out; conducting stays where it is');
+  // a browser tab drops the claim from its address before anything else (a friend must not be able to install it)
+  const boot = app.slice(app.indexOf('const params = new URLSearchParams(window.location.search);'));
+  assert.ok(boot.indexOf("if (params.has('a') && !isStandalone())") > 0 && boot.indexOf("if (params.has('a') && !isStandalone())") < boot.indexOf('// 1. Admin root bootstrap'), 'stripped first');
   // „Podziel się” hands the personal link to the phone
   assert.match(app, /navigator\.share\(\{ title: t\('brand\.name'\), url: shareLink\.textContent \}\)/);
   // texts
@@ -129,5 +139,33 @@ test('no voids: personal address, claim only in an iPhone browser tab, calm fall
   assert.match(DEFAULT_LABELS['gate.locked.ios'], /Safari.*Do ekranu początkowego/);
   assert.match(DEFAULT_LABELS['install.ios.b'], /Aplikacja otworzy się z Twoim kontem/);
   assert.match(html, /id="gate-locked-ios" hidden/);
+  assert.match(/<section id="gate-error"[\s\S]*?<\/section>/.exec(html)[0], /data-l="gate\.locked\.hint"/, 'a failed link also says how to join');
   for (const v of Object.values(DEFAULT_LABELS)) assert.ok(!/pokój/i.test(v), v);
+});
+
+test('no voids: the selected carol is hidden or deleted → everyone goes back to the first carol, stopped', async () => {
+  const srv = await startServer({ ADMIN_KEY: KEY });
+  try {
+    const HJ = { ...H, 'Content-Type': 'application/json' };
+    const made = await (await fetch(`${srv.base}/api/admin/carols`, { method: 'POST', headers: HJ, body: JSON.stringify({ title: 'Próbna kolęda', verses: [['Raz dwa trzy', 'cztery pięć']] }) })).json();
+    const id = made.carol.id;
+    const g = await (await fetch(`${srv.base}/api/admin/graph`, { headers: H })).json();
+    const cond = await member(srv, g.rootMemberToken);
+    await cond.ws.nextMsg((m) => m.type === 'session_joined');
+    await fetch(`${srv.base}/api/admin/assign-conductor`, { method: 'POST', headers: HJ, body: JSON.stringify({ memberId: cond.profile.id }) });
+    await cond.ws.nextMsg((m) => m.type === 'session_joined' && m.holder === 'you');
+    send(cond.ws, { type: 'leader_action', action: 'select_song', songId: id });
+    await cond.ws.nextMsg((m) => m.type === 'state_sync' && m.state.songId === id);
+    await fetch(`${srv.base}/api/admin/carols/${encodeURIComponent(id)}?permanent=1`, { method: 'DELETE', headers: H });
+    const back = await cond.ws.nextMsg((m) => m.type === 'state_sync' && m.state.songId !== id);
+    assert.equal(back.state.songId, 'cicha-noc');
+    assert.equal(back.state.isPlaying, false);
+    // an unrelated carol change leaves the selected one alone
+    const other = await (await fetch(`${srv.base}/api/admin/carols`, { method: 'POST', headers: HJ, body: JSON.stringify({ title: 'Druga próbna', verses: [['a b c']] }) })).json();
+    await fetch(`${srv.base}/api/admin/carols/${encodeURIComponent(other.carol.id)}`, { method: 'DELETE', headers: H });
+    await assert.rejects(cond.ws.nextMsg((m) => m.type === 'state_sync', 300), /timeout/);
+    cond.ws.close();
+  } finally {
+    await srv.stop();
+  }
 });

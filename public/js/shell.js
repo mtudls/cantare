@@ -4706,6 +4706,12 @@ function bootstrap() {
 
   const params = new URLSearchParams(window.location.search);
   const path = window.location.pathname;
+  if (params.has('a') && !isStandalone()) {
+    try {
+      window.history.replaceState({}, '', path);
+    } catch {
+    }
+  }
 
   const rootToken = params.get('rootToken');
   if (rootToken) {
