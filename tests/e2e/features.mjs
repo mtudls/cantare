@@ -110,7 +110,7 @@ const total = await A.ev(`document.querySelectorAll('.verse-pill').length`);
 await A.click('.verse-pill:last-child'); await sleep(300); await A.click('#btn-play-pause'); await sleep(1000);
 check('plays from the last verse', (await txt(A, 'play-icon')) === '⏸', `verses ${total}`);
 // colour check during a song, then stop
-const cc = await fetch(srv.base + '/api/admin/color-check', { method: 'POST', headers: H, body: '{}' }); await sleep(3200);
+const cc = await fetch(srv.base + '/api/admin/color-check', { method: 'POST', headers: H, body: '{}' }); await sleep(4300); // starts one lead (3.5 s default) after the request
 check('colour check shows on singer and conductor', (await hid(B, 'orszak-overlay')) === false && (await hid(A, 'orszak-overlay')) === false, String(cc.status));
 await fetch(srv.base + '/api/admin/color-check', { method: 'POST', headers: H, body: JSON.stringify({ stop: true }) }); await sleep(500);
 check('colour check stop hides it', (await hid(B, 'orszak-overlay')) === true);
