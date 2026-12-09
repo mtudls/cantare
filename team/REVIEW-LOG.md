@@ -354,3 +354,15 @@ Reviewed AQ1 e16c3be (neon, base), AQ3 ba5d8f4, AQ4 c4ae0a2, UX1 21e94e5, UX2 60
   - AQ1 e16c3be: looked at; everything in it that ships is in the reviewed admin-auth.js (AQ3 replaced `?t=` with the fragment).
 - Note (not blocking): with two laptops, a second sheet kills the first one's code, but the first sheet still shows its dead QR until it expires or closes. This matches the design ("a new sheet kills the previous token").
 - Smoke runs, one at a time: takeover.mjs all OK; admin-takeover.mjs and admin175.mjs fail only on the items above.
+
+## 0.17.5 fable commits OK b15ef31 (opus)
+- UX3 b15ef31 fixes both items from ec6e94c. It only changes heights and phone spacing in admin-session.js (title on its own line, `.pv-head` min-height 3.6em, ≤ 699 px: 12 px card padding, 1.05rem heading), plus the test.
+- Clean export of b15ef31: npm test 103/103, bundle fresh. Smokes one at a time:
+  - admin-takeover.mjs all OK: button bottom 605 px at 360×640, preview 2.7–3.4 ms from the singers' clock;
+  - takeover.mjs all OK: singer 6.0 ms;
+  - admin175.mjs all OK: button 549.4 → 549.4 px at song start.
+- Covers AQ1 e16c3be, AQ3 ba5d8f4, AQ4 c4ae0a2, UX1 21e94e5, UX2 600db7b, UX3 b15ef31, bump 6c8ccc8 and admin175.mjs (code review in ec6e94c).
+- Known limits (not blocking):
+  - A second laptop's sheet leaves the first one showing a dead QR.
+  - A carol title long enough to wrap at 360 px would still push the button down by one line, on a song change only.
+- Not covered: a real phone, WebKit.
