@@ -48,7 +48,10 @@ function referenceWord(timeline, segments, t) {
     if (t < seg.from) break;
     const until = Math.min(t, seg.to);
     beat = seg.playing ? seg.beat0 + ((until - seg.t0) * seg.bpm * seg.scale) / 60000 : seg.beat0;
+    // lead time before a resume from the middle: everyone waits at the resume point, no word is lit
+    if (seg.playing && seg.beat0 >= 0 && until < seg.t0) beat = null;
   }
+  if (beat === null) return 'none';
   for (const line of timeline.flatLines) {
     for (let i = 0; i < line.words.length; i += 1) {
       if (beat >= line.words[i].absStart && beat < line.words[i].absEnd) return `${line.lineIndex}:${i}`;
@@ -107,6 +110,11 @@ test('late joiners land on the reference word at random offsets, across tempo ch
         // no countdown replay for a phone that arrives after the start
         assert.equal(got.countdown, snap.isPlaying && got.beat < 0);
         if (snap.isPlaying && t > snap.startedAtServerMs && snap.startBeat >= 0) assert.equal(got.countdown, false);
+        // a resume never runs backwards: during its lead the position is the resume point itself
+        if (snap.isPlaying && snap.startBeat >= 0 && t < snap.startedAtServerMs) {
+          assert.equal(got.beat, snap.startBeat);
+          assert.equal(got.wordIdx, -1);
+        }
         checked += 1;
         if (want !== 'none') lit += 1;
       }
@@ -119,7 +127,7 @@ test('late joiners land on the reference word at random offsets, across tempo ch
 test('there is exactly one beat formula in the client', () => {
   const app = fs.readFileSync(path.join(ROOT, 'public/js/app.js'), 'utf8');
   assert(!/startedAtServerMs\)\s*[*/]/.test(app), 'app.js computes a beat itself');
-  assert(/import \{ beatAt, lineIndexAt \} from '\.\/playhead\.js'/.test(app));
+  assert(/import \{ beatAt, isArmed, lineIndexAt \} from '\.\/playhead\.js'/.test(app));
   // the scheduler renders from the clock on every wake; it keeps no running position
   assert(!/currentBeat\s*\+=|beat\s*\+=/.test(app));
 });

@@ -1,7 +1,7 @@
 import { CAROLS, buildSongTimeline } from './carols.js';
 import { SyncClient } from './sync.js';
 import { t, applyLabels, setLabelOverrides } from './labels.js';
-import { beatAt, lineIndexAt } from './playhead.js';
+import { beatAt, isArmed, lineIndexAt } from './playhead.js';
 
 const APP_VERSION = '017';
 const VERSION_TS_KEY = 'carmen_ver_installed_at_v1';
@@ -1127,9 +1127,11 @@ let seenBeat = 0;
 /** Z rytmem. Returns the server time of the next event, or Infinity when nothing is moving. */
 function renderAuto(nowMs) {
   const lines = timeline.flatLines;
-  const playing = roomState.isPlaying;
   const beatsPerMs = (roomState.bpm * roomState.tempoScale) / 60000;
-  const rawBeat = beatAt(roomState, nowMs);
+  // Armed = a resume from the middle is waiting out its lead time: hold at the resume point, breath cue on.
+  const armed = isArmed(roomState, nowMs + EARLY_MS);
+  const playing = roomState.isPlaying && !armed;
+  const rawBeat = beatAt(roomState, armed ? nowMs + EARLY_MS : nowMs);
   const beat = rawBeat + (playing ? EARLY_MS * beatsPerMs : 0);
   const totalBeats = timeline.totalBeats;
   let nextBeat = Infinity;
@@ -1144,7 +1146,7 @@ function renderAuto(nowMs) {
 
   if (playing && beat < 0) {
     const count = Math.max(1, Math.ceil(-beat));
-    const label = count > 9 ? '·' : String(count);
+    const label = count > 3 ? '·' : String(count); // a long lead waits quietly, then 3-2-1 in tempo
     if (countdownNumber.textContent !== label) countdownNumber.textContent = label;
     setHidden(countdownOverlay, false);
     wake(Math.floor(beat) + 1);
@@ -1161,7 +1163,9 @@ function renderAuto(nowMs) {
   const nextLine = lines[lineIdx + 1];
   setChord(currLine);
 
-  let inhaling = playing && beat < 0;
+  // Resume hold: the breath cue comes on 1.6 beats before the restart (12 ms slack for an early timer).
+  const armedBreath = armed && roomState.startedAtServerMs - nowMs <= 1.6 / beatsPerMs + EARLY_MS + 12;
+  let inhaling = (playing && beat < 0) || armedBreath;
   if (playing && currLine?.breathBefore) {
     const a = currLine.startBeat - 1.6;
     const b = currLine.startBeat + 0.1;
@@ -1205,6 +1209,10 @@ function renderAuto(nowMs) {
   seenBeat = rawBeat;
 
   const pctNow = totalBeats > 0 ? clampedBeat / totalBeats : 0;
+  if (armed) {
+    setProgress(pctNow, 140);
+    return armedBreath ? roomState.startedAtServerMs : roomState.startedAtServerMs - 1.6 / beatsPerMs;
+  }
   if (!playing || nextBeat === Infinity || totalBeats <= 0) {
     setProgress(pctNow, 140);
     return Infinity;

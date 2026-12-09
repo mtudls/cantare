@@ -4,9 +4,18 @@
 // First join, reconnect, screen-on, reopen and every scheduled tick use exactly this, so a phone that
 // arrives late lands on the same word as everyone else. Nothing is accumulated between calls.
 
+/**
+ * Lead time before a resume from the middle of a carol (startBeat >= 0): everyone waits at the resume
+ * point with the breath cue, instead of the lyric running backwards from it. A start from the top
+ * (startBeat < 0) counts down through the lead as before.
+ */
+export function isArmed(state, nowMs) {
+  return Boolean(state.isPlaying && state.startBeat >= 0 && nowMs < state.startedAtServerMs);
+}
+
 /** @returns {number} current beat (negative during the 3-2-1 lead-in) */
 export function beatAt(state, nowMs) {
-  if (!state.isPlaying) return state.startBeat;
+  if (!state.isPlaying || isArmed(state, nowMs)) return state.startBeat;
   return state.startBeat + ((nowMs - state.startedAtServerMs) * state.bpm * state.tempoScale) / 60000;
 }
 
@@ -29,7 +38,7 @@ export function locate(timeline, state, nowMs, leadBeats = 0) {
   const lineIdx = lineIndexAt(timeline, clamped);
   const line = timeline.flatLines[lineIdx];
   let wordIdx = -1;
-  if (line && state.isPlaying) {
+  if (line && state.isPlaying && !isArmed(state, nowMs)) {
     for (let i = 0; i < line.words.length; i += 1) {
       if (beat >= line.words[i].absStart && beat < line.words[i].absEnd) {
         wordIdx = i;
