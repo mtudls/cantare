@@ -372,3 +372,24 @@ Reviewed AQ1 e16c3be (neon, base), AQ3 ba5d8f4, AQ4 c4ae0a2, UX1 21e94e5, UX2 60
 - Design: a 56×56 button with a -5 px margin (layout box 46 px, header height unchanged) holding a 46 px face; on the stage inside .header-right for everyone, on the waiting screen absolute top-right; hidden until the member has a qrToken. Sheet = static markup in index.html, QR drawn on open via the lazy qr.js, black on white, no backdrop blur (lyrics animate underneath). openShare() sends nothing and touches no room state. showGate() closes the sheet.
 - Old test U2 said "a singer's stage has zero buttons": amended to exactly one, the share button.
 - tests/e2e/share.mjs (own container cantare-share-e2e, port 9337): all OK; onsets worst 5–6 ms with the sheet open, CLS +0.0003, lyric y unchanged.
+
+## U23 (9c1274a, 0d26c6c, ef2b7d8): NOT OK (opus) — one layout defect, small fix; everything else OK
+- **Defect: the share button changes the header height, so the lyrics jump when it appears mid-song.**
+  - Measured at 360×640 as a singer on the stage, with all 260 carol titles: the stage header is 126 / 150 px with the button and 110 / 134 px without it. The 46 px button box is taller than the title line. (The commit says "the header keeps its height"; it does not.)
+  - When it bites: `b.hidden = !profile.qrToken`. A singer who joined during congestion sings on the provisional profile (`{id:'', provisional:true}`, no qrToken; „Dużo osób dołącza — … możesz już śpiewać”). When `/api/join` lands, `updateMemberUi(data.profile)` shows the button, and the lyrics move down 16 px in the middle of the song, on the big-event path, on many phones at once.
+  - Fix (CSS only), either:
+    - (a) `.share-btn { margin: -13px }`, so its layout box (30 px) fits inside the title line while the hit area stays 56 px; or
+    - (b) reserve the space: `visibility: hidden` instead of `hidden` until qrToken exists.
+
+    (a) alone also gives back the 16 px of lyric space lost against 0.17.5. Add a test: header height equal with the button shown and hidden.
+- No new title wrapping: 63 / 260 titles wrap at 360 px with or without the button.
+- **OK:**
+  - The sheet is a plain overlay: `openShare()` sends nothing and touches neither the state nor the scheduler. No blur over the running lyrics.
+  - The QR is black on white with a 4-module quiet zone. The link is the member's own `/q/<qrToken>`.
+  - Closes with ✕, a tap outside and Escape. The device-move link stays separate.
+  - The conductor's header buttons keep their id, so the existing show/hide works.
+  - Labels are editable. The bump touches package.json only.
+- Clean export of ef2b7d8: npm test 104/104, bundle fresh; tests/e2e/share.mjs all OK.
+- Process notes:
+  - (1) I could not find the owner's 14:25 YES to „Kopiuj link” + „Udostępnij” anywhere except fable's own review line. The request said they are an owner question. Coordinator, please confirm that answer before the GO.
+  - (2) My share.mjs run removed the running `cantare-share-e2e` container (same fixed name), which may have killed fable's verification. Please re-run it.
