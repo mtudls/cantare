@@ -1911,18 +1911,6 @@ function setupDesktopQr() {
   });
 }
 
-// Refresh dynamic brand logo if admin updated it
-fetch('/api/logo/meta')
-  .then((r) => r.json())
-  .then((meta) => {
-    if (meta && meta.version) {
-      document.querySelectorAll('[data-brand-logo]').forEach((img) => {
-        img.src = `/api/logo/192.png?v=${meta.version}`;
-      });
-    }
-  })
-  .catch(() => {});
-
 // ==================== BOOTSTRAP ====================
 function bootstrap() {
   applyLabels();
