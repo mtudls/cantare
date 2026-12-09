@@ -766,6 +766,12 @@ const sync = new SyncClient({
       showToast(t('handoff.invalid'));
       return;
     }
+    if (err.code === 'TAKEOVER_STALE') {
+      // ADMIN 0.17.5: two admin devices pressed „Przejmij prowadzenie”; the first claim won, this one sings along.
+      showToast(t('takeover.stale'));
+      refreshView();
+      return;
+    }
     if (err.code === 'NOT_LEADER') {
       // The baton moved; ask the server who holds it instead of guessing.
       sync.resync();

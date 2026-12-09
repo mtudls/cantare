@@ -105,6 +105,7 @@ export const DEFAULT_LABELS = {
   'handoff.reclaimed': 'Prowadzenie odebrane',
   'handoff.borrowed': 'Prowadzenie przekazane',
   'handoff.invalid': 'Ten kod przekazania jest nieważny albo już wykorzystany.',
+  'takeover.stale': 'Prowadzi teraz inne urządzenie.',
 
   'songbook.title': 'Śpiewnik kolęd',
   'songbook.search': 'Szukaj w tytułach i tekstach…',

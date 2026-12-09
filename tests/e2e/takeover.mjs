@@ -98,6 +98,12 @@ try {
   const bpms = (before.bpm * before.tempoScale) / 60000;
   const onsetAt = (l, w) => before.startedAtServerMs + (tl.flatLines[l].words[w].absStart - before.startBeat) / bpms;
 
+  // a second admin device (laptop) presses at the same moment: its ticket is minted at the same epoch
+  const L = await page('admin-laptop');
+  await L.go('/q/' + rootProfile.qrToken, 800);
+  await L.ev(`document.getElementById('gate-name-input').value='Laptop'`);
+  await L.ev(`document.getElementById('btn-gate-enter').click()`); await sleep(1500);
+  const tkLate = await (await fetch(srv.base + '/api/admin/takeover', { method: 'POST', headers: H })).json();
   const tk = await (await fetch(srv.base + '/api/admin/takeover', { method: 'POST', headers: H })).json();
   const T = Date.now();
   await C.go(tk.path, 0);
@@ -124,6 +130,13 @@ try {
   check('singer: no countdown after the song started', cd.length === 0, JSON.stringify(cd));
   const cdC = (await C.ev('window.__cd')).filter(([hidden]) => !hidden);
   check('admin device: no countdown on taking over', cdC.length === 0, JSON.stringify(cdC));
+
+  // the laptop claims second: first claim wins, it gets the calm message and sings along
+  await L.go(tkLate.path, 2500);
+  const toast = await L.ev(`(()=>{const t=document.getElementById('toast'); return t && !t.hidden ? t.textContent : ''})()`);
+  check('second device: „Prowadzi teraz inne urządzenie”, sings along', toast.includes('Prowadzi teraz inne urządzenie') && !(await L.leader()) && (await L.ev(`!document.getElementById('stage-view').hidden`)), toast);
+  check('second device did not take it', (await session()).holderMemberId === after.holderMemberId && (await C.leader()));
+  await L.shot('tk-laptop-lost');
 
   const sentC = await C.ev('window.__sent');
   check('new holder sends no select/play/seek on boot', !sentC.some(([a]) => ['select_song', 'play', 'seek'].includes(a)), JSON.stringify(sentC));
