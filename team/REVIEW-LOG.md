@@ -558,3 +558,13 @@ Clean export of a2de44f: npm test 109/109, bundle fresh.
   1. `stopSongAt` stops the song with `broadcastSessionState` but does not call `packStore.release()`, so an active-verse change held for that song waits until the next conductor action. Harmless; one line if wanted.
   2. Scale mode (cue polling) is not walked through: phones learn the new startAt through configVer, then /api/config. The 30 s scale lead should cover a 10–15 s poll, but only live (WS) mode was measured (±3 ms). Worth one cue-mode run before an Orszak.
   3. Human read of `server/seed/ewangelia-wujek.json` before first use, as fable's gate says. Łk 2,14 has „pokój” (Scripture text, not our UI wording) and „dobrej wolej” (1923 form).
+
+## GO5 OK 8be4c78 (opus; Gospel text verbatim, branch rel-0.17.10)
+- rel-0.17.10 = 81af3d2 (gospel OK, 2c238f3) + GO5 only: the seed text, the fixtures and the test. No code. Clean export: npm test 125/125, bundle fresh.
+- **Independent check (not the saved fixtures):**
+  - I fetched the four recorded revisions from pl.wikisource myself (API `action=parse&oldid=` 929532, 929449, 2178231, 929363), dropped footnote marks and the scan's `ws-pagenum` markers, and looked for every seed verse in the rendered text.
+  - **All 54 verses** (Łk 2,1–20: 20; Mt 1,18–25: 8; Mt 2,1–12: 12; J 1,1–14: 14) are there **character for character**.
+  - The one apparent difference, Mt 1,20, is the page marker „[872]” in the middle of the verse, which the commit says it leaves out.
+  - Original spelling kept (Józeph, Bethlehem, Marya, téż, „dobréj woléj”).
+- I agree the human read is no longer needed for accuracy: the text is the source, and two independent extractions match.
+- Note: a page's revid pins the wrapper page only. The words come from the transcluded scan pages (Strona:…djvu/NNNN), so a later edit there would change a fresh fetch. The saved fixtures and this check pin what was taken on 2026-12-09.
