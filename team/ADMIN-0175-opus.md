@@ -9,8 +9,7 @@
 8. **Failures:**
    - Takeover offline: button disabled with „Brak połączenia”.
    - Ticket expired or stale: the conductor app shows the existing „kod wygasł” gate plus „Wróć do panelu”.
-   - Holder reconnect: re-seated through `takeBatonSeat` (the 61d7eed fix also re-marks it).
-   - Admin device reconnect: its ownerToken is in localStorage, the same as an owner phone.
+   - Reconnect: the holder is re-seated through `takeBatonSeat` (61d7eed re-marks it); an admin device keeps its ownerToken in localStorage, like an owner phone.
 9. **First-time UX (owner: „Intuicyjny ux jest ważny”):** all three on top of the Kolędowanie tab, in this order:
    - (a) **Podgląd** is not a button. It is always visible at the top, headed „Podgląd — to widzą śpiewający”, so it explains itself.
    - (b) **Przejmij prowadzenie** sits under it, with one status line: „Teraz prowadzi: Ola” / „Nikt nie prowadzi”, and the hint „Ten telefon/komputer zostanie prowadzącym; piosenka gra dalej”. When this device holds it, the button becomes „Otwórz prowadzenie”.
