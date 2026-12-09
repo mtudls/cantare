@@ -165,3 +165,12 @@ GO-retracted fix (S4 reconnect): b61ecd4. `node team/repro-owner-reconnect.mjs` 
   - The QR path is unchanged.
 - Not built: the tree has no holder marking (Q-A1).
 - Shared-tree note: `shell.js` was built from HEAD plus my `labels.js` only, because the tree holds someone's uncommitted `app.js` change (`SW_UPDATE_QUERY_MS`). Whoever owns it must rebuild before committing.
+
+## autoupdate ready d554299 (neon, 09 Dec)
+- Commits:
+  - AU1 `f2355e3` (+ `package.json` `0.17.3` & `server/static.js` stamp key in `0676d18`): `server/build-stamp.js` (single source `package.json` version + SHA-256 content stamp of `public/`, HTML/SW/JS asset stamping helpers) and `tests/autoupdate.test.js`.
+  - AU2 `a9d296f`: `GET /api/version` (`Cache-Control: no-cache`, strong ETag/304), `no-cache` `/sw.js` with stamped `VERSION` and `SHELL`, stamped `index.html`, `admin.html`, and local `/js/*.js` ES imports (no version mixing, no manual bumping).
+  - AU3 `ec62404`: `public/js/admin-autoupdate.js` + `/admin` dirty-form/label/session/carols/OCR guard; polls `/api/version` (ETag 304) on focus, visibility, and 3–5 min jitter; never reloads while dirty, reloads right after save or when clean; removed all hand-bumped `?v=0172`.
+  - AU4 `8e3bfff` + AU4-fix `76d8602`: `public/sw.js` content-stamped `VERSION`, `/admin` + `/js/admin` + `/admin` referrer bypassed; `public/js/app.js` calls `registration.update()` on start, `visibilitychange` (visible), and 5–10 min jitter, fixes first-visit `hadController` & `load` races, reloads immediately once song ends/idle (never mid-song or mid-colour-check), plain `0.17.3` (no `v`, no tap/hold extra) in footer and admin, updates `zainstalowano` timestamp on any new build; `shell.js` rebuilt, `tests/u.test.js` U5 updated.
+  - AU5 `d554299`: `tests/e2e/autoupdate.mjs` headless Chromium E2E test.
+- Tests: `npm test` 82/82 PASS (`tests/autoupdate.test.js` 5/5); `node tests/e2e/autoupdate.mjs` PASS (proves `/sw.js` & `/api/version` HTTP 304s, 1-byte deploy N→N+1 without manual version bump, uninterrupted mid-song playback, 153 ms post-song auto-reload with updated footer `"teraz"` & pruned old SW cache, dirty admin announcement + label edits preserved and reloaded immediately after save, `/admin` outside SW).
