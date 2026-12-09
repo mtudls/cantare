@@ -21,3 +21,5 @@ Write it as a headless script under tests/e2e, and add node unit tests where the
 Coordinate with opus, who is building REQ-transfer.md in the same files (app.js, labels.js). Keep commits small and rebase cleanly. Fable gates.
 
 Addendum (owner, 09:12): the footer must show the full release version including the patch, e.g. „v0.17.3” for the next release (the owner reads versions as 0.17.x), with the build stamp available on tap or long-press. Today it shows a hardcoded v017 (APP_VERSION) even on 017.1 and 017.2. Derive it from one source, e.g. package.json version plus the build stamp, never hand-edited in several files.
+
+Owner confirmed (09:19): show the version in full as "0.17.3", with no leading v and no zero padding. Use package.json version as the single source, shown the same way in the footer, the admin and the sw/build stamp. Release tags follow the same numbers (v0.17.3 is fine for git tags).
