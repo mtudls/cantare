@@ -157,16 +157,13 @@ test('U8: joining is an idempotent background HTTP call; the client never claims
   assert('join.pending' in DEFAULT_LABELS);
 });
 
-test('U11/U12: variants are skins on one engine', () => {
+test('skins removed (owner, 9 Dec): one skin only, no v2/v3 rules, no candle layer, no variant code in the client', () => {
   const css = read('styles.css');
-  assert(css.includes("[data-v='2']") && css.includes("[data-v='3']"));
-  // skins restyle; they never touch timing, and the v3 pulse is opacity only and Full-tier only
-  const skins = css.slice(css.indexOf('UX VARIANTS'));
-  assert(!/transition|animation:/.test(skins.replace(/\/\*[\s\S]*?\*\//g, '')), 'skins add no new transitions');
-  assert(/candle\.animate\(\[\{ opacity: peak \}, \{ opacity: peak \* 0\.28 \}\]/.test(app));
-  assert(/VARIANT !== '3' \|\| tierIdx !== 2/.test(app));
-  const timing = app.slice(app.indexOf('function renderAuto'), app.indexOf('// ---- Scheduler ----'));
-  assert(!/VARIANT/.test(timing), 'the timing path does not know about variants');
+  const html = read('index.html');
+  const sw = read('sw.js');
+  for (const [name, src] of [['styles.css', css], ['index.html', html], ['app.js', app], ['sw.js', sw]]) {
+    assert.ok(!/data-v\b|\bVARIANTS?\b|\.candle\b|id="candle"|candlePulse|\/v[123]\b/.test(src), `${name} still mentions variants`);
+  }
 });
 
 test('U13c: public/js/shell.js is the current build of the shell modules', () => {

@@ -2463,8 +2463,6 @@ const btnAudioToggle = $('btn-audio-toggle');
 const audioIcon = $('audio-icon');
 const progressFill = $('progress-fill');
 const auraGlow = $('aura-glow');
-const candle = $('candle');
-const VARIANT = document.documentElement.getAttribute('data-v') || '1';
 
 const breathBar = $('breath-bar');
 const countdownOverlay = $('countdown-overlay');
@@ -3239,9 +3237,6 @@ function applyIncomingState(nextState) {
   if (roomState.startBeat !== prevStartBeat || roomState.isPlaying !== prevPlaying) {
     audio.resetSchedule();
   }
-  if (prevPlaying && !roomState.isPlaying && typeof candle.getAnimations === 'function') {
-    candle.getAnimations().forEach((an) => an.cancel()); // v3: the candle goes out with the song
-  }
 
   if (roomState.kamertonNonce && roomState.kamertonNonce !== lastKamertonNonce) {
     const first = lastKamertonNonce === 0 && !sessionJoined;
@@ -3821,15 +3816,8 @@ function considerRise() {
   requestTier(tierIdx + 1);
 }
 
-function candlePulse(dyn) {
-  if (VARIANT !== '3' || tierIdx !== 2 || holding || typeof candle.animate !== 'function') return;
-  const peak = 0.35 + 0.65 * (DYN_AURA[dyn] ?? 0.4);
-  candle.animate([{ opacity: peak }, { opacity: peak * 0.28 }], { duration: 900, easing: 'ease-out', fill: 'forwards' });
-}
-
 function noteWordOnset(lineIdx, wordIdx, lateMs) {
   settleTier();
-  candlePulse(timeline.flatLines[lineIdx]?.words?.[wordIdx]?.dyn);
   if (wordIdx === 0) sampleFrames();
   if (lateMs === null) return;
   if (typeof window.__cantareProbe === 'function') window.__cantareProbe(lineIdx, wordIdx, lateMs);

@@ -19,7 +19,6 @@ const SHELL = [
   '/js/move-sheet.js', // „Przenieś moją aplikację…” sheet, loaded on tap
   '/js/carol-search.js', // conductor songbook search, loaded on first focus
 ];
-const VARIANTS = ['/v1', '/v2', '/v3'];
 const BYPASS = ['/cue.bin', '/cdn-cgi/', '/api/', '/ws', '/admin', '/js/admin', '/manifest.webmanifest', '/sw.js'];
 
 self.addEventListener('install', (event) => {
@@ -119,8 +118,7 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (req.mode === 'navigate') {
-    const key = VARIANTS.includes(path.replace(/\/$/, '')) ? path.replace(/\/$/, '') : SHELL_INDEX;
-    event.respondWith(shellPage(req, key));
+    event.respondWith(shellPage(req, SHELL_INDEX));
     return;
   }
 
