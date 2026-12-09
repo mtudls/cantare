@@ -269,7 +269,7 @@ export class InviteGraphStore {
    * credential changes. The old token stops working at once and is remembered as a hash (last 5), so the old
    * phone can be told calmly that it moved instead of being treated as a stranger.
    */
-  moveMember(node) {
+  moveMember(node, newToken = null) {
     const old = node.memberToken;
     if (old) {
       this._byMemberToken.delete(old);
@@ -277,7 +277,7 @@ export class InviteGraphStore {
       node.movedFrom = [h, ...(node.movedFrom || []).filter((x) => x !== h)].slice(0, 5);
       this._byMoved.set(h, node);
     }
-    node.memberToken = crypto.randomBytes(24).toString('hex');
+    node.memberToken = newToken || crypto.randomBytes(24).toString('hex');
     this._byMemberToken.set(node.memberToken, node);
     this._dirtyNodes.add(node.id);
     return node.memberToken;

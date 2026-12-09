@@ -3969,16 +3969,34 @@ function showMovedHere() {
   showGate('moved');
 }
 
+const MOVE_OUTBOX_KEY = 'cantare_move_outbox_v1';
 async function claimMove(token) {
   showGate('waiting', t('moved.wait'));
+  let memberToken = null;
+  try {
+    const o = JSON.parse(localStorage.getItem(MOVE_OUTBOX_KEY) || 'null');
+    if (o && o.token === token) memberToken = o.memberToken;
+  } catch {
+  }
+  if (!memberToken) {
+    memberToken = newMemberToken();
+    try {
+      localStorage.setItem(MOVE_OUTBOX_KEY, JSON.stringify({ token, memberToken }));
+    } catch {
+    }
+  }
   try {
     const res = await fetch('/api/transfer/claim', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token }),
+      body: JSON.stringify({ token, memberToken }),
       cache: 'no-store',
     });
     const data = await res.json().catch(() => ({}));
+    try {
+      localStorage.removeItem(MOVE_OUTBOX_KEY);
+    } catch {
+    }
     if (!res.ok || !data.memberToken) {
       cleanUrl();
       if (sync.memberToken) showGate('waiting', t('gate.wait.access'));

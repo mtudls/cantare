@@ -1666,17 +1666,42 @@ function showMovedHere() {
   showGate('moved');
 }
 
-/** New device: /m/<token> takes over the member (same node). Any identity this phone had is replaced. */
+/**
+ * New device: /m/<token> takes over the member (same node). Any identity this phone had is replaced. The new
+ * credential is made here and kept before the request, so a reload in the middle (the service worker taking
+ * control on a first visit reloads once) retries with it and lands on the same member.
+ */
+const MOVE_OUTBOX_KEY = 'cantare_move_outbox_v1';
 async function claimMove(token) {
   showGate('waiting', t('moved.wait'));
+  let memberToken = null;
+  try {
+    const o = JSON.parse(localStorage.getItem(MOVE_OUTBOX_KEY) || 'null');
+    if (o && o.token === token) memberToken = o.memberToken;
+  } catch {
+    // private mode: no retry after a reload, the claim still runs
+  }
+  if (!memberToken) {
+    memberToken = newMemberToken();
+    try {
+      localStorage.setItem(MOVE_OUTBOX_KEY, JSON.stringify({ token, memberToken }));
+    } catch {
+      // ignore
+    }
+  }
   try {
     const res = await fetch('/api/transfer/claim', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token }),
+      body: JSON.stringify({ token, memberToken }),
       cache: 'no-store',
     });
     const data = await res.json().catch(() => ({}));
+    try {
+      localStorage.removeItem(MOVE_OUTBOX_KEY);
+    } catch {
+      // ignore
+    }
     if (!res.ok || !data.memberToken) {
       cleanUrl();
       // A phone that already is a member (e.g. the new phone reopening a used link) simply stays itself.

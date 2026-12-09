@@ -509,13 +509,13 @@ function revokeAllConducting() {
  * closed; its token now answers "moved" on WS, /api/hb and /api/join. Conducting is NOT carried over: if this
  * member owns or holds it, it is revoked as by the admin (simplest safe option; the admin issues a new code).
  */
-function moveMemberToNewDevice(node) {
+function moveMemberToNewDevice(node, newToken = null) {
   const conducts =
     session.data.ownerMemberId === node.id ||
     (liveRoom.leaderWs && liveRoom.leaderWs._memberId === node.id) ||
     [...wss.clients].some((w) => w._isOwner && w._memberId === node.id);
   moveTickets.revokeMember(node.id);
-  graph.moveMember(node);
+  graph.moveMember(node, newToken);
   const old = memberSockets.get(node.id);
   if (old) {
     for (const w of [...old]) {
@@ -1038,6 +1038,13 @@ const server = http.createServer((req, res) => {
       .catch(() => null)
       .then((body) => {
         const t = typeof body?.token === 'string' && MOVE_TOKEN_RE.test(body.token) ? body.token : '';
+        // The new device makes its own credential and keeps it before asking (like /api/join), so a reload
+        // mid-request cannot lose the member: a retry with a credential that already landed gets the same answer.
+        const wanted = typeof body?.memberToken === 'string' && MEMBER_TOKEN_RE.test(body.memberToken) ? body.memberToken : null;
+        const landed = wanted ? graph.findByMemberToken(wanted) : null;
+        if (landed) {
+          return sendHttpJson(res, 200, { ok: true, memberToken: wanted, profile: graph.getMemberProfile(landed), activeRoomCode: SESSION_CODE });
+        }
         const memberId = t ? moveTickets.consume(t) : null;
         const node = memberId ? graph.findById(memberId) : null;
         if (!node) {
@@ -1047,7 +1054,7 @@ const server = http.createServer((req, res) => {
             message: 'Ten kod przeniesienia wygasł albo został już użyty. Otwórz go ponownie na starym urządzeniu.',
           });
         }
-        moveMemberToNewDevice(node);
+        moveMemberToNewDevice(node, wanted && !graph.isMovedToken(wanted) ? wanted : null);
         sendHttpJson(res, 200, {
           ok: true,
           memberToken: node.memberToken,

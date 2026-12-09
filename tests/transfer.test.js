@@ -117,6 +117,32 @@ test('T2 tokens: single use, newest only, expire, unknown member refused', async
   }
 });
 
+test('T2 claim is retry-safe: the new device keeps its own credential, a retry after a reload gets the same member', async () => {
+  const srv = await startServer({ ADMIN_KEY: KEY });
+  try {
+    const s = await singer(srv, 'Ola');
+    const token = (await mint(srv, s.memberToken)).body.token;
+    const mine = 'a'.repeat(48);
+    const first = await post(srv, '/api/transfer/claim', { token, memberToken: mine });
+    assert.equal(first.status, 200);
+    assert.equal(first.body.memberToken, mine);
+    assert.equal(first.body.profile.id, s.id);
+    const retry = await post(srv, '/api/transfer/claim', { token, memberToken: mine });
+    assert.equal(retry.status, 200, 'reload mid-request: same answer');
+    assert.equal(retry.body.profile.id, s.id);
+    const thief = await post(srv, '/api/transfer/claim', { token, memberToken: 'b'.repeat(48) });
+    assert.equal(thief.status, 404, 'a used token still opens nothing for anyone else');
+    // a moved (old) credential is never accepted as the new one
+    const t2 = (await mint(srv, mine)).body.token;
+    const back = await post(srv, '/api/transfer/claim', { token: t2, memberToken: s.memberToken });
+    assert.equal(back.status, 200);
+    assert.notEqual(back.body.memberToken, s.memberToken);
+    s.ws.close();
+  } finally {
+    await srv.stop();
+  }
+});
+
 test('T2 a conductor who moves does not carry conducting: it is revoked as by the admin', async () => {
   const srv = await startServer({ ADMIN_KEY: KEY });
   try {
