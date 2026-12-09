@@ -608,6 +608,7 @@ function adminSessionView() {
     epoch: d.conductorEpoch,
     participantCount: getParticipantCount(liveRoom),
     state: liveRoom.state,
+    serverTime: Date.now(),
   };
 }
 
@@ -1816,6 +1817,7 @@ wss.on('connection', (ws) => {
         seq,
         serverTime: now,
       });
+      if (room.isSession) broadcastAdminSession(); // ADMIN 0.17.5 Podgląd: the admin preview follows every state change
     }
   });
 
