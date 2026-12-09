@@ -110,6 +110,37 @@
         margin: 10px 0 0;
       }
 
+      /* Roles row (team/ROLES.md) */
+      .role-bar {
+        display: flex;
+        gap: 6px;
+        padding: 6px 10px;
+        background: #0b0e14;
+        border-bottom: 1px solid rgba(246, 241, 231, 0.08);
+      }
+      .role-btn {
+        flex: 1 1 0;
+        min-width: 0;
+        min-height: 56px;
+        padding: 0 4px;
+        border-radius: 14px;
+        border: 1px solid rgba(246, 241, 231, 0.16);
+        background: rgba(246, 241, 231, 0.05);
+        color: var(--muted);
+        font: inherit;
+        font-size: 0.86rem; /* „Prowadzący” must fit a third of 360 px */
+        font-weight: 600;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        cursor: pointer;
+      }
+      .role-btn[aria-current='true'] {
+        border-color: var(--gold);
+        background: rgba(244, 199, 107, 0.16);
+        color: var(--gold-bright);
+      }
+
       /* Dashboard Layout */
       .dash {
         display: flex;
@@ -422,15 +453,18 @@
     </div>
 
     <div id="dash-view" class="dash" hidden>
+      <!-- Roles (team/ROLES.md): the same row as in the singing app. „Admin” is this page. -->
+      <nav id="role-bar" class="role-bar" aria-label="Widok: admin, prowadzący albo uczestnik">
+        <button type="button" class="role-btn" data-role="admin" aria-current="true">Admin</button>
+        <button type="button" class="role-btn" data-role="conductor">Prowadzący</button>
+        <button type="button" class="role-btn" data-role="me">Uczestnik</button>
+      </nav>
       <header class="topbar">
         <div class="topbar-title">
           <h1>Drzewko zaproszeń Cantare</h1>
           <span id="live-status" class="live-pill">● Na żywo</span>
         </div>
         <div class="topbar-actions">
-          <a id="btn-enter-root" href="/" class="btn btn-gold">
-            ✦ Wejdź jako Założyciel (N-0001)
-          </a>
           <button type="button" id="btn-admin-phone" class="btn btn-ghost">Przejdź na telefon</button>
           <button type="button" id="btn-logout" class="btn btn-ghost">Wyloguj</button>
         </div>

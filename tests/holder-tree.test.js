@@ -99,7 +99,8 @@ test('G8: the mark is a ring plus the editable label „prowadzi”, in the name
   const js = await readFile(new URL('../public/js/admin.js', import.meta.url), 'utf8');
   assert.match(js, /holderMark\(r, diodes, esc\(t\('admin\.tree\.holder'\)\)/, 'same mark in both views, label escaped');
   assert.match(js, /msg\.holderConnected \? msg\.holderMemberId \|\| null : null/, 'only a connected holder is marked');
-  assert.doesNotMatch(js, /ownerMemberId/, 'no separate owner marking');
+  const draw = js.slice(js.indexOf('function renderGraph('), js.indexOf('// One delegated listener instead of one per node.'));
+  assert.ok(draw.length > 500 && !/ownerMemberId/.test(draw), 'no separate owner marking in the tree');
   const html = await readFile(new URL('../public/admin.html', import.meta.url), 'utf8');
   assert.equal((html.match(/id="legend-holder"/g) || []).length, 1, 'one legend line');
   assert.match(html, /\.holder-ring \{/);

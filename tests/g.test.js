@@ -121,6 +121,7 @@ test('G5 labels editor covers every default label key, guards pokój, lazy', asy
 test('G-fix root member token never travels in a URL', () => {
   const j = fs.readFileSync('public/js/admin.js', 'utf8');
   assert.doesNotMatch(j, /rootToken=/);
-  assert.match(j, /localStorage\.setItem\('carmen_member_token_v1'/);
+  assert.match(j, /const MEMBER_KEY = 'carmen_member_token_v1';/);
+  assert.match(j, /if \(!stored\(MEMBER_KEY\) && rootMemberToken\) localStorage\.setItem\(MEMBER_KEY, rootMemberToken\);/, 'through storage, and never over an existing account');
   assert.match(fs.readFileSync('public/js/sync.js', 'utf8'), /MEMBER_STORAGE_KEY = 'carmen_member_token_v1'/);
 });

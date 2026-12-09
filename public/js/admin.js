@@ -13,7 +13,6 @@ const loginForm = $('admin-login-form');
 const pinInput = $('admin-pin-input');
 const authErr = $('auth-err');
 const liveStatus = $('live-status');
-const btnEnterRoot = $('btn-enter-root');
 const btnAdminPhone = $('btn-admin-phone');
 const btnLogout = $('btn-logout');
 const phoneModal = $('phone-modal');
@@ -143,6 +142,7 @@ fetch('/api/config')
     setLabelOverrides(cfg.labels);
     showHolderLegend();
     applyPhoneLabel();
+    drawRoles();
     if (lastGraph) renderGraph(lastGraph);
   })
   .catch(() => {});
@@ -343,6 +343,8 @@ function connectAdminWs() {
     }
 
     if (msg.type === 'admin_session') {
+      // this device conducts if its account owns the conducting and has not lent it (its page may be closed right now)
+      conductingMemberId = msg.holder === 'owner' ? msg.ownerMemberId || null : null;
       const next = msg.holderConnected ? msg.holderMemberId || null : null;
       if (next !== holderId) {
         holderId = next;
@@ -359,7 +361,7 @@ function connectAdminWs() {
       if (msg.rootMemberToken) {
         // Hand the root token over through same-origin localStorage, never in a URL (access logs).
         rootMemberToken = msg.rootMemberToken;
-        btnEnterRoot.href = '/';
+        drawRoles();
       }
       if (msg.announcement && announcementInput) {
         savedAnnouncement = msg.announcement.text || '';
@@ -427,13 +429,47 @@ loginForm.addEventListener('submit', async (e) => {
   }
 });
 
+// ==================== ROLES (team/ROLES.md): „Admin” · „Prowadzący” · „<imię>” ====================
+// „Admin” is this page. „Prowadzący”: a device that conducts goes to its controls; otherwise to „Przejmij
+// prowadzenie” on Kolędowanie (two taps there; this field never takes over by itself). The name: the regular
+// participant view. A browser that never joined uses the founder account, as „Wejdź jako Założyciel” did.
+let conductingMemberId = null; // the account that owns the conducting and has not lent it (admin_session)
 let rootMemberToken = null;
-btnEnterRoot.addEventListener('click', () => {
-  if (!rootMemberToken) return;
+const MEMBER_KEY = 'carmen_member_token_v1'; // sync.js MEMBER_STORAGE_KEY
+const stored = (k) => {
   try {
-    localStorage.setItem('carmen_member_token_v1', rootMemberToken); // sync.js MEMBER_STORAGE_KEY
+    return localStorage.getItem(k);
   } catch {
-    /* private mode: the link still opens the app */
+    return null;
+  }
+};
+function drawRoles() {
+  const me = document.querySelector('#role-bar [data-role="me"]');
+  if (!me) return;
+  document.querySelector('#role-bar [data-role="admin"]').textContent = t('roles.admin');
+  document.querySelector('#role-bar [data-role="conductor"]').textContent = t('roles.conductor');
+  me.textContent = stored(MEMBER_KEY) ? stored('cantare_member_name_v1') || t('roles.me') : rootMemberToken ? 'Założyciel' : t('roles.me');
+}
+drawRoles();
+function goToApp(viewSinger) {
+  try {
+    if (!stored(MEMBER_KEY) && rootMemberToken) localStorage.setItem(MEMBER_KEY, rootMemberToken); // never overwrites an account
+    if (viewSinger) sessionStorage.setItem('cantare_view_singer_v1', '1');
+    else sessionStorage.removeItem('cantare_view_singer_v1');
+  } catch {
+    /* private mode: the app opens at its gate */
+  }
+  window.location.assign('/');
+}
+document.getElementById('role-bar')?.addEventListener('click', (e) => {
+  const role = e.target.closest('.role-btn')?.dataset.role;
+  if (role === 'me') {
+    goToApp(true);
+  } else if (role === 'conductor') {
+    const mine = conductingMemberId && conductingMemberId === stored('cantare_member_id_v1');
+    if (mine) return goToApp(false); // this device's account conducts: its controls
+    showTab('session');
+    setTimeout(() => document.getElementById('ss-take')?.scrollIntoView({ block: 'center' }), 400);
   }
 });
 
