@@ -146,7 +146,10 @@ try {
   b = await take(P);
   check('one tap: „Na pewno? Stuknij jeszcze raz”, danger colour, same size, nothing sent', b.text === 'Na pewno? Stuknij jeszcze raz' && b.confirm && b.h === lay.take.height && (await P.ev('window.__tk')) === 0, `${b.text} ${b.h}`);
   await P.shot('a175-phone-armed');
-  await P.ev(`document.getElementById('ss-take').click()`); await sleep(50);
+  // A gloved double tap: both taps in the page, 50 ms apart (a screenshot in between can take longer than 300 ms).
+  await sleep(3200); // the armed state from above resets first
+  await P.ev(`(()=>{const b=document.getElementById('ss-take'); b.click(); setTimeout(()=>b.click(), 50);})()`);
+  await sleep(150);
   check('second tap inside 300 ms does not confirm', (await P.ev('window.__tk')) === 0 && (await take(P)).confirm);
   await sleep(3200);
   b = await take(P);
