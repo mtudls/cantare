@@ -32,3 +32,6 @@ b = YES: „Zakończ kolędowanie” stops a playing song for everyone at the sa
 
 ## Owner (17:0x): "go with Original Spelling"
 Łk 2,14 keeps „dobrej wolej” (no grammar change). Whether to drop the spelling modernisation altogether (é, Józeph, Bethlehem…) has been asked; until he answers, it stays as built.
+
+## Owner (17:1x), his words: "Tak, cytujemy źródła wiernie, zgodnie z oryginalną pisownią."
+The Gospel passages use the EXACT Wikisource text of Wujek 1923 with ORIGINAL spelling (é, Józeph, Nazareth, Bethlehem, mirrhę, Marya, -em/-emi, wolej…). Drop the spelling-change table entirely; the test compares byte-for-byte with the recorded revisions. The reference line stays as is.
