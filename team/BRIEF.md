@@ -1,5 +1,11 @@
 # Cantare: team brief (read fully before doing anything)
 
+## STANDING OWNER RULE (09 Dec, 15:15 UTC): no voids
+His words: "Generalnie użytkownik nie powinien trafiać w jakąś pustkę."
+
+Every entry path shows a clear, friendly next step, never a blank or dead screen. Where possible it offers a recovery action. Fable gates on this rule too.
+
+
 ## STANDING OWNER RULE (09 Dec, 09:16 UTC) — read first
 His words: "zasada na przyszłość: żeby coś dodać, musi istnieć potrzeba, efekt pożądany. Pytaj przed dodaniem czegoś kolejny raz."
 - Nothing gets added without a real need and a clear desired effect.
