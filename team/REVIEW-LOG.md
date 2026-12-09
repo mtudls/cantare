@@ -492,3 +492,22 @@ Clean export of a2de44f: npm test 109/109, bundle fresh.
   - that the installed app really has separate storage;
   - `navigator.standalone`;
   - the share-sheet glyph in the hint.
+
+## hotfix OK 5dd472d (opus; branch hotfix-ios-install, IOS3 b09e5da, IOS4 53b8a5b, bump 5dd472d)
+- Both items from b9de161 are fixed:
+  1. At bootstrap a non-standalone page drops `?a=` before anything else. WebKit: the friend's address is `/q/<qr>` and their manifest starts at the root.
+  2. Install claims are persisted as sha256 → {memberId, exp} in session.json (no raw token; tested across a server restart), one per member, pruned.
+- Clean export of 5dd472d: npm test 110/110, bundle fresh.
+- tests/e2e/ios-webkit.mjs all OK (28 checks), run under my own container `cantare-opus-webkit` (Playwright v1.49.1 WebKit, iPhone 13 profile):
+  - the installed app is the same member with no new node, and Safari stays Ola;
+  - a used, expired or unknown claim gives a calm name gate, never the locked gate, and is rooted under Ola;
+  - „Udostępnij” and the Safari page address are personal, never the root.
+- The scope additions from neon's VOIDS.md (the how-to-join sentence on the error gate; `leaveRemovedCarol` returns the session to Cicha noc, stopped, when the selected carol is hidden or deleted) are within the owner's „nie powinien trafiać w pustkę” and correct. Note: hiding the carol that is being sung stops it for everyone, which is the right outcome for a removed carol.
+- **Follow-up required before the big event (not blocking this hotfix):** the claims ride inside session.json, which is fully re-serialised on every `session.changed()` (every conductor action, every new claim).
+  - Measured (node, srv001): 10k claims = 1.1 MB, 7.5 ms per save; 50k claims = 5.5 MB, 35 ms per save, on the one event loop.
+  - In an Orszak join storm (iPhone members minting claims on their first load) that blocks the server for tens of ms, back to back.
+  - Fix later: own file or the graph journal, with batched writes. Fine for today's group sizes.
+- Real-iPhone only:
+  - whether „Do ekranu początkowego” takes the manifest `start_url` (and re-reads the href set after load) or the page URL — either works now, because both carry the claim;
+  - the separate storage of the installed app;
+  - the real share glyph.
