@@ -408,3 +408,18 @@ Reviewed AQ1 e16c3be (neon, base), AQ3 ba5d8f4, AQ4 c4ae0a2, UX1 21e94e5, UX2 60
 - Now: `renderInstall()` in app.js drives three copies (waiting screen, above #follower-dock, above #reclaim-dock). Stage copies sit in `.stage-install` (position absolute, bottom 100% of the dock): no layout. Shown on the stage only when not holding, not mid-song (isMidSong) and, in Dyrygent mode, the carol not begun. Called on every incoming state, every second, and on the install events.
 - Android: shown after beforeinstallprompt (preventDefault kept), tap → prompt() once. iOS (UA or iPadOS touch Mac): hint „Aby zainstalować: stuknij Udostępnij, potem „Do ekranu początkowego”.” with ✕, remembered in localStorage. Hidden when display-mode standalone / navigator.standalone / appinstalled. Not on the conductor's screen.
 - tests/e2e/install.mjs (container cantare-install-e2e, port 9338): all OK; pill gone 2 ms after the play press, geometry identical with and without it.
+
+## U24 OK 96fd0a5 (opus)
+- Commits: fae5781 (client), 4673ae4 (tests), 96fd0a5 (bump; package.json only).
+- Cause confirmed: the pill lived only on the waiting screen, and iOS had nothing. Chrome itself reports no installability errors for `/` (CDP `Page.getInstallabilityErrors`, empty), so the manifest, icons and SW are fine.
+- **Code OK:**
+  - `renderInstall()` runs on every state change and on the 1 s status tick. On the stage it shows only when not holding, not mid-song (countdown included) and, in Dyrygent mode, before the carol has begun.
+  - Both stage copies (singer dock and owner reclaim dock) are absolutely placed, so there is no layout change.
+  - The prompt is used once and cleared before `prompt()`. `appinstalled` and standalone hide it. The iOS ✕ is stored in localStorage. Labels are editable.
+- Clean export of 96fd0a5: npm test 105/105, bundle fresh. tests/e2e/install.mjs all OK (24 checks), run under my own container `cantare-opus-install` on port 9344:
+  - header, lyric area, line and dock identical with and without the pill, also mid-song;
+  - pill gone 7 ms after play;
+  - 56 px targets; the iPhone hint stays dismissed after a reload.
+- The between-songs screenshot shows the pill above the footer, clear of the lyrics.
+- Note (not blocking): the beforeinstallprompt listener is in the shell bundle. The dynamically inserted bundle delays the load event, so it should be registered before Chrome fires. Headless Chrome never fires the event, so this timing is not testable here; check it on a real Android phone.
+- Not covered: a real Android prompt, iOS Safari.
