@@ -1446,7 +1446,7 @@ const DEFAULT_LABELS = {
   'moved.title': 'Aplikacja przeniesiona na inne urządzenie',
   'moved.hint': 'Aby śpiewać znowu na tym telefonie, zeskanuj kod QR zaproszenia od kogoś ze środka.',
   'moved.wait': 'Przenoszę aplikację na to urządzenie…',
-  'moved.invalid': 'Ten kod przeniesienia wygasł albo został już użyty. Otwórz go ponownie na poprzednim urządzeniu.',
+  'moved.invalid': 'Ten kod przeniesienia wygasł albo został już użyty.',
   'gate.error.title': 'Nie udało się wejść',
   'gate.error.default': 'Link zaproszenia jest nieprawidłowy.',
   'gate.error.back': 'Wróć',
@@ -4136,9 +4136,10 @@ function clearOutbox() {
   }
 }
 
+const MOVE_UI_SHOWN = false;
 const moveLinks = Array.from(document.querySelectorAll('[data-move-app]'));
 function updateMoveLinks() {
-  const off = !memberProfile || memberProfile.provisional;
+  const off = !MOVE_UI_SHOWN || !memberProfile || memberProfile.provisional;
   for (const b of moveLinks) b.hidden = off;
   if (roomState.isPlaying) {
     const sheet = document.querySelector('.move-sheet');
@@ -4146,7 +4147,7 @@ function updateMoveLinks() {
   }
 }
 function openMoveApp() {
-  if (!sync.memberToken || !memberProfile || memberProfile.provisional) return;
+  if (!MOVE_UI_SHOWN || !sync.memberToken || !memberProfile || memberProfile.provisional) return;
   import('./move-sheet.js')
     .then((m) => m.openMoveSheet({ memberToken: sync.memberToken, t, toast: showToast }))
     .then((r) => {

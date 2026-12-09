@@ -1770,10 +1770,14 @@ function clearOutbox() {
 // ==================== DEVICE MOVE (REQ-transfer) ====================
 // The discreet „Przenieś moją aplikację…” link: on the waiting screen only (owner, item 6: not on the singing screen).
 // Its sheet loads on the first tap.
+// Owner 16:18 (09 Dec): „W ogóle ten komunikat jest mylący. Możemy na razie nie pokazywać tej funkcji.” The link is
+// hidden everywhere. The code, /m/ links and the endpoints stay (the iPhone install claim shares the mechanism);
+// flip this to show it again.
+const MOVE_UI_SHOWN = false;
 const moveLinks = Array.from(document.querySelectorAll('[data-move-app]'));
 /** Shown to a real member. The sheet never stays over the singing screen once a carol plays. */
 function updateMoveLinks() {
-  const off = !memberProfile || memberProfile.provisional;
+  const off = !MOVE_UI_SHOWN || !memberProfile || memberProfile.provisional;
   for (const b of moveLinks) b.hidden = off;
   if (roomState.isPlaying) {
     const sheet = document.querySelector('.move-sheet');
@@ -1781,7 +1785,7 @@ function updateMoveLinks() {
   }
 }
 function openMoveApp() {
-  if (!sync.memberToken || !memberProfile || memberProfile.provisional) return;
+  if (!MOVE_UI_SHOWN || !sync.memberToken || !memberProfile || memberProfile.provisional) return;
   import('./move-sheet.js')
     .then((m) => m.openMoveSheet({ memberToken: sync.memberToken, t, toast: showToast }))
     .then((r) => {

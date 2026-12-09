@@ -73,6 +73,7 @@ try {
   check('Safari: install hint with the share glyph, says the app opens with your account', (await vis(S, HINT)) && (await vis(S, HINT + ' svg.ios-share')) && /Do ekranu początkowego.*Aplikacja otworzy się z Twoim kontem/.test(await txt(S, HINT)), (await txt(S, HINT)).replace(/\s+/g, ' ').trim());
   const hb = await S.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left, r.right, innerWidth]; }, HINT);
   check('Safari: the hint fits the screen', hb[0] >= 0 && hb[1] <= hb[2], hb.map(Math.round).join(','));
+  check('Safari: nothing offers to move the app (owner 16:18)', !(await vis(S, '[data-move-app]')) && !/Przenieś moją aplikację/.test(await S.evaluate(() => [...document.querySelectorAll('button, a')].filter((e) => e.getClientRects().length).map((e) => e.textContent).join(' | '))));
   await shot(S, 'safari-stage-hint');
 
   // ---- 3. everything shared from Safari is personal ----

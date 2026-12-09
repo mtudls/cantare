@@ -180,7 +180,7 @@ try {
   await sleep(2500);
   check('waiting screen shown', await vis(S, '#wait-view'));
   check('waiting screen: share symbol top-right', (await vis(S, WAIT_BTN)) && (await box(S, WAIT_BTN)).r > 330 && (await box(S, WAIT_BTN)).y < 70);
-  check('waiting screen: the device-move link is still there, separate', await vis(S, '#wait-view [data-move-app]'));
+  check('waiting screen: the device-move link is not shown (owner 16:18)', !(await vis(S, '#wait-view [data-move-app]')));
   await shot(S, 'waiting-screen');
   await tap(S, WAIT_BTN); await sleep(600);
   let d2 = ''; try { d2 = decodeQrSvg(await S.ev(`document.querySelector('#share-qr-box svg').outerHTML`)); } catch {}

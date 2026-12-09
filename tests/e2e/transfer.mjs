@@ -60,20 +60,19 @@ await A.ev(`document.getElementById('gate-name-input').value='Kasia'`); await A.
 const n0 = await nodes();
 const idA = await A.ev(`document.getElementById('wait-member').textContent`);
 check('old phone: singer on the waiting screen', JSON.parse(await A.state()).wait, idA);
-check('discreet link visible on the waiting screen', await vis(A, '#wait-view [data-move-app]'));
+// Owner 16:18: the „Przenieś moją aplikację…” link is hidden everywhere. The mechanism stays: links are minted here
+// the way the sheet did (POST /api/transfer with this phone's member token).
+check('move link NOT shown on the waiting screen', !(await vis(A, '#wait-view [data-move-app]')));
 check('no move link on the singing screen', !(await A.ev(`!!document.querySelector('#stage-view [data-move-app]')`)));
+check('nothing on the page offers to move the app', !/Przenieś moją aplikację/.test(await A.ev(`[...document.querySelectorAll('button, a')].filter((e) => e.getClientRects().length).map((e) => e.textContent).join(' | ')`)));
 check('no 12-letter key anywhere', !(await A.ev(`document.body.innerText`)).match(/[A-Z]{4}-[A-Z]{4}-[A-Z]{4}|Klucz konta/));
-check('link is a 48 px touch target', (await A.ev(`document.querySelector('#wait-view [data-move-app]').getBoundingClientRect().height`)) >= 48);
-log('sheet loaded before tap', await A.ev(`performance.getEntriesByType('resource').some(r=>r.name.includes('move-sheet'))`));
-log('tap', await A.click('#wait-view [data-move-app]')); await sleep(800);
-check('sheet open with a QR code', await vis(A, '.move-sheet') && (await A.ev(`!!document.querySelector('.move-sheet .move-qr svg')`)));
-const url1 = await A.ev(`document.querySelector('.move-sheet .move-link-url').textContent`);
-check('link is /m/<token> on this origin', url1.startsWith(srv.base + '/m/'), url1);
-await A.shot('50-move-sheet');
-await A.click('.move-sheet .icon-btn'); await sleep(200);
-await A.click('#wait-view [data-move-app]'); await sleep(800);
-const url2 = await A.ev(`document.querySelector('.move-sheet .move-link-url').textContent`);
-check('reopening makes a new link', url2 !== url1 && url2.startsWith(srv.base + '/m/'));
+check('the sheet code is not loaded', !(await A.ev(`performance.getEntriesByType('resource').some(r=>r.name.includes('move-sheet'))`)));
+await A.shot('50-waiting-no-move-link');
+const mint = async () => `${srv.base}${(await (await fetch(srv.base + '/api/transfer', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ memberToken: await A.ev(`localStorage.getItem('carmen_member_token_v1')`) }) })).json()).path}`;
+const url1 = await mint();
+check('link is /m/<token> on this origin', url1.startsWith(srv.base + '/m/'), url1.replace(/\/m\/.*/, '/m/…'));
+const url2 = await mint();
+check('a new link replaces the old one', url2 !== url1 && url2.startsWith(srv.base + '/m/'));
 
 const B = await page('new-phone');
 await B.go(new URL(url1).pathname); await sleep(800);

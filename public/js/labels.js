@@ -33,7 +33,7 @@ export const DEFAULT_LABELS = {
   'moved.title': 'Aplikacja przeniesiona na inne urządzenie',
   'moved.hint': 'Aby śpiewać znowu na tym telefonie, zeskanuj kod QR zaproszenia od kogoś ze środka.',
   'moved.wait': 'Przenoszę aplikację na to urządzenie…',
-  'moved.invalid': 'Ten kod przeniesienia wygasł albo został już użyty. Otwórz go ponownie na poprzednim urządzeniu.',
+  'moved.invalid': 'Ten kod przeniesienia wygasł albo został już użyty.',
   'gate.error.title': 'Nie udało się wejść',
   'gate.error.default': 'Link zaproszenia jest nieprawidłowy.',
   'gate.error.back': 'Wróć',

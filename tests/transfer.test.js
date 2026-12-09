@@ -256,6 +256,13 @@ test('T4 the move sheet loads on demand; the key is gone from the singer path', 
   assert(/<main id="wait-view"[\s\S]*data-move-app[\s\S]*<\/main>\s*<!-- =+ STAGE VIEW/.test(html), 'link sits in the waiting view');
   const { DEFAULT_LABELS } = await import('../public/js/labels.js');
   assert.equal(DEFAULT_LABELS['move.open'], 'Przenieś moją aplikację na inne urządzenie');
+  // Owner 16:18: the link is hidden everywhere for now; the code and /m/ links stay.
+  const app = read('public/js/app.js');
+  assert.match(app, /const MOVE_UI_SHOWN = false;/);
+  assert.match(app, /const off = !MOVE_UI_SHOWN \|\| !memberProfile \|\| memberProfile\.provisional;/);
+  assert.match(app, /if \(!MOVE_UI_SHOWN \|\| !sync\.memberToken/);
+  assert.match(html, /data-move-app hidden/, 'starts hidden in the markup');
+  assert.equal(DEFAULT_LABELS['moved.invalid'], 'Ten kod przeniesienia wygasł albo został już użyty.', 'no advice to reopen a sheet that is not shown');
   assert.equal(DEFAULT_LABELS['moved.title'], 'Aplikacja przeniesiona na inne urządzenie');
   const all = Object.entries(DEFAULT_LABELS).filter(([k]) => /^moved?\./.test(k)).map(([, v]) => v).join(' ');
   assert(!/pok[oó]j/i.test(all));
