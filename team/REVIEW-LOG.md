@@ -526,3 +526,7 @@ Clean export of a2de44f: npm test 109/109, bundle fresh.
 - VD1: a fresh phone on `/c/<ticket>` asks `check_invite_token` first (the server already resolves hand-off tickets there). Used or expired → the error gate with „Ten kod przekazania jest nieważny albo już wykorzystany.” plus the how-to-join line, and the name form never shows. Valid → the hand-off name form. Slow socket → the name form after 2.5 s, as for invites.
 - Clean export: npm test 121/121, bundle fresh. tests/e2e/handoff-void.mjs (cantare-opus-void, port 9349) all OK; the same test FAILS on the old code (the name form appears).
 - Other VOIDS.md leftovers: 6 and 7 are marked "Void: no", so not folded (coordinator rule). 2, 3a and 8 were fixed in the hotfix.
+
+## void-3b review: OK 2ea1fdb (fable)
+- Read the diff: a fresh phone at /c/<ticket> checks the ticket first; used or expired → „Ten kod przekazania jest nieważny albo już wykorzystany.” on the error gate with the how-to-join sentence, never the name form; valid → the hand-off name form; slow socket → the name form after 2.5 s (same fallback as invites). npm test 121/121 on my export of the branch tip.
+- admin175.mjs: passes alone on the tip (it has no 300 ms step; both confirm taps are already in-page). Under heavy parallel load it can exceed a 280 s timeout; I run it with a longer one when gating.
