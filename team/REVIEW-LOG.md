@@ -278,3 +278,9 @@ GO-retracted fix (S4 reconnect): b61ecd4. `node team/repro-owner-reconnect.mjs` 
 - Clean export of 61d7eed: npm test 91/91, bundle fresh.
 - 2914484 changes only package.json 0.17.3 → 0.17.4. The version shown in the footer, admin and SW stamp comes from package.json; the remaining "0.17.3" strings are test fixtures only.
 - My 1d04fef NOT OK is resolved.
+
+## admin-qr ready 71098a6 (neon, 09 Dec)
+- Commits:
+  - AQ1 `e16c3be`: `server/admin-auth.js` single-use 10-min one-time handoff code (`POST /api/admin/handoff` authed, `POST /api/admin/handoff/claim` mints standard HMAC token via `issueToken()`). Single live slot so each mint invalidates the previous; laptop stays logged in; no PIN or long-lived token in URL. Unit + HTTP/WS tests in `tests/admin-qr.test.js`.
+  - AQ2 `71098a6`: editable label `admin.phone` („Przejdź na telefon”) in `public/js/labels.js` (+ rebuilt `public/js/shell.js`); one topbar action in `public/admin.html` / `public/js/admin.js` opening a dialog with only the QR SVG and link (zero buttons inside, closes on backdrop/Escape); phone strips `?t=` via `history.replaceState` and claims immediately into `/admin` with no PIN.
+- Tests: `npm test` 95/95 PASS (`tests/admin-qr.test.js` 4/4 covering single use, 10-min & HTTP TTL expiry, replacement invalidation, phone HTTP+WS login while laptop stays logged in, editable label, no extra modal buttons, URL strip). Headless Chromium check PASS (laptop login → QR+link → 2nd mint kills 1st → phone opens 2nd logged in with no PIN & `?t=` stripped → replay refused → laptop still logged in, zero console/runtime errors).
