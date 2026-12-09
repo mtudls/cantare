@@ -235,3 +235,10 @@ Changes:
 
 The before p50/p95 were measured on a shorter run (one cold pass). The after numbers come from 3 passes that include the warm-up and the snippet rows. The max is noisy: four runs gave 17.5, 19.4, 20.0 and 28.9 ms. No debounce is used, because each keystroke is cheap enough to run immediately.
 
+
+## T5 transfer: singer-path size (opus) — 2026-12-09, brotli q11 of index.html + shell.js + styles.css
+| | Before `e7da48f` | After (`89e39a4` working tree) | Budget |
+|---|---:|---:|---|
+| Singer path, brotli | 41,213 B | 41,668 B (**+455 B**) | ≤ +1 KB |
+| `move-sheet.js` (lazy, loaded on tap, precached by the SW) | — | 1,290 B | off the first-lyric path |
+The 12-letter key removal pays for most of the new link, the moved screen and the claim route. The after figure also contains U20 (one status dot, swept into `89e39a4`).

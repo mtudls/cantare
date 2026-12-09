@@ -18,3 +18,9 @@ On Free, BFM cannot be skipped by any rule. It would challenge cue polls and bre
 A strict 2 s worst case is impossible with Cloudflare's 1 s minimum edge TTL plus tower RTT. Dyrygent line taps at 100k arrive 1–2 s late, so we recommend Z rytmem for Orszak.
 
 ## Q4: May the singer waiting screen (before the start time) show the personal QR and transfer key as plain content (no buttons)?
+
+## Q-T1 (opus, transfer): placement and two small options left out (BRIEF rule)
+- **Built (please confirm):** the link sits in the singer footer. On the waiting screen it is always there. On the stage it appears in the singer dock only between songs and is hidden while a carol plays. Reason: during a live kolędowanie singers stay on the stage and never see the waiting screen.
+- **Not built, ask first:**
+  1. A copy of the link in the conductor's „Udostępnij zaproszenie” sheet. Today a conductor sees the link only on the waiting screen.
+  2. Keep the „Aplikacja przeniesiona…” screen after the old phone reloads. Today a reload shows the normal invite gate („Wstęp przez link zaproszenia…”), which says the same thing: scan an invite.
