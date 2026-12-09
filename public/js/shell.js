@@ -1642,6 +1642,14 @@ function locate(timeline, state, nowMs, leadBeats = 0) {
   return { beat, lineIdx, wordIdx, countdown: Boolean(state.isPlaying && beat < 0) };
 }
 
+function countdownAt(state, nowMs, leadMs) {
+  const startMs = state.startedAtServerMs + (-state.startBeat * 60000) / (state.bpm * state.tempoScale);
+  const count = Math.ceil((startMs - nowMs) / 1000);
+  const fits = Math.min(3, Math.floor((Number(leadMs) || 0) / 1000));
+  if (count >= 1 && count <= fits) return { label: String(count), nextMs: startMs - (count - 1) * 1000 };
+  return { label: '·', nextMs: count > fits ? startMs - fits * 1000 : startMs };
+}
+
 const LIT_SCALE = { pp: 1.01, p: 1.03, mp: 1.05, mf: 1.08, f: 1.12, ff: 1.16 }; // = styles.css scales
 const LIT_OVERHANG_EM = 0.05;
 function litFit(restW, litW, scale, emPx) {
@@ -2591,7 +2599,7 @@ let pendingHandoffTicket = null;
 let sessionJoined = false;
 let isOwner = false; // this phone may reclaim the baton
 let holding = false; // this phone conducts right now
-let schedule = { startAt: null, endAt: null, leadMs: 2500 };
+let schedule = { startAt: null, endAt: null, leadMs: 3500, effectiveLeadMs: 3500 };
 
 let lastStateSyncAt = null;
 let lastManualStepAt = 0;
@@ -3178,7 +3186,7 @@ function applyConfig(cfg) {
   if ('announcement' in cfg) {
     renderAnnouncement(typeof cfg.announcement === 'string' ? cfg.announcement : cfg.announcement?.text);
   }
-  for (const k of ['startAt', 'endAt', 'leadMs']) {
+  for (const k of ['startAt', 'endAt', 'leadMs', 'effectiveLeadMs']) {
     if (k in cfg) schedule[k] = cfg[k];
   }
   if (cfg.pack && cfg.pack.ver !== packVer) setTimeout(() => loadPack(cfg.pack), currentCarol.pending ? 0 : 1500);
@@ -3611,11 +3619,10 @@ function renderAuto(nowMs) {
   }
 
   if (playing && beat < 0) {
-    const count = Math.max(1, Math.ceil(-beat));
-    const label = count > 3 ? '·' : String(count); // a long lead waits quietly, then 3-2-1 in tempo
+    const { label, nextMs } = countdownAt(roomState, nowMs + EARLY_MS, schedule.effectiveLeadMs ?? schedule.leadMs);
     if (countdownNumber.textContent !== label) countdownNumber.textContent = label;
     setHidden(countdownOverlay, false);
-    wake(Math.floor(beat) + 1);
+    wake(rawBeat + (nextMs - nowMs) * beatsPerMs);
   } else {
     setHidden(countdownOverlay, true);
   }

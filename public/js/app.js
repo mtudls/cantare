@@ -1,7 +1,7 @@
 import { CAROLS, buildSongTimeline } from './carols.js';
 import { SyncClient } from './sync.js';
 import { t, applyLabels, setLabelOverrides } from './labels.js';
-import { beatAt, isArmed, lineIndexAt, LIT_SCALE, litFit } from './playhead.js';
+import { beatAt, isArmed, lineIndexAt, LIT_SCALE, litFit, countdownAt } from './playhead.js';
 
 const APP_VERSION = document.documentElement.dataset.ver || '0.0.0';
 const APP_BUILD = document.documentElement.dataset.build || '';
@@ -197,7 +197,7 @@ let pendingHandoffTicket = null;
 let sessionJoined = false;
 let isOwner = false; // this phone may reclaim the baton
 let holding = false; // this phone conducts right now
-let schedule = { startAt: null, endAt: null, leadMs: 2500 };
+let schedule = { startAt: null, endAt: null, leadMs: 3500, effectiveLeadMs: 3500 };
 
 let lastStateSyncAt = null;
 let lastManualStepAt = 0;
@@ -810,7 +810,7 @@ function applyConfig(cfg) {
   if ('announcement' in cfg) {
     renderAnnouncement(typeof cfg.announcement === 'string' ? cfg.announcement : cfg.announcement?.text);
   }
-  for (const k of ['startAt', 'endAt', 'leadMs']) {
+  for (const k of ['startAt', 'endAt', 'leadMs', 'effectiveLeadMs']) {
     if (k in cfg) schedule[k] = cfg[k];
   }
   // The pack is not needed to show the first lyric, so it waits until the shell has settled.
@@ -1273,11 +1273,10 @@ function renderAuto(nowMs) {
   }
 
   if (playing && beat < 0) {
-    const count = Math.max(1, Math.ceil(-beat));
-    const label = count > 3 ? '·' : String(count); // a long lead waits quietly, then 3-2-1 in tempo
+    const { label, nextMs } = countdownAt(roomState, nowMs + EARLY_MS, schedule.effectiveLeadMs ?? schedule.leadMs);
     if (countdownNumber.textContent !== label) countdownNumber.textContent = label;
     setHidden(countdownOverlay, false);
-    wake(Math.floor(beat) + 1);
+    wake(rawBeat + (nextMs - nowMs) * beatsPerMs);
   } else {
     setHidden(countdownOverlay, true);
   }

@@ -49,6 +49,21 @@ export function locate(timeline, state, nowMs, leadBeats = 0) {
   return { beat, lineIdx, wordIdx, countdown: Boolean(state.isPlaying && beat < 0) };
 }
 
+/**
+ * The 3-2-1 overlay (owner 09 Dec 12:41): one digit per wall-clock second, anchored to the song start (beat 0) on
+ * the shared clock: "3" from start-3 s, "2" from start-2 s, "1" from start-1 s until the start. A digit whose whole
+ * second does not fit inside the lead (start - leadMs = the press) is not shown; before the first digit, "·".
+ * Call only while a start from the top is counting in (playing, beat < 0).
+ * @returns {{label:string, nextMs:number}} nextMs = server time the label changes next
+ */
+export function countdownAt(state, nowMs, leadMs) {
+  const startMs = state.startedAtServerMs + (-state.startBeat * 60000) / (state.bpm * state.tempoScale);
+  const count = Math.ceil((startMs - nowMs) / 1000);
+  const fits = Math.min(3, Math.floor((Number(leadMs) || 0) / 1000));
+  if (count >= 1 && count <= fits) return { label: String(count), nextMs: startMs - (count - 1) * 1000 };
+  return { label: '·', nextMs: count > fits ? startMs - fits * 1000 : startMs };
+}
+
 // Lit-word fit (see app.js fitLitWords). Pure, so node tests can check it.
 export const LIT_SCALE = { pp: 1.01, p: 1.03, mp: 1.05, mf: 1.08, f: 1.12, ff: 1.16 }; // = styles.css scales
 export const LIT_OVERHANG_EM = 0.05;
