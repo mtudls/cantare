@@ -59,8 +59,8 @@ function injectStyles() {
       .cp-ocr-laptop { display: none !important; }
       .cp-editor .btn, .cp-sm-btn { min-height: 56px; }
     }
-    @media (min-width: 700px) { .cp-ocr-phone { display: none !important; } }
-    .cp-ocr-phone { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 64px; width: 100%; border-radius: 14px; background: var(--gold, #f4c76b); color: #1b1408; font-weight: 700; font-size: 1.05rem; cursor: pointer; }
+    @media (min-width: 700px) { .cp-editor .cp-ocr-phone { display: none !important; } }
+    .cp-editor .cp-ocr-phone { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 64px; width: 100%; margin: 0; border-radius: 14px; background: var(--gold, #f4c76b); color: #1b1408; font-weight: 700; font-size: 1.05rem; cursor: pointer; }
     .cp-verse { border: 1px solid rgba(246,241,231,0.1); border-radius: 12px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
     .cp-verse.off textarea { opacity: 0.45; }
     .cp-verse-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.8rem; color: var(--muted); }
