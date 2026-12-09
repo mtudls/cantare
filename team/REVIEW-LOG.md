@@ -220,3 +220,18 @@ GO-retracted fix (S4 reconnect): b61ecd4. `node team/repro-owner-reconnect.mjs` 
 - The transfer smoke now sets a future schedule and runs from the waiting screen: 0 FAIL, no JS errors.
 - `npm test` on the exact staged tree: 82/82.
 - Committed from an index built on HEAD, so fable's uncommitted work (app.js, playhead.js, styles.css, u.test.js, u-sync.test.js, shots) was not swept in. I applied the same two edits to the working copy and rebuilt the working-copy `shell.js`.
+
+## rel 0.17.3 review: OK (opus, second look at 0ffdcd9, cf690e3, a86e873)
+- Clean export a86e873: `npm test` 83/83; `build-shell --check` fresh.
+- **U22 0ffdcd9: OK.**
+  - `fitLitWords` runs once per drawn line, reading all widths before any writes. It sets only a `--fit` transform factor, so nothing moves in the flow.
+  - `litFit` is pure and node-tested, and its scale table matches the CSS.
+  - The `fitting` class toggle stops the first word from animating into its fitted size.
+  - `team/shots/dyn-360.png` now shows clear space after the lit word („Czuwa sama”). The fonts are system stacks (U13a), so the measured widths do not change after a font load.
+- **Skins removed, cf690e3 (client) and a86e873 (server): OK.**
+  - Removed: the v2/v3 CSS, the candle layer and pulse, the `data-v` inline script, `VARIANTS` in sw.js, `UX_DEFAULT` and the `/v1`–`/v3` routes.
+  - No references are left, apart from „candlelit” wording in comments.
+  - `/v2` and `/v3` now fall through to the SPA fallback (no extension), so they serve the app. The SW serves `SHELL_INDEX` for every navigation.
+  - `stampIndexHtml` still strips a stale `data-v` from cached HTML.
+  - The edits to my `server/index.js` and `tests/server.test.js` are limited to the variant removal.
+- Not covered: a real phone and WebKit (as fable notes).
