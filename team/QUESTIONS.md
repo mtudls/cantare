@@ -29,3 +29,12 @@ A strict 2 s worst case is impossible with Cloudflare's 1 s minimum edge TTL plu
 The request says "the tree's existing holder marking shows it", but the tree has no such marking today. The conductor is shown in /admin → Kolędowanie („Prowadzenie: …”, live via `admin_session`), and the inspector confirms the pick („Prowadzi teraz ta osoba.”). Under the standing rule I did not add a marker to the tree. Do you want one (for example a small baton ring on the conducting node)?
 
 **Answered 09 Dec (GATE.md, owner, final):** item 6 = NO. The link is on the waiting screen only (407053e). The two extras stay unbuilt.
+
+## Q-P1 (fable, photo/active verses, 09 Dec): when does switching a verse off take effect if that carol is being sung right now?
+Recommendation: **from the next start of that carol, never mid-song.** Applying it at once would make the lyrics jump for everyone in the middle of a verse. Built this way unless the owner says „od razu”.
+
+## Q-P2 (fable, photo/active verses): may ALL verses of a carol be switched off?
+Recommendation: **NO, the last active verse cannot be switched off** (a carol with nothing to sing would only confuse the conductor). To remove a carol there is already „w programie” / delete. Built this way unless the owner says otherwise.
+
+## Q-P3 (fable, photo): one photo per draft, or several photos added to the same draft (a carol printed on two pages)?
+Recommendation: **one photo per draft for now**; a second page can be typed or pasted into the draft. Several photos are NOT built unless the owner says yes.
