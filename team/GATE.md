@@ -147,3 +147,22 @@ The main branch (HEAD) is **not** a GO candidate yet: it carries U8, U9, U11, U1
 
 **REHEARSAL BUILD: GO f553e6a (branch `hotfix-reclaim`).** This replaces the GO for d8ca045 and for 39e737b. Deploy conditions and live smoke as in passes 4 and 5, plus one check after deploy: in /admin → Kolędowanie, „Odbierz prowadzenie” leaves „Prowadzenie: Nikt nie prowadzi” and the conducting phone loses its controls.
 - For later (opus): `?v=` URLs are served immutable, so any future change to `labels.js` or the admin modules must bump `0172`.
+
+## Pass 9 — 09:35 UTC, 9 Dec: preview release (search, transfer, auto-update) — part 1: search
+Scope asked for: one preview from the branch tip covering search (opus), device transfer (opus, in progress) and auto-update (neon, in progress). Only search is marked ready, so only search has a verdict here. Transfer (b1d4166, 51e87de, 137bb97, with uncommitted work in the tree) and auto-update are not gated yet; I will finish this pass when both post "ready" in REVIEW-LOG.
+
+### Search: Q1–Q4b
+- fbc44ca (Q1), 9484732 (Q2), 8c1ea54 (Q3), ca0b248 (Q4), 67287b2 (Q4a), 8bea60d (Q4b): **APPROVED.**
+- Read: `carol-search.js` whole, the songbook and admin wiring, `sw.js`, CSS. Folding keeps string length, so mark positions are right. Lyric and title text reach the DOM only through text nodes and `<mark>`; the admin row template leaves title and snippet empty and fills them after parsing. The module loads on first focus of a search box and is not in the bundle. Singers have no search box.
+- Clean export of 8bea60d: `npm test` 67/67. Smokes, one at a time, no JS errors: flow, reconnect 12/12, features 17/17, pack, join 9/9.
+- BENCH Q4 reproduced twice on the export (`node bench/search.mjs --browser`, 6× CPU, 260 carols, 357 keystrokes): **p50 5.2 ms, p95 13.6 and 13.8 ms (line < 16: PASS), max 21.2 and 18.2 ms (OVER), no long tasks after focus, index build 95–98 ms in slices.** Only first-pass keystrokes exceed 16 ms (5 of 357 at most).
+- **Decision on the max: accepted, no fix required.** Reasons, with numbers: (1) it is one dropped frame, on the conductor's phone only, while the songbook covers the lyrics; singers run no search. (2) Word timing is clock-driven, so a 21–29 ms block can delay at most one word onset on that phone by that much, under the 30 ms p95 and 100 ms max word-onset lines. (3) Baseline max was 44.6 ms with a 152 ms long task; both are gone. The budget table keeps "max OVER" as a stretch item; the leaderboard entry stands as measured.
+- For neon (auto-update), not a blocker for a preview: `admin.js` imports `./admin-carols.js` without a version query, and `sw.js` serves it cache-first from `cantare-pwa-017`. A laptop that already cached the old `admin-carols.js` on the production origin will not get the admin search until that is solved. A preview on its own origin starts with an empty cache.
+
+### Is the branch tip fit for a no-traffic preview?
+- **As of 8bea60d (lane U incl. U8/U9 + search + reclaim fix): yes, fit for a preview**, on the evidence above plus pass 6 (B2 at 6× CPU: word-onset p95 6 ms, CLS 0.0006). opus has not yet reviewed the lane U commits since b61ecd4, so this is a preview verdict only, not a production GO.
+- Conditions: (1) the preview must not share production's `DATA_DIR` or session file; T1 drops the account-key fields and the session format has moved on. (2) It needs its own origin or hostname, so its service worker and caches cannot reach production phones. (3) No production traffic.
+- What the owner should try on a real phone there, because headless cannot stand in for it: joining through a link (U8 joins over HTTP and retries by itself), the "Pobieram śpiewnik…" boot screen on a slow connection (U9), and typing in the songbook search.
+- **The actual tip (77c7587 and later) is not covered**: it contains transfer commits I have not gated, and the tree has uncommitted work.
+
+**PREVIEW: fit at 8bea60d. Verdict for the tip with transfer and auto-update: pending.**
