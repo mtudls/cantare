@@ -329,3 +329,33 @@ Scope (owner 14:43): „I jeszcze nie ma przycisku zainstaluj (na panelu zwykłe
 - Not covered: a real Android install prompt (Chrome decides when to offer it; opus saw no installability errors for /) and a real iPhone. Headless cannot emulate an installed app, so „standalone” was tested by answering the media query in the test.
 
 **RELEASE 0.17.7: GO 96fd0a5**
+
+## Pass 15 — release 0.17.8, HOTFIX on branch `hotfix-ios-install` (off the live 96fd0a5) (16:36)
+Owner on an iPhone: „Flow instalowania na Apple wygląda bardzo dziwnie. Udostępnianie tam bazuje na linku który jest generyczny i nie jest zakorzeniony w drzewku to błąd. Generalnie użytkownik nie powinien trafiać w jakąś pustkę.” Plus the new standing rule: no voids. Verified on a clean export of **5dd472d**. The photo + playlist work is now 0.17.9.
+
+**Causes, both confirmed.** (1) A member's address bar was the generic root, so Safari's own Udostępnij shared the root; the recipient met the locked gate and was not in the tree. (2) An iPhone home-screen app has storage separate from Safari, so after „Do ekranu początkowego” it opened with no account, at the same gate. Our own „Podziel się” button was already correct (it passes the personal /q/ link to iOS).
+
+**Fix** (IOS1 93ed1fa, IOS2 a2de44f, IOS3 b09e5da, IOS4 53b8a5b, bump 5dd472d; fable; second review opus: NOT OK once, then „hotfix OK 5dd472d”, a69b035):
+- Once a member is known, the address bar is their personal invite /q/<token> on every platform. Whatever the browser shares, bookmarks or installs is rooted in the tree.
+- In an iPhone browser tab the address also carries a one-time claim, and the manifest points the home-screen app at the same address. The installed app's first launch exchanges the claim for the SAME account. Safari is not signed out. Single use, 7 days (people install at home and open at the event), kept across deploys as a hash only, revoked by a device move.
+- Found by opus and fixed: a friend who was sent that address could have put it on their own home screen and opened the sender's account. A browser tab now drops the claim from its address before anything else; only an installed app without an account can use it.
+- Used, expired or unknown claim: a calm message („Nie udało się otworzyć tu Twojego konta. Podaj imię, aby wejść.”) and the ordinary name gate under that member. Never the locked gate.
+- The gate for a visitor at the generic address says how to join in one sentence: „Poproś kogoś z grupy, żeby pokazał Ci swój kod QR „Podziel się”, i zeskanuj go aparatem telefonu.” A failed link shows the same sentence. An installed iPhone app with no account gets one more: open Cantare in Safari and add it again.
+- The iOS hint now shows the Safari share glyph and says the app opens with your account.
+- From neon's audit (team/VOIDS.md), folded in: when the selected carol is hidden or deleted, phones no longer sit on an empty stage; the session returns to the first carol, stopped.
+
+**Evidence at 5dd472d (parallel, clean export):** `npm test` 110/110, bundle fresh. `tests/e2e/ios-webkit.mjs` in Playwright WebKit with the iPhone 13 profile (Safari UA, touch), 28 checks, all OK, run by fable and again by opus: Safari address becomes personal + claim; manifest start address equals it; „Podziel się” and „Udostępnij” hand over the personal link without the claim; a friend opening Safari's address gets an ordinary invite, the claim leaves their address and is not consumed; a FRESH storage context with navigator.standalone opened at that address lands on the singing screen as the same member (same credential, no new node); Safari still signed in after a reload and gets a fresh claim; used, expired (1.5 s server) and unknown claims → name gate with the message, and joining there is rooted under that member; installed app at the root with no account → the extra sentence; no JS errors. Chromium: share, install, countdown, admin175, admin-takeover, flow, reconnect, features, transfer, join, pack, autoupdate all OK. Screenshots `team/shots/ios-*.png`; neon's `team/shots/void-*.png`.
+
+**Cannot be verified without a real iPhone** (WebKit on Linux has no home screen):
+1. Which address iOS saves at „Do ekranu początkowego”: the manifest's start address or the page address. Both are set to the same claim address, so either should work, but it is untested.
+2. Whether iOS reads a manifest link that was changed after the page loaded. If it uses the one from page load, the app would start at the root with no account and show the „open Safari and add again” sentence, which would then repeat. This is the main residual risk.
+3. That the home-screen app's storage really starts empty and stays separate (assumed; it is the reported behaviour).
+4. How the share glyph and the hint look next to Safari's real toolbar, and Chrome/Firefox on iOS, where the share button is elsewhere.
+5. The real iOS share sheet receiving our link (stubbed in the test).
+
+**Known limits, not blocking:**
+- Claims ride in session.json, which is rewritten on every change: at 10k claims 7.5 ms per save, at 50k 35 ms (opus's measurement). Before a very large event they need their own file or the journal. Every iPhone browser tab mints one.
+- From the audit, not folded in: a used hand-off code (/c/) still shows the name form and fails after submit (now with the how-to-join sentence); the „Dużo osób dołącza…” line is clipped at 360 px; /admin has no link back.
+- A member who already installed the app under 0.17.7 has a home-screen icon at the root with no account: they see the new sentence and must add it again from Safari.
+
+**RELEASE 0.17.8: GO 5dd472d** (branch `hotfix-ios-install`)
