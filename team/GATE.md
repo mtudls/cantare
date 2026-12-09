@@ -421,3 +421,16 @@ Live now is 0.17.9 = c9a3a72 (deployed before pass 17), so the hidden device-mov
 - Limits from passes 15–17 stand.
 
 **RELEASE 0.17.10: GO 81af3d2** — with the two conditions above before the Gospel screen is first used.
+
+## Pass 19 — release 0.17.10 re-gated: Gospel text verbatim (18:11)
+Owner: „Tak, cytujemy źródła wiernie, zgodnie z oryginalną pisownią.” The Gospel text is now exactly the Wujek 1923 text as transcribed on pl.wikisource at the recorded page revisions, original spelling (Józeph, Bethlehem, Nazareth, Marya, téż, „dobréj woléj”, „W niem był żywot”). There is no spelling table any more. This replaces the GO in pass 18.
+
+- GO5 **8be4c78** on branch `rel-0.17.10` (= 81af3d2 + this one commit: the seed file, the test, and the four saved source pages in `tests/fixtures/wujek-1923/`). The roles work (0.17.11) is NOT in it.
+- The test reads the saved pages independently of the seed file and compares all 54 verses character for character. Left out, and only these: the scan's page markers („[872]”) and the footnote marks printed after a chapter's last verse.
+- Second review: 81af3d2 has opus's „gospel OK 81af3d2” (2c238f3) and neon's OK on MV1 (1add59e). GO5 itself (text and test only, no code) has no second review yet.
+- Evidence at 8be4c78 (clean export): `npm test` 125/125, bundle fresh; `tests/e2e/gospel.mjs` all OK. Everything else is unchanged from pass 18 (18 browser runs at 81af3d2).
+- The human read from pass 18 is no longer a condition: the text is no longer transformed by us, and it is machine-compared with the source. What remains is the quality of the Wikisource transcription itself, which we quote as it is.
+- opus's notes, not blocking: a verse change held for a song that „Zakończ” stops waits for the next conductor action; activation in Orszak (polling) mode was not walked through (the 30 s lead should cover the poll).
+- Not covered and known limits: as in pass 18.
+
+**RELEASE 0.17.10: GO 8be4c78** (branch `rel-0.17.10`)
