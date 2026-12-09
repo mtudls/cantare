@@ -131,3 +131,35 @@ test('„Zakończ” / „Aktywuj”: the existing schedule, one lead ahead; a p
     await srv.stop();
   }
 });
+
+test('gospel screen (client): no controls, CSS-only motion, clock-timed crossfade, never an empty box', () => {
+  const read = (p) => fs.readFileSync(new URL(`../public/${p}`, import.meta.url), 'utf8');
+  const app = read('js/app.js');
+  const css = read('styles.css');
+  const html = read('index.html');
+  const sessionJs = read('js/admin-session.js');
+  const gospel = /<section id="gospel"[\s\S]*?<\/section>/.exec(html)[0];
+  assert.ok(!/<button|<a |<input/.test(gospel), 'the Gospel itself has no controls');
+  assert.match(html, /id="gospel-badge" hidden>\s*<span class="hb-dot" data-hb-dot[^>]*><\/span>\s*<span class="participant-pill" data-people>/);
+  // motion: one keyframe animation on transform; nothing per frame in JS
+  assert.match(css, /@keyframes gospelScroll \{\s*from \{\s*transform: translate3d\(0, 0, 0\);\s*\}\s*to \{\s*transform: translate3d\(0, -50%, 0\);/);
+  assert.match(css, /\.gospel-track\.stepped \{\s*animation-timing-function: steps\(/);
+  const fn = app.slice(app.indexOf('// ==================== GOSPEL SCREEN'), app.indexOf("window.addEventListener('resize'", app.indexOf('// ==================== GOSPEL SCREEN')));
+  assert.ok(!/requestAnimationFrame|setInterval/.test(fn), 'no frame loop');
+  assert.match(fn, /const GOSPEL_PX_PER_S = 12;/);
+  assert.match(fn, /tierIdx === 0 \|\| window\.matchMedia\?\.\('\(prefers-reduced-motion: reduce\)'\)/);
+  assert.match(fn, /el\.textContent = text;/, 'text nodes only');
+  // shown only when the text is there and the phone is in the session: otherwise the ordinary waiting card stays
+  assert.match(fn, /const on = gospelPassages\.length > 0 && !waitView\.hidden && sessionJoined;/);
+  // hidden on that screen: install, invite card, member name (and the device-move link is hidden everywhere)
+  for (const sel of ['[data-install-btn]', '[data-install-ios]', '#wait-invite', '#wait-member']) assert.ok(css.includes(`#wait-view.gospel-on ${sel}`), sel);
+  assert.ok(!css.includes('#wait-view.gospel-on [data-share-open]'), '„Podziel się” stays');
+  // the switch: a timer on the next schedule boundary, 300 ms out + 300 ms in, opacity only
+  assert.match(app, /function armSwitchTimer\(\) \{[\s\S]*?\[schedule\.startAt, schedule\.endAt\]\.filter\(\(x\) => x && x > now\)/);
+  assert.match(css, /#wait-view,\s*\.stage-view \{\s*transition: opacity 300ms linear;/);
+  assert.match(css, /\.view-fading \{\s*opacity: 0;/);
+  // admin: one button with the takeover's confirm, under „Przejmij”
+  assert.ok(sessionJs.indexOf('id="ss-live-card"') > sessionJs.indexOf('id="ss-take-msg"') && sessionJs.indexOf('id="ss-live-card"') < sessionJs.indexOf('<h3>Stan</h3>'));
+  assert.match(sessionJs, /const liveTap = createConfirmTap\(\{ windowMs: 3000, guardMs: 300 \}\);/);
+  assert.match(sessionJs, /action: \$\('ss-live'\)\.dataset\.live === '1' \? 'end' : 'activate'/);
+});
