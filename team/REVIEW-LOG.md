@@ -242,3 +242,18 @@ GO-retracted fix (S4 reconnect): b61ecd4. `node team/repro-owner-reconnect.mjs` 
 - Marked = `holderMemberId` of a CONNECTED holder (same source as the Kolędowanie tab). No owner marking.
 - Headless check: assign 4 ms, borrow 26 ms, reclaim and holder-disconnect clear the mark, label override applies, no JS errors.
 - Known limit: above 2000 people the tree collapses to 3 levels; a holder deeper than that is not drawn, so not marked.
+
+## countdown ready 7eb289b (opus; owner 12:41 „licznik (3,2,1) co 1 s”)
+- Commits: bb35167 CD1 (server), 7eb289b CD2 (client). The CD1 hunks in server/index.js were first swept into fable's 249a686 and taken out again in 9921fcf; bb35167 is their real commit.
+- Digits: "3" from start−3 s, "2" from start−2 s, "1" from start−1 s, gone at the start (beat 0), on the shared clock, in any tempo. Before the first digit the overlay shows "·" (as before for long leads).
+- Lead: DEFAULT_LEAD_MS 3500. A start from the top now lands the first word exactly one lead after the press; the 3 count-in beats sit inside the lead. Before, it was lead + 3 beats. This is needed for the "3 s needs ≥ 3 s of lead" rule.
+- Fit: only digits whose whole second fits in the effective lead are shown (3.0 s → 3-2-1, 2.5 s → ·-2-1, 1 s → 1). `/api/config` and the schedule message carry `effectiveLeadMs`. Scale mode (30 s minimum) is unchanged: "·" for 27 s, then 3-2-1.
+- Unchanged: late joiners (beat ≥ 0) get no overlay, and a resume from the middle still waits out the lead at the resume point.
+- For the owner/admin:
+  - The admin small-group preset button is now „3,5 s” (was 2,5 s). This is the default itself, not a new control.
+  - A server whose saved session.json already holds leadMs 2500 keeps 2.5 s (counts ·-2-1) until the admin picks 3,5 s.
+- Tests:
+  - npm test 91/91 on a clean export of 7eb289b, bundle fresh.
+  - tests/countdown.test.js covers digit times ±30 ms across 60–180 bpm × 0.75–1.25, the fit rule, the server anchor (WS mode and scale mode), and late join.
+  - Headless smoke tests/e2e/countdown.mjs (360×640, real overlay vs server clock): lead 3.5 s → 3-2-1 at −2992/−1992/−992 ms, gone at +8 ms; lead 2.5 s → 2-1 at −1989/−989, gone at +11 ms.
+- Not covered: a real phone and WebKit.
