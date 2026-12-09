@@ -70,9 +70,9 @@ Contracts (fixed now, so the lanes do not wait on each other):
 - [x opus] S10 (5a6b0c9) `WS_MAX=300` singer cap (503 → the client polls) + admin `syncMode` (ws/hybrid/cue). (§1)
 - [x opus] S11 (4a78cf0, 7cb8145) `POST /api/hb` + `hbHint` scaling. Memory only. Tests. (D5)
 - [x opus] S12 (c633601) `POST /api/join` idempotent by `memberToken` + shedding 503/Retry-After. Tests. (D6)
-- [ ] U8 Join outbox + background retry + calm pill. Singing starts before the join completes. (D6)
+- [~fable] U8 Join outbox + background retry + calm pill. Singing starts before the join completes. (D6)
   - S12 contract (opus, c633601): `POST /api/join {invite, memberToken (client-made, base64url/hex, 32-96 chars), name|anonymous:true, method:'link'|'qr'}` → `201 {ok, memberToken, profile, activeRoomCode:'LIVE'}`; a retry with the same token → `200 {existing:true, …}`; `400 NAME_REQUIRED|BAD_TOKEN`, `404 INVITE_INVALID`, `503 {retryAfterSec}` + `Retry-After`. Then WS `auth_member {memberToken}` as usual.
-- [ ] U9 Inline ≤2 KB boot loader with `?r=n` retry. (D6)
+- [~fable] U9 Inline ≤2 KB boot loader with `?r=n` retry. (D6)
 - [x opus] G7 (254123c) `invite-graph.js`: Map indexes + 2 s journal objects + 10 min compaction. Admin push ≤1 Hz. Test replay after a kill. (D7)
 - [x opus] S13 (618ff18) Static in-memory cache with brotli/gzip precomputed + cache headers. (D22)
 - [x neon] R3 README: Cloudflare section (Option A + cert-renewal check, BFM off, cache/rewrite/config/DDoS rules, CGNAT) + cell-tower risk & mitigations. `indep`
