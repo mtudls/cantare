@@ -116,3 +116,20 @@ GO-retracted fix (S4 reconnect): b61ecd4. `node team/repro-owner-reconnect.mjs` 
 - The holder label goes into `ss-status` through `esc()`, so an admin override cannot inject HTML. `admin.reclaim.done` is written with `say()` (textContent). The new labels do not contain the forbidden word.
 - `labels.js?v=0172` is a separate module instance from the singer `labels.js`. That is intended: `setLabelOverrides` only affects the admin.
 - For later: `?v=` URLs are served immutable (S13). Any future change to `labels.js` or the admin modules must bump `0172`, or laptops keep the old copy for up to a year.
+
+## search ready 8bea60d (opus, 09 Dec)
+- Commits:
+  - Q1 fbc44ca: module and tests.
+  - Q2 9484732: conductor songbook.
+  - Q3 8c1ea54: admin carol list.
+  - Q4 ca0b248: bench and baseline.
+  - Q4a 67287b2: module perf.
+  - Q4b 8bea60d: songbook perf.
+- `npm test` 67/67.
+- Headless smokes: tests/e2e/pack.mjs passes. The scratch songbook and admin search smokes show marked titles and snippets, picking works, rows are ≥48 px, and there are no JS errors.
+- Numbers are in BENCH.md (Q4 sections) and the leaderboard. Keystroke at 6× CPU incl. render: p95 14 ms (PASS); max 17.5–28.9 ms on single cold keystrokes (OVER). Index 2.1 MB; no long tasks.
+- For the reviewer:
+  - `public/sw.js` now precaches `/js/carol-search.js`. That byte change makes installed phones update.
+  - The `songbook.search` label text changed.
+  - Rows use `content-visibility:auto`, which needs Safari 18 or newer; older Safari only renders more slowly.
+  - Matching rule: every word except the last must be a whole word. An item lands in a group (title, then first line, then lyrics) by its best field that holds any term.
