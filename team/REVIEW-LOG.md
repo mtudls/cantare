@@ -445,3 +445,28 @@ Reviewed AQ1 e16c3be (neon, base), AQ3 ba5d8f4, AQ4 c4ae0a2, UX1 21e94e5, UX2 60
   - tests/e2e/photo.mjs all OK with REAL OCR (tesseract.js PL from its CDN, ~1 s on srv001): all 12 lines and the Polish letters read. OCR split the stanzas 4 ways from the page gaps, so the walkthrough corrects the split as an admin would. Then: reload keeps the draft, verse 2 off, „Zapisz i dodaj do playlisty”, pack has the 2 active verses, and the conductor shows „Zwrotka 1 / 2” without the switched-off verse.
 - Also fixed: `normalizeOcrText` collapsed blank-line runs before trimming, so a line of spaces left an extra blank line.
 - Not covered: a real phone camera, iOS Safari's capture, a laptop screenshot pass of the new editor (fable's joint walkthrough).
+
+## playlist OK fbb04e8 (opus; PL1 a551bda, PL2 9893f15, PL3 0b5bffa, PL4 fbb04e8)
+- Clean export of fbb04e8: npm test 116/116, bundle fresh. tests/e2e/playlist.mjs all OK under my own container `cantare-opus-pl` on port 9347.
+- **Server:**
+  - `{rev, items}` in session.json, 409 on a stale rev, `/add` appends atomically, unique, cap 100.
+  - Never in /api/config or the cue. Only admin sockets and `canConduct` sockets get it; a baton change re-sends it through `session_joined` (the old holder gets none).
+  - A hidden carol keeps its place in admin (greyed) and is left out for the conductor.
+- **Songbook:**
+  - „Playlista” first, numbered, only while not searching. Carols the phone does not have yet are skipped. „następna” comes from `nextOnPlaylist` over the listed ids. A tap is an ordinary songbook tap (choose, then ▶).
+  - With my active verses the rows show the active count („2 zwrotki”, screenshot photo-06).
+- **Admin card:**
+  - Titles go through esc().
+  - Double-tap race checked in a browser at 300 ms latency: two ↑ taps 120 ms apart → both moves land, no false „Lista zmieniła się…”, and the server order matches.
+- Note (not blocking): `/api/admin/playlist/add` accepts a hidden carol (`isKnownCarol` counts hidden ones). The UI never offers it (no „+ do playlisty” on hidden rows), and it would show greyed and be skipped, so this is harmless.
+
+## photo fix 3bb43da (opus; fable's PH review)
+- dd68348 PH5: the hold now covers a PAUSED song past its start. Released by a start from the top (countdown included) or by another carol. The new test (play → toggle → pause → held, late joiner too → restart from the top publishes; ▶ from the top; another carol) fails on the old rule.
+- 3bb43da PH6: the row shows the returned message („Dodano do playlisty.” / „Już na liście.”). The joint walkthrough in tests/e2e/photo.mjs (cantare-opus-photo:9345) adds:
+  - „Dodano do playlisty.”;
+  - GET /api/admin/playlist has the carol;
+  - „+ do playlisty” twice: the second tap says „Już na liście.” and the carol is stored once;
+  - the conductor's songbook shows „Playlista” first with the photo carol („następna”, „2 zwrotki”).
+  All OK. Screenshots in team/shots/photo-01..07.
+- npm test 116/116 on a clean export of each commit.
+- Known limit: a server restart during a hold publishes the held change at once (the held entry is in memory).
