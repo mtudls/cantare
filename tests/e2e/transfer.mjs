@@ -82,7 +82,7 @@ await B.shot('51-old-link');
 await B.go(new URL(url2).pathname); await sleep(2000);
 const sb = JSON.parse(await B.state());
 check('new phone lands in the singer view as the same member', (sb.wait || sb.stage) && (await B.ev(`document.getElementById('wait-member').textContent`)) === idA);
-check('address bar cleaned', (await B.ev('location.pathname')) === '/');
+check('address bar cleaned: the move token is gone, the address is the personal invite', /^\/q\/[\w-]+$/.test(await B.ev('location.pathname + location.search')));
 check('no new node', (await nodes()) === n0);
 await B.shot('52-new-phone');
 await sleep(500);
