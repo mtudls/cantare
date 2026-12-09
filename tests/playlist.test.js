@@ -127,3 +127,43 @@ test('playlist over HTTP and sockets: auth, order, 409, restart, hidden carol, c
     await srv.stop();
   }
 });
+
+test('playlist client: songbook section, admin card rules, reorder helpers', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const read = (p) => readFile(new URL(`../public/${p}`, import.meta.url), 'utf8');
+  const { moveItem, dropIndex } = await import('../public/js/admin-playlist.js');
+  const { DEFAULT_LABELS } = await import('../public/js/labels.js');
+  // reorder
+  assert.deepEqual(moveItem(['a', 'b', 'c', 'd'], 0, 2), ['b', 'c', 'a', 'd']);
+  assert.deepEqual(moveItem(['a', 'b', 'c', 'd'], 3, 0), ['d', 'a', 'b', 'c']);
+  assert.deepEqual(moveItem(['a', 'b'], 1, 9), ['a', 'b']);
+  const mids = [28, 92, 156, 220]; // four 56 px rows, 8 px apart
+  assert.equal(dropIndex(mids, 0, 10), 0, 'released on itself');
+  assert.equal(dropIndex(mids, 0, 100), 1);
+  assert.equal(dropIndex(mids, 0, 999), 3, 'below the last row');
+  assert.equal(dropIndex(mids, 3, 0), 0, 'above the first row');
+  assert.equal(dropIndex(mids, 2, 60), 1);
+  assert.equal(dropIndex(mids, 1, 100), 1, 'small move stays');
+
+  const [app, sync, card, admin, sessionJs] = await Promise.all(['js/app.js', 'js/sync.js', 'js/admin-playlist.js', 'js/admin.js', 'js/admin-session.js'].map(read));
+  // conductor: section first when the search box is empty; a row is an ordinary songbook row (tap = choose)
+  assert.match(sync, /case 'playlist':[^\n]*\n\s*this\.handlers\.onPlaylist\?\.\(msg\);/);
+  assert.match(app, /if \(!q\) \{[\s\S]*?nextOnPlaylist\(listed\.map\(\(c\) => c\.id\), currentCarol\.id\)[\s\S]*?songSection\(t\('songbook\.playlist'\)\)[\s\S]*?songSection\(t\('songbook\.all'\)\)/);
+  assert.match(app, /const item = songItem\(carol, null\);\n\s*item\.classList\.add\('song-item-listed'\)/, 'same row, same click handler');
+  assert.doesNotMatch(/function setPlaylist[\s\S]*?\n\}/.exec(app)[0], /dispatchLeaderAction|sync\./, 'receiving a playlist starts nothing');
+  // admin: versioned save, 409 message, immediate save, no confirm, unavailable greyed
+  assert.match(card, /body: JSON\.stringify\(\{ rev: before\.rev, items: items\.map\(\(x\) => x\.id\) \}\)/);
+  assert.match(card, /res\.status === 409 && data[\s\S]*?t\('playlist\.changed'\)/);
+  assert.match(card, /if \(state\.items === items\) setState\(before\); \/\/ the row goes back/);
+  assert.doesNotMatch(card, /confirm\(/);
+  assert.match(card, /@media \(max-width: 699px\) \{\s*\.pl-handle \{ display: none; \}\s*\.pl-up, \.pl-down \{ display: inline-block; \}/, 'arrows on phones, drag on wide screens');
+  assert.match(card, /\.pl-row \{ min-height: 56px;/);
+  assert.match(card, /\.pl-btn \{ flex: none; width: 52px; height: 56px;/);
+  assert.match(sessionJs, /root\.querySelector\('\.ss-grid'\)\.appendChild\(plHost\)/, 'last card: nothing above it moves');
+  // „+ do playlisty” from Śpiewnik goes through admin.js (always loaded)
+  assert.ok(/addEventListener\('cantare:playlist-add'[\s\S]*?cantare:playlist-added[\s\S]*?\/api\/admin\/playlist\/add/.test(admin), 'admin.js relays „+ do playlisty”');
+  for (const k of ['title', 'hint', 'search', 'empty', 'onList', 'unavailable', 'changed', 'saveFailed', 'up', 'down', 'remove', 'drag', 'added', 'already'])
+    assert.ok(DEFAULT_LABELS[`playlist.${k}`], k);
+  assert.equal(DEFAULT_LABELS['songbook.next'], 'następna');
+  for (const v of Object.values(DEFAULT_LABELS)) assert.ok(!/pokój/i.test(v), v);
+});

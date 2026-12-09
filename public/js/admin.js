@@ -332,6 +332,11 @@ function connectAdminWs() {
       return;
     }
 
+    if (msg.type === 'admin_playlist') {
+      window.dispatchEvent(new CustomEvent('cantare:admin-playlist', { detail: msg }));
+      return;
+    }
+
     if (msg.type === 'admin_phone_logged_in') {
       onPhoneLoggedIn();
       return;
@@ -447,6 +452,28 @@ btnLogout.addEventListener('click', () => {
   dashView.hidden = true;
   authView.hidden = false;
   pinInput.value = '';
+});
+
+// ==================== „+ do playlisty” (team/PLAYLIST.md; fired by Śpiewnik, which may be open while the
+// Kolędowanie tab was never loaded) ====================
+window.addEventListener('cantare:playlist-add', async (e) => {
+  const id = e.detail?.id;
+  const done = (ok, already, message) =>
+    window.dispatchEvent(new CustomEvent('cantare:playlist-added', { detail: { id, ok, already, message } }));
+  if (!id) return;
+  try {
+    const res = await fetch('/api/admin/playlist/add', {
+      method: 'POST',
+      headers: authHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ id }),
+    });
+    if (res.status === 401) return forceLogin();
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) return done(false, false, t('playlist.saveFailed'));
+    done(true, Boolean(data.already), t(data.already ? 'playlist.already' : 'playlist.added'));
+  } catch {
+    done(false, false, t('playlist.saveFailed'));
+  }
 });
 
 // ==================== ADMIN PHONE QR HANDOFF (design team/ADMIN-0175.md §3) ====================

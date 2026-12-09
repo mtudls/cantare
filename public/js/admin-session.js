@@ -487,5 +487,12 @@ export function mountSessionAdmin(root, { getAuthHeaders, onUnauthorized } = {})
   window.addEventListener('cantare:admin-session', (e) => render(e.detail));
   refresh();
   measureClock();
+
+  // Playlist card (team/PLAYLIST.md §4): last in the grid, below „Prowadzący”, so nothing above it ever moves.
+  const plHost = document.createElement('div');
+  plHost.className = 'ss-card ss-wide';
+  plHost.id = 'ss-playlist';
+  root.querySelector('.ss-grid').appendChild(plHost);
+  import('./admin-playlist.js').then((m) => m.mountPlaylistAdmin(plHost, { getAuthHeaders, onUnauthorized })).catch(() => {});
   return { refresh };
 }
