@@ -35,6 +35,14 @@ export function createMoveTickets({ ttlMs = 10 * 60 * 1000 } = {}) {
       if (byMember.get(e.memberId) === token) byMember.delete(e.memberId);
       return e.exp > now ? e.memberId : null;
     },
+    /** Is this token still unused, unexpired and this member's? (Does not consume it.) */
+    isLive(token, memberId, now = Date.now()) {
+      const e = typeof token === 'string' ? byToken.get(token) : undefined;
+      return Boolean(e && e.memberId === memberId && e.exp > now);
+    },
+    expiresAt(token) {
+      return byToken.get(token)?.exp || 0;
+    },
     revokeMember(memberId) {
       const t = byMember.get(memberId);
       if (t) byToken.delete(t);
