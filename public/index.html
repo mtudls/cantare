@@ -22,10 +22,10 @@
         var m = /^\/v([123])\/?$/.exec(location.pathname);
         if (m) document.documentElement.setAttribute('data-v', m[1]);
       })();
-      /* v016 -> v017: an old service-worker cache would pair this page with old scripts. Purge it once and reload. */
+      /* Purge legacy pre-stamp SW caches (v016/v017) once without touching newly installing stamped caches. */
       if (window.caches && !sessionStorage.getItem('cantare-purged')) {
         caches.keys().then(function (keys) {
-          var old = keys.filter(function (k) { return /^cantare-pwa-/.test(k) && k !== 'cantare-pwa-017'; });
+          var old = keys.filter(function (k) { return /^cantare-pwa-\d{3}$/.test(k); });
           if (!old.length) return;
           sessionStorage.setItem('cantare-purged', '1');
           Promise.all(old.map(function (k) { return caches.delete(k); })).then(function () { location.reload(); });

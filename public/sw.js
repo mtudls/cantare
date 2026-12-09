@@ -1,10 +1,12 @@
-// Cantare service worker (v017).
-// Shell: precached per version and served only from that cache (warm start needs no network; no version skew).
+// Cantare service worker (version & build stamp injected per deploy from content).
+// Shell: precached per build stamp and served only from that cache (warm start needs no network; no version skew).
 // Carol pack: /data/pack.<ver>.json is immutable; kept in its own cache that survives shell updates.
 // Never touched: /cue.bin, /cdn-cgi/, /api/, /ws, /admin (live or private).
-const VERSION = '017';
+const VERSION = '__BUILD_STAMP__';
+const STAMP = '__STAMP__';
 const SHELL_CACHE = `cantare-pwa-${VERSION}`;
 const DATA_CACHE = 'cantare-data';
+const SHELL_INDEX = STAMP && STAMP !== '__STAMP__' ? `/index.html?v=${STAMP}` : '/index.html';
 const SHELL = [
   '/index.html',
   '/styles.css',
@@ -18,7 +20,7 @@ const SHELL = [
   '/js/carol-search.js', // conductor songbook search, loaded on first focus
 ];
 const VARIANTS = ['/v1', '/v2', '/v3'];
-const BYPASS = ['/cue.bin', '/cdn-cgi/', '/api/', '/ws', '/admin', '/manifest.webmanifest', '/sw.js'];
+const BYPASS = ['/cue.bin', '/cdn-cgi/', '/api/', '/ws', '/admin', '/js/admin', '/manifest.webmanifest', '/sw.js'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -48,7 +50,7 @@ function isOk(res) {
 // come from different releases. A new release arrives as a new sw.js, which installs a whole new shell.
 async function shellPage(req, key) {
   const cache = await caches.open(SHELL_CACHE);
-  const cached = (await cache.match(key)) || (await cache.match('/index.html'));
+  const cached = (await cache.match(key)) || (await cache.match(SHELL_INDEX)) || (await cache.match('/index.html'));
   if (cached) return cached;
   return fetch(req);
 }
@@ -108,9 +110,16 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   const path = url.pathname;
   if (BYPASS.some((p) => path === p || path.startsWith(p))) return;
+  if (req.referrer) {
+    try {
+      if (new URL(req.referrer).pathname.startsWith('/admin')) return;
+    } catch {
+      /* ignore */
+    }
+  }
 
   if (req.mode === 'navigate') {
-    const key = VARIANTS.includes(path.replace(/\/$/, '')) ? path.replace(/\/$/, '') : '/index.html';
+    const key = VARIANTS.includes(path.replace(/\/$/, '')) ? path.replace(/\/$/, '') : SHELL_INDEX;
     event.respondWith(shellPage(req, key));
     return;
   }

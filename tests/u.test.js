@@ -72,12 +72,12 @@ test('U2: v1 shell has no codes, no lobby, and no singer controls', () => {
   assert(!/color_check/.test(app), 'the client never sends color_check');
 });
 
-test('U5: service worker v017 — shell list exists on disk, live paths bypassed, version matches the app', () => {
+test('U5: service worker — content-stamped version, shell list exists on disk, live & admin paths bypassed', () => {
   const sw = read('sw.js');
-  const ver = /const VERSION = '(\d+)'/.exec(sw)[1];
-  assert.equal(ver, '017');
-  assert.equal(/const APP_VERSION = '(\d+)'/.exec(app)[1], ver);
-  assert(html.includes(`cantare-pwa-${ver}`), 'purge script names the current cache');
+  assert.match(sw, /const VERSION = '__BUILD_STAMP__';/, 'sw.js uses content-generated build stamp placeholder');
+  assert.match(app, /document\.documentElement\.dataset\.ver/, 'app reads release version from stamped HTML');
+  assert.match(app, /document\.documentElement\.dataset\.build/, 'app reads build stamp from stamped HTML');
+  assert.match(html, /\^cantare-pwa-\\d\{3\}\$/, 'purge script targets legacy numeric caches only');
   const shell = /const SHELL = \[([\s\S]*?)\];/.exec(sw)[1].match(/'[^']+'/g).map((s) => s.slice(1, -1));
   for (const f of shell) assert(fs.existsSync(path.join(PUB, f)), `${f} missing`);
   // the page loads one bundle; everything the bundle loads lazily is precached too (offline start)
@@ -89,7 +89,7 @@ test('U5: service worker v017 — shell list exists on disk, live paths bypassed
       assert(shell.includes(`/js/${m[1]}`), `${m[1]} (imported by ${f}) not precached`);
     }
   }
-  for (const p of ['/cue.bin', '/cdn-cgi/', '/api/', '/ws', '/admin']) assert(sw.includes(`'${p}'`), `${p} not bypassed`);
+  for (const p of ['/cue.bin', '/cdn-cgi/', '/api/', '/ws', '/admin', '/js/admin']) assert(sw.includes(`'${p}'`), `${p} not bypassed`);
   assert(sw.includes("'cantare-data'"));
   assert(!/tesseract/i.test(sw + app + html), 'OCR must never reach the singer shell');
 });

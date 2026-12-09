@@ -108,7 +108,7 @@ test('AU1: stamp helpers inject matching build stamp into index.html, sw.js, adm
   assert.match(adm, /data-ver="0\.17\.3"/);
   assert.match(adm, /data-build="deadbeef"/);
   assert.ok(adm.includes('src="/js/admin.js?v=deadbeef"'));
-  assert.ok(adm.includes('>v0.17.3 (deadbeef)<'));
+  assert.ok(adm.includes('>0.17.3 (deadbeef)<'));
 
   const js = stampJsImports(
     "import { t } from './labels.js?v=0172';\nimport { x } from \"./qr.js\";\nimport('./admin-carols.js');\nimport('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.esm.min.js');\n",

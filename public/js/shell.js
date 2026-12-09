@@ -2391,7 +2391,9 @@ class SyncClient {
   }
 }
 // ---- app.js ----
-const APP_VERSION = '017';
+const APP_VERSION = document.documentElement.dataset.ver || '0.0.0';
+const APP_BUILD = document.documentElement.dataset.build || '';
+const APP_BUILD_KEY = APP_BUILD ? `${APP_VERSION}+${APP_BUILD}` : APP_VERSION;
 const VERSION_TS_KEY = 'carmen_ver_installed_at_v1';
 const ORSZAK_COLORS = [
   { cls: 'orszak-red', key: 'orszak.red' },
@@ -2582,11 +2584,13 @@ let holding = false; // this phone conducts right now
 let schedule = { startAt: null, endAt: null, leadMs: 2500 };
 
 let lastStateSyncAt = null;
+let lastManualStepAt = 0;
 let lastHeartbeatAt = 0;
 let participantCount = 1;
 let leaderConnected = true;
 let handoffExpiresAt = 0;
 let pendingReload = false;
+let reloadingForUpdate = false;
 
 let roomState = {
   songId: CAROLS[0].id,
@@ -3200,8 +3204,16 @@ function applyIncomingState(nextState) {
   const prevSongId = roomState.songId;
   const prevPlaying = roomState.isPlaying;
   const prevStartBeat = roomState.startBeat;
+  const prevManualLine = roomState.manualLineIndex;
+  const prevManualWord = roomState.manualWordIndex;
 
   roomState = { ...roomState, ...nextState };
+  if (
+    roomState.mode === 'conductor' &&
+    (roomState.manualLineIndex !== prevManualLine || roomState.manualWordIndex !== prevManualWord)
+  ) {
+    lastManualStepAt = Date.now();
+  }
 
   if (roomState.songId !== prevSongId || currentCarol.id !== roomState.songId) {
     const carol = findCarol(roomState.songId);
@@ -3232,6 +3244,7 @@ function applyIncomingState(nextState) {
 
   updateStageChrome();
   startLoop();
+  maybeReloadForUpdate();
 }
 
 function dispatchLeaderAction(action, extra = {}) {
@@ -4266,18 +4279,65 @@ btnInstallPwa.addEventListener('click', async () => {
 });
 
 function isMidSong() {
-  return !stageView.hidden && (roomState.isPlaying || (lastStateSyncAt && Date.now() - lastStateSyncAt < 45000));
+  if (isColorCheckActive(getEffectiveNowMs())) return true;
+  if (stageView.hidden) return false;
+  if (roomState.isPlaying) return true;
+  if (roomState.mode === 'conductor' && lastManualStepAt && Date.now() - lastManualStepAt < 45000) return true;
+  return false;
+}
+
+function maybeReloadForUpdate() {
+  if (!pendingReload || reloadingForUpdate || isMidSong()) return;
+  reloadingForUpdate = true;
+  window.location.reload();
+}
+
+const SW_UPDATE_MIN_MS = 5 * 60 * 1000;
+const SW_UPDATE_JITTER_MS = 5 * 60 * 1000;
+
+function swUpdateDelayMs() {
+  const raw = Number(new URLSearchParams(window.location.search).get('updateMs') || window.__CANTARE_UPDATE_MS || 0);
+  if (Number.isFinite(raw) && raw > 0) {
+    const base = Math.max(250, raw);
+    return Math.round(base + Math.random() * base * 0.15);
+  }
+  return Math.round(SW_UPDATE_MIN_MS + Math.random() * SW_UPDATE_JITTER_MS);
 }
 
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    const hadController = Boolean(navigator.serviceWorker.controller);
+  const setupSw = () => {
+    let hadController = Boolean(navigator.serviceWorker.controller);
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (!hadController) return; // first install: nothing to reload
-      pendingReload = true; // an update never interrupts a carol; see the 1 s tick
+      if (!hadController) {
+        hadController = true; // first install claimed the page; any next change is a real update
+        return;
+      }
+      pendingReload = true; // never interrupts a carol; reloads immediately once idle/song ends
+      maybeReloadForUpdate();
     });
-    navigator.serviceWorker.register('/sw.js').catch(() => {});
-  });
+    navigator.serviceWorker
+      .register('/sw.js')
+      .then((reg) => {
+        const check = () => {
+          if (document.visibilityState === 'hidden') return;
+          reg.update().catch(() => {});
+        };
+        if (reg.active) check();
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') check();
+        });
+        const loop = () => {
+          setTimeout(() => {
+            check();
+            loop();
+          }, swUpdateDelayMs());
+        };
+        loop();
+      })
+      .catch(() => {});
+  };
+  if (document.readyState === 'complete') setupSw();
+  else window.addEventListener('load', setupSw, { once: true });
 }
 
 function getVersionInstalledAt() {
@@ -4285,12 +4345,12 @@ function getVersionInstalledAt() {
     const raw = localStorage.getItem(VERSION_TS_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (parsed && parsed.ver === APP_VERSION && typeof parsed.ts === 'number') {
+      if (parsed && parsed.ver === APP_BUILD_KEY && typeof parsed.ts === 'number') {
         return parsed.ts;
       }
     }
     const now = Date.now();
-    localStorage.setItem(VERSION_TS_KEY, JSON.stringify({ ver: APP_VERSION, ts: now }));
+    localStorage.setItem(VERSION_TS_KEY, JSON.stringify({ ver: APP_BUILD_KEY, ts: now }));
     return now;
   } catch {
     return Date.now();
@@ -4314,9 +4374,52 @@ const appAgeEls = Array.from(document.querySelectorAll('[data-app-age]'));
 const versionLabelEls = Array.from(document.querySelectorAll('[data-version-label]'));
 const syncAgeEls = Array.from(document.querySelectorAll('[data-sync-age]'));
 const hbDotEls = Array.from(document.querySelectorAll('[data-hb-dot]'));
+let showBuildStamp = false;
+let buildStampTimer = null;
+function renderVersionLabels() {
+  const txt = showBuildStamp && APP_BUILD ? `${APP_VERSION} · ${APP_BUILD}` : APP_VERSION;
+  versionLabelEls.forEach((el) => {
+    el.textContent = txt;
+    if (APP_BUILD) el.title = APP_BUILD_KEY;
+  });
+}
+function toggleBuildStamp(forceShow) {
+  if (!APP_BUILD) return;
+  showBuildStamp = typeof forceShow === 'boolean' ? forceShow : !showBuildStamp;
+  clearTimeout(buildStampTimer);
+  renderVersionLabels();
+  if (showBuildStamp) {
+    buildStampTimer = setTimeout(() => {
+      showBuildStamp = false;
+      renderVersionLabels();
+    }, 4500);
+  }
+}
 versionLabelEls.forEach((el) => {
-  el.textContent = `v${APP_VERSION}`;
+  const col = el.closest('.status-col') || el;
+  let holdTimer = null;
+  let held = false;
+  col.addEventListener('pointerdown', () => {
+    held = false;
+    clearTimeout(holdTimer);
+    holdTimer = setTimeout(() => {
+      held = true;
+      toggleBuildStamp(true);
+    }, 450);
+  });
+  const cancelHold = () => clearTimeout(holdTimer);
+  col.addEventListener('pointerup', cancelHold);
+  col.addEventListener('pointercancel', cancelHold);
+  col.addEventListener('pointerleave', cancelHold);
+  col.addEventListener('click', () => {
+    if (held) {
+      held = false;
+      return;
+    }
+    toggleBuildStamp();
+  });
 });
+renderVersionLabels();
 
 const HB_GRACE_MS = 50000;
 function renderHbDot(now = Date.now()) {
@@ -4347,7 +4450,7 @@ function everySecond() {
 
   if (memberProfile) refreshView(); // schedule start/end flips the screen by itself
   if (!handoffModal.hidden) renderHandoffExpiry();
-  if (pendingReload && !isMidSong()) window.location.reload();
+  maybeReloadForUpdate();
 }
 
 function setupDesktopQr() {
