@@ -114,4 +114,4 @@ Contracts (fixed now, so the lanes do not wait on each other):
 
 ### Tree-assign (owner, 09:23) — opus
 - [x opus] A1 Server: `POST /api/admin/assign-conductor {memberId}` (admin auth; online WS device only, else 409 OFFLINE): admin-reclaim revoke path, then that device owns and conducts (epoch bumped); tests/assign.test.js. (this commit)
-- [ ] A2 /admin inspector: „Ustaw jako prowadzącego” (editable label) for online members only.
+- [x opus] A2 /admin inspector: „Ustaw jako prowadzącego” (editable label) for online members only. Headless: offline node has no button; online member → phone switches to the conductor view, no JS errors. Tree holder marking does not exist: Q-A1. (this commit)

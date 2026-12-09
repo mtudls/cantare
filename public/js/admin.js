@@ -1,4 +1,5 @@
 import { layoutTree, collapseDeep } from './tree-layout.js';
+import { t, setLabelOverrides } from './labels.js';
 import { startAdminAutoUpdate, setAdminDirty, notifyAdminSaved } from './admin-autoupdate.js';
 
 startAdminAutoUpdate();
@@ -86,7 +87,50 @@ function renderInspector(node) {
   inspBody.innerHTML = rows
     .map(([k, v]) => `<div class="kv"><span>${esc(k)}</span><span>${esc(v)}</span></div>`)
     .join('');
+
+  // „Ustaw jako prowadzącego” (owner request 09:23): only for a member whose phone is online now.
+  if (node.online) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn btn-gold';
+    btn.id = 'insp-assign';
+    btn.style.marginTop = '12px';
+    btn.textContent = t('admin.assign');
+    btn.addEventListener('click', () => assignConductor(node.id));
+    inspBody.appendChild(btn);
+  }
+  if (assignMsg && assignMsg.id === node.id) {
+    const p = document.createElement('p');
+    p.id = 'insp-assign-msg';
+    p.style.cssText = 'font-size:0.82rem;color:var(--muted);margin-top:8px;';
+    p.textContent = assignMsg.text;
+    inspBody.appendChild(p);
+  }
 }
+
+let assignMsg = null; // kept across the ≤1 Hz inspector re-renders
+async function assignConductor(memberId) {
+  try {
+    const res = await fetch('/api/admin/assign-conductor', {
+      method: 'POST',
+      headers: authHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ memberId }),
+    });
+    if (res.status === 401) return forceLogin();
+    const data = await res.json().catch(() => ({}));
+    assignMsg = { id: memberId, text: data.ok ? t('admin.assign.done') : data.error === 'OFFLINE' ? t('admin.assign.offline') : `Błąd: ${data.error || res.status}` };
+  } catch (err) {
+    assignMsg = { id: memberId, text: `Błąd: ${err.message}` };
+  }
+  const node = lastGraph?.nodes.find((x) => x.id === memberId);
+  if (node) renderInspector(node);
+}
+
+// Admin-edited labels apply here too; a failure just leaves the defaults.
+fetch('/api/config')
+  .then((r) => r.json())
+  .then((cfg) => cfg?.labels && setLabelOverrides(cfg.labels))
+  .catch(() => {});
 
 const DIODES_STORAGE = 'cantare_admin_diodes_v1';
 const diodesToggle = $('diodes-toggle');

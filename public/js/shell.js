@@ -1566,6 +1566,9 @@ const DEFAULT_LABELS = {
   'boot.sub': 'Nic nie musisz robić. Słaby zasięg — próbuję ponownie sam.',
   'join.pending': 'Dużo osób dołącza — zapisujemy Cię automatycznie, możesz już śpiewać',
   'admin.holder.none': 'Nikt nie prowadzi',
+  'admin.assign': 'Ustaw jako prowadzącego',
+  'admin.assign.done': 'Prowadzi teraz ta osoba.',
+  'admin.assign.offline': 'Ten telefon nie jest teraz połączony.',
   'admin.reclaim.done': 'Odebrano. Nikt nie prowadzi, dopóki ktoś nie użyje nowego kodu „Ustaw prowadzącego”.',
 
   'error.generic': 'Wystąpił błąd.',
