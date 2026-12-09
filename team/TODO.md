@@ -80,7 +80,7 @@ Contracts (fixed now, so the lanes do not wait on each other):
 - [x fable] U13a Budget "0 third-party": system font stacks in the singer shell, Google Fonts links removed (this commit). B2 said 5 third-party requests.
 - [x fable] U13b Budget "shell ≤30 KB br": qr.js, audio.js and carol-timing.js load on demand (dynamic import), not on the path to the first lyric. (this commit)
 - [~fable] U13c Budget "≤4 requests": one-document shell (CSS and one bundled module inlined into the page). Needs an X item in lane S to serve it.
-- [~fable] U13d Budget "CLS 0": find and remove the 0.205 shift B2 measured.
+- [x fable] U13d Budget "CLS 0": find and remove the 0.205 shift B2 measured. Done by U10 (93255d4) and U13a: B2 at cb78ed3 measures CLS 0.0065 (was 0.205); the shift was words changing weight when lit.
 - [x fable] U14 Adaptive quality tiers Full / Calm / Lite (owner, 23:30). Startup probe plus runtime metrics pick the tier; drop at once, rise at most once per 60 s; every effect compositor-only (`transform`, `opacity`); word timing identical in all tiers. Exposes `data-tier` on `<html>` and `window.__cantareTier` for B2. Gate: B2 word-onset p95 < 30 ms in each tier at 6× CPU. Replaces the one-way lite switch from U2. (this commit)
 - [x fable] U10 Perf fixes D21 (scaleX, aura opacity, cached spans, setTimeout scheduler, glow layer). (this commit)
 - [x neon] R5 6× & 1× CPU per-tier (`full`/`calm`/`lite`) + accelerated 20-min soak & Orszak RGB transition (`bench/tiers-soak.mjs`): word-onset p95 4–6 ms across all 3 tiers, 0 long tasks, heap Δ +0.01 MB (1.57→1.59 MB). `indep`
