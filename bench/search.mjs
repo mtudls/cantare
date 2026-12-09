@@ -139,10 +139,11 @@ async function browserBench() {
     await send('Emulation.setCPUThrottlingRate', { rate: SLOW }, sessionId);
     // First focus: module import + index build (the build runs in a 0 ms timeout after the import).
     const focus = await ev(`(async()=>{const i=document.getElementById('song-search'); const t=performance.now(); i.focus(); while(!performance.getEntriesByType('resource').some(r=>r.name.includes('carol-search'))) await new Promise(r=>setTimeout(r,5)); const lt=[]; new PerformanceObserver(l=>lt.push(...l.getEntries().map(e=>e.duration))).observe({type:'longtask'}); await new Promise(r=>setTimeout(r,800)); return {importMs: performance.getEntriesByType('resource').find(r=>r.name.includes('carol-search')).responseEnd - t, longTasks: lt};})()`);
-    const typed = await ev(`(()=>{const i=document.getElementById('song-search'); const ts=[]; const phrases=${JSON.stringify(PHRASES)}; for (let rep=0; rep<3; rep++) for (const p of phrases) for (let k=1;k<=p.length;k++){ i.value=p.slice(0,k); const t=performance.now(); i.dispatchEvent(new Event('input')); document.body.offsetHeight; ts.push(performance.now()-t);} return ts;})()`);
+    const typed = await ev(`(()=>{const i=document.getElementById('song-search'); const ts=[]; const phrases=${JSON.stringify(PHRASES)}; for (let rep=0; rep<3; rep++) for (const p of phrases) for (let k=1;k<=p.length;k++){ i.value=p.slice(0,k); const t=performance.now(); i.dispatchEvent(new Event('input')); document.body.offsetHeight; ts.push(performance.now()-t); window.__q=(window.__q||[]); window.__q.push([rep,i.value,performance.now()-t]);} return ts;})()`);
+    const slowest = await ev(`window.__q.sort((a,b)=>b[2]-a[2]).slice(0,5).map(([r,q,ms])=>'pass '+(r+1)+' "'+q+'" '+ms.toFixed(1)+' ms').join('; ')`);
     const build = await ev(`(async()=>{const m=await import('/js/carol-search.js'); const meta=await (await fetch('/data/pack-meta.json')).json(); const pk=await (await fetch(meta.url)).json(); const ts=[]; for(let i=0;i<5;i++){const t=performance.now(); m.buildIndex(pk); ts.push(performance.now()-t);} return ts;})()`);
     await send('Emulation.setCPUThrottlingRate', { rate: 1 }, sessionId);
-    return { rows, focus, build: pct(build, 0.5), p50: pct(typed, 0.5), p95: pct(typed, 0.95), max: Math.max(...typed), n: typed.length / 3 };
+    return { rows, focus, slowest, build: pct(build, 0.5), p50: pct(typed, 0.5), p95: pct(typed, 0.95), max: Math.max(...typed), n: typed.length / 3 };
   } finally {
     ws.close();
     try {
@@ -175,6 +176,7 @@ if (process.argv.includes('--browser')) {
   console.log('| Metric | 6× CPU | Budget |');
   console.log('|---|---:|---|');
   console.log(`| Keystroke incl. render + layout p50 / p95 / max | ${f1(b.p50)} / ${f1(b.p95)} / ${f1(b.max)} ms | < 16 ms |`);
+  console.log(`| Slowest keystrokes | ${b.slowest} | |`);
   console.log(`| Index build in page (median of 5) | ${f1(b.build)} ms | on focus, not per keystroke |`);
   console.log(`| First focus: carol-search.js fetched after | ${f1(b.focus.importMs)} ms | |`);
   console.log(`| Long tasks (>50 ms) in the 800 ms after first focus | ${b.focus.longTasks.length ? b.focus.longTasks.map((d) => Math.round(d)).join(', ') + ' ms' : 'none'} | |`);

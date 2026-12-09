@@ -19,6 +19,7 @@ Measured locally on srv001 against isolated server instances. Budgets in `team/B
 | JS heap delta (playback loop) | flat ±1 MB | **+0.17 MB (2.18 → 2.35 MB)** | `41fa86b` | 2026-12-08 | PASS |
 | Joins/s (origin, local) | ≥ 1,667/s, p99 < 50 ms | **18,262/s** (p99 11.58 ms, 0 err) | `bcbee65` | 2026-12-08 | PASS |
 | Heartbeats/s (`POST /api/hb`, local) | ≥ 1,000/s, p99 < 50 ms | **20,034/s** (p99 4.91 ms, 0 err) | `4a78cf0` | 2026-12-08 | PASS |
+| Carol search keystroke incl. render (6× CPU, 260 carols) | < 16 ms | **p95 14.0 ms** · max 17.5–28.9 ms | `Q4` | 2026-12-09 | p95 PASS · max OVER |
 
 ## B1 Server Bench — 2026-12-08T23:23:25Z (`ace6267`, Node v26.13.1)
 
@@ -217,4 +218,20 @@ Corpus: 260 carols, 8,441 lyric lines, 8,838 distinct folded words. 119 keystrok
 | Chrome 6× CPU: index build in page (median of 5) | 97.8 ms | |
 | Chrome 6× CPU: long tasks after first focus | **152 ms** | |
 | Q2 row `content-visibility:auto` (same keystroke metric, 26 keystrokes, scratch smoke) | p95 34.2 → 8.2 ms, max 40.8 → 8.3 ms | < 16 ms |
+
+### Q4 after (opus) — 2026-12-09 (Node v26.13.1, Chromium headless-shell), `node bench/search.mjs --browser`
+Changes:
+- **Q4a (module):** `foldPl` uses one native `replace`, because per-character `+=` left a rope of cons strings in the index. The snippet now tests only the lines holding each term's first match, not every line. Added a sliced `buildIndexAsync` plus a JIT warm-up.
+- **Q4b (songbook):** the index is built in slices on focus. Rows are cloned from one template and share one delegated click listener. The row renderer is warmed after the build.
+
+| Metric | Before `8c1ea54` | After | Budget |
+|---|---:|---:|---|
+| Node: index memory (heap retained) | 9.22 MB | **2.13 MB** | |
+| Node: index build median (×6) | 14.81 ms (88.9) | 12.90 ms (77.4) | on focus |
+| Node: search per keystroke p95 / max (×6) | 0.87 / 7.19 ms (5.2 / 43.1) | 1.20 / 2.76 ms (7.2 / 16.6) | |
+| Chrome 6× CPU: keystroke incl. render + layout p50 / p95 | 3.50 / 10.50 ms | **5.0 / 14.0–14.3 ms** (4 runs) | p95 < 16 ms: PASS |
+| Chrome 6× CPU: keystroke max | 44.6 ms | **17.5–28.9 ms** (4 runs; single keystrokes, mostly the first pass) | < 16 ms: OVER |
+| Chrome 6× CPU: long tasks after first focus | 152 ms | **none** | 0 |
+
+The before p50/p95 were measured on a shorter run (one cold pass). The after numbers come from 3 passes that include the warm-up and the snippet rows. The max is noisy: four runs gave 17.5, 19.4, 20.0 and 28.9 ms. No debounce is used, because each keystroke is cheap enough to run immediately.
 

@@ -103,4 +103,4 @@ Contracts (fixed now, so the lanes do not wait on each other):
 - [x opus] Q1 `public/js/carol-search.js`: folding, AND, last-word prefix, ranking, snippets with <mark> from text nodes; tests in `tests/search.test.js`. (this commit)
 - [x opus] Q2 Conductor songbook wiring (lazy import on first focus, index from the cached pack + 5 timed carols, ≤50 rows, snippet line, labels). Rows use `content-visibility:auto`: 6× CPU keystroke incl. layout p95 34 → 8 ms (headless Chrome). (this commit)
 - [x opus] Q3 Admin carol list wiring: full text + exact number, ≤50 rows, rows ≥48 px (this commit).
-- [~opus] Q4 `bench/search.mjs` (6× node timing): index build, p95/max per keystroke, index memory → BENCH.md + leaderboard.
+- [x opus] Q4 `bench/search.mjs` (6× node timing): index build, p95/max per keystroke, index memory → BENCH.md + leaderboard. Keystroke p95 14 ms at 6× CPU (max 17.5–28.9 ms, over), index 2.1 MB, no long tasks (this commit).

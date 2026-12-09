@@ -3288,6 +3288,7 @@ let carolSearchLoading = false;
 let searchIndex = null;
 let searchIndexOf = null;
 const SEARCH_LIMIT = 50;
+let searchBuilding = null;
 function carolSearchIndex() {
   if (searchIndexOf !== allCarols) {
     searchIndex = carolSearch.buildIndex(allCarols);
@@ -3295,9 +3296,24 @@ function carolSearchIndex() {
   }
   return searchIndex;
 }
+function prebuildCarolSearch() {
+  if (searchIndexOf === allCarols || searchBuilding === allCarols) return;
+  const of = (searchBuilding = allCarols);
+  carolSearch.buildIndexAsync(of).then((ix) => {
+    if (searchBuilding === of) searchBuilding = null;
+    if (allCarols === of && searchIndexOf !== of) {
+      searchIndex = ix;
+      searchIndexOf = of;
+    }
+    setTimeout(() => {
+      const r = carolSearch.search(ix, 'w z', { limit: 8 });
+      for (const hit of r ? r.results : []) songItem(hit.carol, hit);
+    }, 0);
+  });
+}
 function loadCarolSearch() {
   if (carolSearch) {
-    if (searchIndexOf !== allCarols) setTimeout(carolSearchIndex, 0);
+    prebuildCarolSearch();
     return;
   }
   if (carolSearchLoading) return;
@@ -3306,7 +3322,7 @@ function loadCarolSearch() {
     .then((m) => {
       carolSearch = m;
       if (songSearch.value.trim()) renderSongbookList();
-      else setTimeout(carolSearchIndex, 0);
+      else prebuildCarolSearch();
     })
     .catch(() => {})
     .finally(() => {
@@ -3314,40 +3330,45 @@ function loadCarolSearch() {
     });
 }
 
+let songRowTpl = null;
+const songRowCarol = new WeakMap();
 function songItem(carol, hit) {
-  const item = document.createElement('button');
-  item.type = 'button';
-  item.className = `song-item${carol.id === currentCarol.id ? ' active' : ''}`;
-  const left = document.createElement('div');
-  left.className = 'song-item-main';
-  const title = document.createElement('span');
-  title.className = 'song-item-title';
+  if (!songRowTpl) {
+    songRowTpl = document.createElement('button');
+    songRowTpl.type = 'button';
+    songRowTpl.className = 'song-item';
+    songRowTpl.innerHTML =
+      '<div class="song-item-main"><span class="song-item-title"></span><span class="song-item-sub"></span></div><span class="song-item-badge"></span>';
+  }
+  const item = songRowTpl.cloneNode(true);
+  if (carol.id === currentCarol.id) item.classList.add('active');
+  const left = item.firstChild;
+  const [title, sub] = left.children;
   if (hit) title.appendChild(carolSearch.renderMarked(document, hit.title));
   else title.textContent = carol.title;
-  const sub = document.createElement('span');
-  sub.className = 'song-item-sub';
   const n = carol.verses.length;
   const verses = `${n} ${pluralPl(n, t('plural.verse.one'), t('plural.verse.few'), t('plural.verse.many'))}`;
   sub.textContent = carol.mood ? `${carol.mood} · ${verses}` : verses;
-  left.append(title, sub);
   if (hit && hit.snippet.text) {
     const snip = document.createElement('span');
     snip.className = 'song-item-snip';
     snip.appendChild(carolSearch.renderMarked(document, hit.snippet));
     left.appendChild(snip);
   }
-  const badge = document.createElement('span');
-  badge.className = 'song-item-badge';
-  badge.textContent = carol.textOnly ? t('songbook.textOnly') : `${carol.meter} · ${carol.key}`;
-  item.append(left, badge);
-  item.addEventListener('click', () => {
-    audio.ensureContext();
-    dispatchLeaderAction('select_song', { songId: carol.id, bpm: carol.bpm });
-    if (carol.textOnly) dispatchLeaderAction('set_mode', { mode: 'conductor', manualLineIndex: 0 });
-    songbookModal.hidden = true;
-  });
+  item.lastChild.textContent = carol.textOnly ? t('songbook.textOnly') : `${carol.meter} · ${carol.key}`;
+  songRowCarol.set(item, carol);
   return item;
 }
+
+songListEl.addEventListener('click', (e) => {
+  const item = e.target.closest('.song-item');
+  const carol = item && songRowCarol.get(item);
+  if (!carol) return;
+  audio.ensureContext();
+  dispatchLeaderAction('select_song', { songId: carol.id, bpm: carol.bpm });
+  if (carol.textOnly) dispatchLeaderAction('set_mode', { mode: 'conductor', manualLineIndex: 0 });
+  songbookModal.hidden = true;
+});
 
 function renderSongbookList() {
   if (songbookModal.hidden) return; // built on open; 250+ carols are not worth keeping in the DOM
