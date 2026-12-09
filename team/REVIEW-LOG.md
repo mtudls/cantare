@@ -152,3 +152,16 @@ GO-retracted fix (S4 reconnect): b61ecd4. `node team/repro-owner-reconnect.mjs` 
   - Move tokens live in memory, so a restart means "open the sheet again".
 - Found by the smoke and fixed in 2fa04ac: on a first visit the service worker reloads the page once. A reload mid-claim used to burn the token and lose the member. The new phone now makes and keeps its own credential first, as /api/join does.
 - Owner questions: Q-T1 in QUESTIONS.md covers the stage-dock placement between songs, plus two extras not built (a copy in the conductor's invite sheet, and keeping the moved screen after a reload).
+
+## tree-assign ready eb075ac (opus, 09 Dec)
+- Commits:
+  - A1 5ec83dd: `POST /api/admin/assign-conductor {memberId}` (admin auth) and tests/assign.test.js.
+  - A2 eb075ac: inspector button with the editable label `admin.assign`.
+- Clean export eb075ac: `npm test` 81/81, including assign tests 2/2. They cover: assign to an online member, offline refused (409) plus unknown (404) and no auth (401), reassign revokes the previous owner and borrower, and reconnects (and a restart) keep the right holder.
+- Headless check: an offline node shows no button. Clicking the button on an online member's node switches that phone to the conductor view, with no JS errors.
+- Design:
+  - The admin-reclaim path (`revokeAllConducting`) runs first, then `giveOwnership(ws)`. That function is extracted unchanged from the owner-code claim, which now calls it too.
+  - "Online" means an open live socket: a phone that only polls the cue cannot be handed conducting.
+  - The QR path is unchanged.
+- Not built: the tree has no holder marking (Q-A1).
+- Shared-tree note: `shell.js` was built from HEAD plus my `labels.js` only, because the tree holds someone's uncommitted `app.js` change (`SW_UPDATE_QUERY_MS`). Whoever owns it must rebuild before committing.
