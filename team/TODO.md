@@ -98,3 +98,9 @@ Contracts (fixed now, so the lanes do not wait on each other):
 - [x neon] B2 `bench/client.mjs` + `bench/tiers-soak.mjs`: 6× CPU + Slow 3G Chromium 159 CDP bench, per-tier (`full`/`calm`/`lite`), Best-so-far leaderboard, LTE RRC/battery 2 h estimates in `team/BENCH.md` (222435d, 6f1e670, 0a5e13e).
 - [x neon] B3 `bench/sync-spread.mjs`: N=200 headless WS clock-offset + scheduled start fire spread in `team/BENCH.md` (507b1b6).
 - [x neon] B4 `bench/transport-shootout.mjs` + `bench/b4-client-runner.mjs` + `bench/do-worker/`: real Docker `tc netem` (0/5/20 % loss + 100–300 ms jitter) comparing S14 cached `/cue.bin` poll (12.5 s & 30 s), Node WS push, and local Cloudflare `workerd` Durable Objects hibernatable WS + late-join position error → `team/BENCH.md`.
+
+### Search (team/REQ-search.md, owner 09 Dec) — opus
+- [x opus] Q1 `public/js/carol-search.js`: folding, AND, last-word prefix, ranking, snippets with <mark> from text nodes; tests in `tests/search.test.js`. (this commit)
+- [ ] Q2 Conductor songbook wiring (lazy import on first focus, index from the cached pack + 5 timed carols, ≤50 rows, snippet line, labels).
+- [ ] Q3 Admin carol list wiring.
+- [ ] Q4 `bench/search.mjs` (6× node timing): index build, p95/max per keystroke, index memory → BENCH.md + leaderboard.
