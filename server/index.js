@@ -888,9 +888,21 @@ const server = http.createServer((req, res) => {
 
   if (pathname === '/api/admin/reclaim' && req.method === 'POST') {
     if (!isAdminAuthorized(req, urlObj)) return sendHttpJson(res, 401, { ok: false, error: 'UNAUTHORIZED' });
-    tickets.revokeBorrow();
-    const owner = sessionSockets().find((w) => w._isOwner) || null;
-    setBaton(owner, 'owner');
+    // Admin reclaim takes conducting away from EVERYONE: borrower and owner alike. Ownership itself is
+    // revoked (token cleared, so a reconnect cannot regain it) and open codes die. Nobody conducts
+    // until a new „Ustaw prowadzącego” code is used.
+    tickets.revokeAll();
+    const exOwners = [...wss.clients].filter((w) => w._isOwner);
+    for (const w of exOwners) w._isOwner = false;
+    session.data.ownerToken = null;
+    session.data.ownerMemberId = null;
+    const prev = liveRoom.leaderWs;
+    setBaton(null, 'owner');
+    for (const w of exOwners) {
+      if (w === prev || w.readyState !== WS_OPEN) continue;
+      sendSessionJoined(w);
+      sendJson(w, { type: 'baton', ...batonView(w) });
+    }
     return sendHttpJson(res, 200, { ok: true, ...adminSessionView() });
   }
 
