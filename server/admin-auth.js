@@ -2,11 +2,16 @@
 import crypto from 'node:crypto';
 
 const TOKEN_TTL_MS = 12 * 60 * 60 * 1000;
+const HANDOFF_TTL_DEFAULT_MS = 10 * 60 * 1000;
 const LOCK_FAILS = 5;
 const LOCK_WINDOW_MS = 10 * 60 * 1000;
 
 const pin = () => process.env.ADMIN_PIN || '';
 const key = () => process.env.ADMIN_KEY || '';
+const handoffTtlMs = () => {
+  const n = Number(process.env.ADMIN_HANDOFF_TTL_MS);
+  return Number.isFinite(n) && n > 0 ? n : HANDOFF_TTL_DEFAULT_MS;
+};
 
 export function adminEnabled() {
   return Boolean(pin() || key());
@@ -60,6 +65,32 @@ export function lockRemainingMs(now = Date.now()) {
 }
 export function _resetLockForTests() {
   failures = [];
+  handoff = null;
+}
+
+// Single-use 10-minute QR handoff code ("Przejdź na telefon"). At most one live code at a time:
+// each mint replaces and invalidates the previous one. Laptop's HMAC token is unaffected.
+let handoff = null;
+
+export function mintHandoff(now = Date.now()) {
+  if (!adminEnabled()) return { status: 503, body: { ok: false, error: 'ADMIN_DISABLED' } };
+  const code = crypto.randomBytes(18).toString('base64url');
+  const expiresAt = now + handoffTtlMs();
+  handoff = { code, expiresAt };
+  return { status: 200, body: { ok: true, code, path: `/admin?t=${code}`, expiresAt } };
+}
+
+export function consumeHandoff(code, now = Date.now()) {
+  if (!adminEnabled()) return { status: 503, body: { ok: false, error: 'ADMIN_DISABLED' } };
+  if (!handoff || typeof code !== 'string' || !code || !safeEqual(code, handoff.code)) {
+    return { status: 401, body: { ok: false, error: 'HANDOFF_INVALID' } };
+  }
+  const cur = handoff;
+  handoff = null; // single use: gone regardless of expiry
+  if (cur.expiresAt <= now) {
+    return { status: 401, body: { ok: false, error: 'HANDOFF_EXPIRED' } };
+  }
+  return { status: 200, body: { ok: true, ...issueToken(now) } };
 }
 
 /** @returns {{status:number, body:object}} */
@@ -106,25 +137,57 @@ function readBody(req, max = 4096) {
   });
 }
 
+function sendJson(res, status, body, extraHeaders = {}) {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...extraHeaders });
+  res.end(JSON.stringify(body));
+}
+
 /** Route handler. Returns true when handled. */
 export function handle(req, res, urlObj) {
-  if (urlObj.pathname !== '/api/admin/login') return false;
-  if (req.method !== 'POST') {
-    res.writeHead(405, { Allow: 'POST' });
-    res.end();
+  const { pathname } = urlObj;
+  if (pathname === '/api/admin/login') {
+    if (req.method !== 'POST') {
+      res.writeHead(405, { Allow: 'POST' });
+      res.end();
+      return true;
+    }
+    readBody(req).then((body) => {
+      if (body === null) return sendJson(res, 413, { ok: false, error: 'TOO_LARGE' });
+      const r = login(String(body.pin ?? ''));
+      const extra = r.body.retryAfterSec ? { 'Retry-After': String(r.body.retryAfterSec) } : {};
+      sendJson(res, r.status, r.body, extra);
+    });
     return true;
   }
-  readBody(req).then((body) => {
-    if (body === null) {
-      res.writeHead(413, { 'Content-Type': 'application/json; charset=utf-8' });
-      res.end('{"ok":false,"error":"TOO_LARGE"}');
-      return;
+
+  if (pathname === '/api/admin/handoff') {
+    if (req.method !== 'POST') {
+      res.writeHead(405, { Allow: 'POST' });
+      res.end();
+      return true;
     }
-    const r = login(String(body.pin ?? ''));
-    const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' };
-    if (r.body.retryAfterSec) headers['Retry-After'] = String(r.body.retryAfterSec);
-    res.writeHead(r.status, headers);
-    res.end(JSON.stringify(r.body));
-  });
-  return true;
+    if (!isAdminRequest(req, urlObj)) {
+      sendJson(res, 401, { ok: false, error: 'UNAUTHORIZED' });
+      return true;
+    }
+    const r = mintHandoff();
+    sendJson(res, r.status, r.body);
+    return true;
+  }
+
+  if (pathname === '/api/admin/handoff/claim') {
+    if (req.method !== 'POST') {
+      res.writeHead(405, { Allow: 'POST' });
+      res.end();
+      return true;
+    }
+    readBody(req).then((body) => {
+      if (body === null) return sendJson(res, 413, { ok: false, error: 'TOO_LARGE' });
+      const r = consumeHandoff(String(body.code ?? ''));
+      sendJson(res, r.status, r.body);
+    });
+    return true;
+  }
+
+  return false;
 }
