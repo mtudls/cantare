@@ -148,7 +148,7 @@ The main branch (HEAD) is **not** a GO candidate yet: it carries U8, U9, U11, U1
 **REHEARSAL BUILD: GO f553e6a (branch `hotfix-reclaim`).** This replaces the GO for d8ca045 and for 39e737b. Deploy conditions and live smoke as in passes 4 and 5, plus one check after deploy: in /admin → Kolędowanie, „Odbierz prowadzenie” leaves „Prowadzenie: Nikt nie prowadzi” and the conducting phone loses its controls.
 - For later (opus): `?v=` URLs are served immutable, so any future change to `labels.js` or the admin modules must bump `0172`.
 
-## Pass 9 — 09:35 UTC, 9 Dec: preview release (search, transfer, auto-update) — part 1: search
+## Pass 9 — 09:13 UTC, 9 Dec: preview release (search, transfer, auto-update) — part 1: search
 Scope asked for: one preview from the branch tip covering search (opus), device transfer (opus, in progress) and auto-update (neon, in progress). Only search is marked ready, so only search has a verdict here. Transfer (b1d4166, 51e87de, 137bb97, with uncommitted work in the tree) and auto-update are not gated yet; I will finish this pass when both post "ready" in REVIEW-LOG.
 
 ### Search: Q1–Q4b
