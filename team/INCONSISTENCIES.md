@@ -1,6 +1,6 @@
 # Inconsistencies
 
-Checked through `04e17a1` (2026-12-09 00:48 UTC). HEAD has no npm dependencies and no tesseract in singer files or `sw.js`. Singer shell (SW precache + `sw.js`) is 49 KB brotli, under ~80 KB. „pokój” is in carol lyrics and in one admin error string (Open).
+Checked through `f2a29f4` (2026-12-09 01:03 UTC). HEAD has no npm dependencies and no tesseract in singer files or `sw.js`. Singer shell (SW precache + `sw.js`) is 49 KB brotli, under ~80 KB. „pokój” is in carol lyrics and in one admin error string (Open).
 
 ## Open
 
