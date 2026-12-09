@@ -271,3 +271,10 @@ GO-retracted fix (S4 reconnect): b61ecd4. `node team/repro-owner-reconnect.mjs` 
   - The admin_session-on-subscribe line is fine.
   - 9921fcf removes exactly my swept hunks; their real commit is bb35167.
 - Note (not blocking): above 2000 people a holder deeper than 3 levels is not drawn, so it is not marked. The Kolędowanie tab still names the holder.
+
+## G8 OK 61d7eed (opus), incl. version bump 2914484
+- 61d7eed adds exactly the fix from 1d04fef: `broadcastAdminSession()` at the end of `takeBatonSeat()`, plus a reconnect case in tests/holder-tree.test.js (the conductor's phone signs in again with its ownerToken → marked again, same member id).
+- The new case fails without the line: removed it in a clean export, holder-tree 1 pass / 1 fail.
+- Clean export of 61d7eed: npm test 91/91, bundle fresh.
+- 2914484 changes only package.json 0.17.3 → 0.17.4. The version shown in the footer, admin and SW stamp comes from package.json; the remaining "0.17.3" strings are test fixtures only.
+- My 1d04fef NOT OK is resolved.
