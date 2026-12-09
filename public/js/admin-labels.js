@@ -1,5 +1,6 @@
 // Admin "Etykiety" tab (G5): every user-visible label is editable (D12). key · default · override · reset.
-import { DEFAULT_LABELS } from './labels.js?v=0172';
+import { DEFAULT_LABELS } from './labels.js';
+import { setAdminDirty, notifyAdminSaved } from './admin-autoupdate.js';
 
 const FORBIDDEN = /pok[oó]j/i;
 const esc = (s) =>
@@ -66,6 +67,7 @@ export function mountLabelsAdmin(root, { getAuthHeaders, onUnauthorized } = {}) 
     const keys = Object.keys(pending);
     const bad = keys.some((k) => pending[k] && FORBIDDEN.test(pending[k]));
     $('lb-save').disabled = keys.length === 0 || bad;
+    setAdminDirty('labels', keys.length > 0);
     if (bad) say('W interfejsie piszemy „kolędowanie”, nie „pokój”.', true);
   }
 
@@ -130,6 +132,7 @@ export function mountLabelsAdmin(root, { getAuthHeaders, onUnauthorized } = {}) 
       render();
       updateSave();
       say('Zapisano. Telefony widzą nowe napisy od razu.');
+      notifyAdminSaved('labels');
     } catch (err) {
       say(err.message, true);
     }

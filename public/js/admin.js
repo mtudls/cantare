@@ -1,4 +1,7 @@
 import { layoutTree, collapseDeep } from './tree-layout.js';
+import { startAdminAutoUpdate, setAdminDirty, notifyAdminSaved } from './admin-autoupdate.js';
+
+startAdminAutoUpdate();
 
 const ADMIN_TOKEN_STORAGE = 'cantare_admin_token_v1';
 
@@ -265,7 +268,8 @@ function connectAdminWs() {
         btnEnterRoot.href = '/';
       }
       if (msg.announcement && announcementInput) {
-        announcementInput.value = msg.announcement.text || '';
+        savedAnnouncement = msg.announcement.text || '';
+        if (!announcementDirty) announcementInput.value = savedAnnouncement;
       }
       const sig = `${msg.graph?.summary?.totalNodes}:${msg.graph?.summary?.onlineNodes}:${msg.graph?.edges?.length}`;
       if (lastGraphSignature && sig !== lastGraphSignature) {
@@ -292,6 +296,10 @@ function connectAdminWs() {
   });
 }
 
+pinInput?.addEventListener('input', () => {
+  setAdminDirty('login', pinInput.value.length > 0);
+});
+
 loginForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   const pin = pinInput.value;
@@ -316,6 +324,7 @@ loginForm.addEventListener('submit', async (e) => {
     }
     localStorage.setItem(ADMIN_TOKEN_STORAGE, data.token);
     pinInput.value = '';
+    notifyAdminSaved('login');
     connectAdminWs();
   } catch (err) {
     authErr.textContent = err.message || 'Nieprawidłowy PIN.';
@@ -359,6 +368,13 @@ const announcementForm = $('admin-announcement-form');
 const announcementInput = $('admin-announcement-input');
 const btnClearAnnouncement = $('btn-clear-announcement');
 const announcementStatus = $('admin-announcement-status');
+let savedAnnouncement = '';
+let announcementDirty = false;
+
+announcementInput?.addEventListener('input', () => {
+  announcementDirty = announcementInput.value !== savedAnnouncement;
+  setAdminDirty('announcement', announcementDirty);
+});
 
 async function sendAdminAnnouncement(text) {
   if (!adminToken()) return;
@@ -371,9 +387,12 @@ async function sendAdminAnnouncement(text) {
     });
     const data = await res.json();
     if (!data.ok) throw new Error(data.error || 'Błąd');
+    savedAnnouncement = data.text || '';
+    announcementDirty = false;
     announcementStatus.textContent = data.text
       ? 'Komunikat wyświetlony u wszystkich kolędników.'
       : 'Komunikat ukryty.';
+    notifyAdminSaved('announcement');
   } catch (err) {
     announcementStatus.textContent = `Błąd: ${err.message}`;
   }
@@ -425,6 +444,7 @@ if (logoFileInput) {
     const file = logoFileInput.files?.[0];
     if (!file) return;
     if (!adminToken()) return;
+    setAdminDirty('logo', true);
     logoStatus.textContent = 'Zapisuję nowe logo…';
     try {
       const png512 = await resizeImageToPng(file, 512);
@@ -438,7 +458,9 @@ if (logoFileInput) {
       if (!data.ok) throw new Error(data.error || 'Błąd zapisu');
       logoPreview.src = `/api/logo/192.png?v=${data.version}`;
       logoStatus.textContent = `Zapisano logo (wersja #${data.version}) — manifest PWA zaktualizowany.`;
+      notifyAdminSaved('logo');
     } catch (err) {
+      setAdminDirty('logo', false);
       logoStatus.textContent = `Błąd: ${err.message}`;
     } finally {
       logoFileInput.value = '';
@@ -470,14 +492,14 @@ const tabButtons = Array.from(document.querySelectorAll('.tab[data-tab]'));
 const tabPages = Array.from(document.querySelectorAll('.tab-page[data-page]'));
 const tabLoaders = {
   labels: () =>
-    import('./admin-labels.js?v=0172').then((m) =>
+    import('./admin-labels.js').then((m) =>
       m.mountLabelsAdmin(document.getElementById('labels-panel'), {
         getAuthHeaders: (extra = {}) => authHeaders(extra),
         onUnauthorized: forceLogin,
       })
     ),
   session: () =>
-    import('./admin-session.js?v=0172').then((m) =>
+    import('./admin-session.js').then((m) =>
       m.mountSessionAdmin(document.getElementById('session-panel'), {
         getAuthHeaders: (extra = {}) => authHeaders(extra),
         onUnauthorized: forceLogin,

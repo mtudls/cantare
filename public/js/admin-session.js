@@ -1,6 +1,7 @@
 // Admin "Kolędowanie" tab (G4): schedule, schedule-ahead lead, colour check (admin only), conductor owner QR, reclaim.
 import { renderQrSvg } from './qr.js';
-import { t, setLabelOverrides } from './labels.js?v=0172'; // ?v= steps past a copy an older service worker cached
+import { t, setLabelOverrides } from './labels.js';
+import { setAdminDirty, notifyAdminSaved } from './admin-autoupdate.js';
 
 // BRIEF revision 23:37: in scale mode phones poll every 10-15 s, so a start is >= 30 s ahead.
 const LEAD_PRESETS = [
@@ -112,6 +113,19 @@ export function mountSessionAdmin(root, { getAuthHeaders, onUnauthorized } = {})
   const $ = (id) => root.querySelector(`#${id}`);
   let leadMs = 2500;
   let qrTimer = null;
+  let savedSchedule = null;
+  let sessionDirty = false;
+
+  function syncSessionDirty() {
+    if (!savedSchedule) return;
+    const dirty =
+      $('ss-start').value !== toLocalInput(savedSchedule.startAt) ||
+      $('ss-end').value !== toLocalInput(savedSchedule.endAt) ||
+      leadMs !== savedSchedule.leadMs ||
+      (savedSchedule.syncMode && $('ss-sync').value !== savedSchedule.syncMode);
+    sessionDirty = dirty;
+    setAdminDirty('session', dirty);
+  }
 
   async function api(path, method = 'GET', body) {
     const res = await fetch(path, {
@@ -163,14 +177,17 @@ export function mountSessionAdmin(root, { getAuthHeaders, onUnauthorized } = {})
       Wyprzedzenie: <b>${((sch.effectiveLeadMs || sch.leadMs) / 1000).toLocaleString('pl-PL')} s</b>${
         sch.effectiveLeadMs && sch.effectiveLeadMs !== sch.leadMs ? ' (minimum przy dużej skali)' : ''
       }`;
-    if (document.activeElement !== $('ss-start')) $('ss-start').value = toLocalInput(sch.startAt);
-    if (document.activeElement !== $('ss-end')) $('ss-end').value = toLocalInput(sch.endAt);
-    if (document.activeElement !== $('ss-lead-custom')) markLead(sch.leadMs);
+    savedSchedule = { startAt: sch.startAt, endAt: sch.endAt, leadMs: sch.leadMs, syncMode: sch.syncMode };
+    if (!sessionDirty) {
+      if (document.activeElement !== $('ss-start')) $('ss-start').value = toLocalInput(sch.startAt);
+      if (document.activeElement !== $('ss-end')) $('ss-end').value = toLocalInput(sch.endAt);
+      if (document.activeElement !== $('ss-lead-custom')) markLead(sch.leadMs);
+    }
     // hybrid/cue only when the server has a polling client enabled (CANTARE_ENABLE_CUE=1).
     for (const opt of $('ss-sync').options) {
       if (opt.value !== 'ws') opt.disabled = !sch.cueEnabled;
     }
-    if (sch.syncMode && document.activeElement !== $('ss-sync')) $('ss-sync').value = sch.syncMode;
+    if (!sessionDirty && sch.syncMode && document.activeElement !== $('ss-sync')) $('ss-sync').value = sch.syncMode;
   }
 
   async function refresh() {
@@ -184,13 +201,22 @@ export function mountSessionAdmin(root, { getAuthHeaders, onUnauthorized } = {})
     }
   }
 
-  root.querySelectorAll('[data-lead]').forEach((b) => b.addEventListener('click', () => markLead(Number(b.dataset.lead))));
+  root.querySelectorAll('[data-lead]').forEach((b) =>
+    b.addEventListener('click', () => {
+      markLead(Number(b.dataset.lead));
+      syncSessionDirty();
+    })
+  );
+  $('ss-start').addEventListener('input', syncSessionDirty);
+  $('ss-end').addEventListener('input', syncSessionDirty);
+  $('ss-sync').addEventListener('change', syncSessionDirty);
   $('ss-lead-custom').addEventListener('input', (e) => {
     const s = Number(e.target.value);
     if (Number.isFinite(s) && s >= 1 && s <= 60) {
       leadMs = Math.round(s * 1000);
       for (const b of root.querySelectorAll('[data-lead]')) b.setAttribute('aria-pressed', 'false');
     }
+    syncSessionDirty();
   });
 
   $('ss-save').addEventListener('click', async () => {
@@ -202,8 +228,10 @@ export function mountSessionAdmin(root, { getAuthHeaders, onUnauthorized } = {})
         leadMs,
         syncMode: $('ss-sync').value,
       });
+      sessionDirty = false;
       render(v);
       say('ss-save-msg', 'Zapisano. Telefony dostały nowy czas.');
+      notifyAdminSaved('session');
     } catch (e) {
       say('ss-save-msg', e.message, true);
     }

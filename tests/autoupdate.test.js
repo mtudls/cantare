@@ -14,6 +14,7 @@ import {
   stampAdminHtml,
   stampJsImports,
 } from '../server/build-stamp.js';
+import { createAdminUpdateController } from '../public/js/admin-autoupdate.js';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -189,4 +190,57 @@ test('AU2: /api/version and /sw.js return 304 on matching ETag and flip automati
     await srv.stop();
     fs.rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+test('AU3: admin autoupdate uses ETag 304, reloads when clean, and defers reload while forms/labels/OCR are dirty', async () => {
+  let reloads = 0;
+  const seenEtags = [];
+  let serverResponse = { status: 304 };
+
+  const ctrl = createAdminUpdateController({
+    initialBuild: '0.17.3+11111111',
+    fetchVersion: async (etag) => {
+      seenEtags.push(etag);
+      return serverResponse;
+    },
+    reload: () => {
+      reloads += 1;
+    },
+  });
+
+  // 1. 304 unchanged -> no reload, sent initial ETag
+  await ctrl.checkNow();
+  assert.equal(seenEtags[0], '"0.17.3+11111111"');
+  assert.equal(reloads, 0);
+  assert.equal(ctrl.hasPendingUpdate(), false);
+
+  // 2. Mark two editors dirty (labels + carols/OCR), deploy N+1 -> must NOT reload
+  ctrl.setDirty('labels', true);
+  ctrl.setDirty('carols', true);
+  serverResponse = { status: 200, build: '0.17.3+22222222', etag: '"0.17.3+22222222"' };
+  await ctrl.checkNow();
+  assert.equal(ctrl.hasPendingUpdate(), true);
+  assert.equal(reloads, 0, 'dirty admin panel must never reload');
+
+  // 3. Save labels -> still dirty because carols/OCR is dirty -> must NOT reload yet
+  ctrl.notifySaved('labels');
+  assert.equal(ctrl.isDirty(), true);
+  assert.equal(reloads, 0);
+
+  // 4. Save carols -> panel now clean -> reloads immediately once
+  ctrl.notifySaved('carols');
+  assert.equal(ctrl.isDirty(), false);
+  assert.equal(reloads, 1);
+
+  // 5. Clean panel reloads immediately on version bump
+  let cleanReloads = 0;
+  const cleanCtrl = createAdminUpdateController({
+    initialBuild: '0.17.3+11111111',
+    fetchVersion: async () => ({ status: 200, build: '0.17.3+33333333', etag: '"0.17.3+33333333"' }),
+    reload: () => {
+      cleanReloads += 1;
+    },
+  });
+  await cleanCtrl.checkNow();
+  assert.equal(cleanReloads, 1);
 });

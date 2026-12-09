@@ -2,6 +2,7 @@
 // Loaded lazily ONLY on /admin. Never imported by the singer bundle or Service Worker.
 
 import { t } from './labels.js';
+import { setAdminDirty, notifyAdminSaved } from './admin-autoupdate.js';
 
 const ADMIN_TOKEN_STORAGE = 'cantare_admin_token_v1';
 const TESSERACT_CDN = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.esm.min.js';
@@ -195,6 +196,17 @@ export function mountCarolsAdmin(container, opts = {}) {
   let carols = [];
   let filterMode = 'active';
   let editingId = null;
+  let editorBaseline = { title: '', verses: '', refrain: '' };
+  let ocrBusy = false;
+
+  function syncCarolsDirty() {
+    const dirty =
+      ocrBusy ||
+      titleEl.value !== editorBaseline.title ||
+      versesEl.value !== editorBaseline.verses ||
+      refrainEl.value !== editorBaseline.refrain;
+    setAdminDirty('carols', dirty);
+  }
 
   function setStatus(el, text, cls = '') {
     el.textContent = text;
@@ -208,7 +220,9 @@ export function mountCarolsAdmin(container, opts = {}) {
     titleEl.value = '';
     versesEl.value = '';
     refrainEl.value = '';
+    editorBaseline = { title: '', verses: '', refrain: '' };
     setStatus(saveStatusEl, '');
+    syncCarolsDirty();
   }
 
   function loadIntoEditor(c) {
@@ -218,7 +232,9 @@ export function mountCarolsAdmin(container, opts = {}) {
     titleEl.value = c.title || '';
     versesEl.value = versesToText(c.verses);
     refrainEl.value = Array.isArray(c.refrain) ? c.refrain.join('\n') : '';
+    editorBaseline = { title: titleEl.value, verses: versesEl.value, refrain: refrainEl.value };
     setStatus(saveStatusEl, 'Wprowadź poprawki i kliknij „Zapisz kolędę”.');
+    syncCarolsDirty();
     titleEl.focus();
   }
 
@@ -356,6 +372,8 @@ export function mountCarolsAdmin(container, opts = {}) {
 
   async function runOcrOnFile(file) {
     if (!file) return;
+    ocrBusy = true;
+    syncCarolsDirty();
     ocrProgressWrap.hidden = false;
     ocrProgressBar.style.width = '8%';
     setStatus(ocrStatusEl, 'Ładuję silnik OCR (tesseract.js · język polski)…');
@@ -396,7 +414,9 @@ export function mountCarolsAdmin(container, opts = {}) {
     } catch (err) {
       setStatus(ocrStatusEl, `Błąd OCR: ${err.message}`, 'err');
     } finally {
+      ocrBusy = false;
       ocrFileEl.value = '';
+      syncCarolsDirty();
     }
   }
 
@@ -457,6 +477,10 @@ export function mountCarolsAdmin(container, opts = {}) {
     }
   });
 
+  titleEl.addEventListener('input', syncCarolsDirty);
+  versesEl.addEventListener('input', syncCarolsDirty);
+  refrainEl.addEventListener('input', syncCarolsDirty);
+
   formEl.addEventListener('submit', async (e) => {
     e.preventDefault();
     setStatus(saveStatusEl, 'Zapisuję…');
@@ -478,6 +502,7 @@ export function mountCarolsAdmin(container, opts = {}) {
       setStatus(saveStatusEl, `Zapisano „${data.carol.title}” (#${data.carol.n}). Paczka zaktualizowana.`, 'ok');
       await refresh();
       opts.onChanged?.(data.pack);
+      notifyAdminSaved('carols');
     } catch (err) {
       setStatus(saveStatusEl, `Błąd: ${err.message}`, 'err');
     }
