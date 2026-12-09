@@ -70,19 +70,36 @@ export function _resetLockForTests() {
 
 // Single-use 10-minute QR handoff code ("Przejdź na telefon"). At most one live code at a time:
 // each mint replaces and invalidates the previous one. Laptop's HMAC token is unaffected.
+// Only the sha256 of the code is kept, in memory. The link carries the code in the FRAGMENT (/admin#k=…), which
+// browsers never send to a server, so it cannot land in an access log; the phone POSTs it in a body.
 let handoff = null;
+let onClaimed = null;
+const hashCode = (code) => crypto.createHash('sha256').update(String(code)).digest('hex');
+const matches = (code) => Boolean(handoff && typeof code === 'string' && code && safeEqual(hashCode(code), handoff.hash));
+
+/** Called once each time a phone logs in with a code (the laptop's sheet closes itself). */
+export function setHandoffListener(fn) {
+  onClaimed = typeof fn === 'function' ? fn : null;
+}
+
+/** Closing the sheet kills its code. A stale sheet (code already replaced) kills nothing. */
+export function cancelHandoff(code) {
+  if (!matches(code)) return false;
+  handoff = null;
+  return true;
+}
 
 export function mintHandoff(now = Date.now()) {
   if (!adminEnabled()) return { status: 503, body: { ok: false, error: 'ADMIN_DISABLED' } };
   const code = crypto.randomBytes(18).toString('base64url');
   const expiresAt = now + handoffTtlMs();
-  handoff = { code, expiresAt };
-  return { status: 200, body: { ok: true, code, path: `/admin?t=${code}`, expiresAt } };
+  handoff = { hash: hashCode(code), expiresAt };
+  return { status: 200, body: { ok: true, code, path: `/admin#k=${code}`, expiresAt, serverTime: now } };
 }
 
 export function consumeHandoff(code, now = Date.now()) {
   if (!adminEnabled()) return { status: 503, body: { ok: false, error: 'ADMIN_DISABLED' } };
-  if (!handoff || typeof code !== 'string' || !code || !safeEqual(code, handoff.code)) {
+  if (!matches(code)) {
     return { status: 401, body: { ok: false, error: 'HANDOFF_INVALID' } };
   }
   const cur = handoff;
@@ -185,6 +202,24 @@ export function handle(req, res, urlObj) {
       if (body === null) return sendJson(res, 413, { ok: false, error: 'TOO_LARGE' });
       const r = consumeHandoff(String(body.code ?? ''));
       sendJson(res, r.status, r.body);
+      if (r.status === 200 && onClaimed) onClaimed();
+    });
+    return true;
+  }
+
+  if (pathname === '/api/admin/handoff/cancel') {
+    if (req.method !== 'POST') {
+      res.writeHead(405, { Allow: 'POST' });
+      res.end();
+      return true;
+    }
+    if (!isAdminRequest(req, urlObj)) {
+      sendJson(res, 401, { ok: false, error: 'UNAUTHORIZED' });
+      return true;
+    }
+    readBody(req).then((body) => {
+      if (body === null) return sendJson(res, 413, { ok: false, error: 'TOO_LARGE' });
+      sendJson(res, 200, { ok: true, cancelled: cancelHandoff(String(body.code ?? '')) });
     });
     return true;
   }

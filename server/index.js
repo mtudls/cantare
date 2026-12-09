@@ -591,6 +591,11 @@ function applyBatonCredentials(ws, msg) {
   if (ws._isOwner && d.holder === 'owner' && !holderOpen()) takeBatonSeat(ws);
 }
 
+// „Przejdź na telefon”: a phone logged in with the one-time code; the sheet on the laptop closes itself.
+adminAuth.setHandoffListener(() => {
+  for (const w of adminSockets) sendJson(w, { type: 'admin_phone_logged_in' });
+});
+
 function broadcastAdminSession() {
   const payload = { type: 'admin_session', ...adminSessionView() };
   for (const w of adminSockets) sendJson(w, payload);
