@@ -10,6 +10,7 @@ import { isAdminRequest } from './admin-auth.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const DEFAULT_SEED_FILE = path.join(__dirname, 'seed', 'koledy.json');
+const DEFAULT_GOSPEL_FILE = path.join(__dirname, 'seed', 'ewangelia-wujek.json');
 
 export const HAND_TIMED_CAROLS = [
   { n: 1, id: 'cicha-noc', title: 'Cicha noc' },
@@ -101,7 +102,7 @@ function sendJson(res, status, obj, extraHeaders = {}) {
  * Create the carols pack store & HTTP handler.
  * @param {{ dataDir: string, seedFile?: string, isAdmin?: (req, urlObj) => boolean, onChanged?: (meta) => void }} opts
  */
-export function createPackStore({ dataDir, seedFile = DEFAULT_SEED_FILE, isAdmin = isAdminRequest, onChanged } = {}) {
+export function createPackStore({ dataDir, seedFile = DEFAULT_SEED_FILE, gospelFile = DEFAULT_GOSPEL_FILE, isAdmin = isAdminRequest, onChanged } = {}) {
   const customFile = path.join(dataDir, 'carols-custom.json');
 
   let seedCarols = [];
@@ -112,6 +113,19 @@ export function createPackStore({ dataDir, seedFile = DEFAULT_SEED_FILE, isAdmin
     }
   } catch {
     seedCarols = [];
+  }
+
+  // Gospel passages for the screen shown while the kolędowanie is not active (team/GOSPEL.md). Read-only seed.
+  // They ride at the end of the pack as { id, kind: 'gospel', title, ref, paragraphs } with no `verses`, so a shell
+  // from before this release skips them, and they are never carols: not in the songbook, search, playlist or counts.
+  let gospelEntries = [];
+  try {
+    const g = JSON.parse(fs.readFileSync(gospelFile, 'utf8'));
+    gospelEntries = (Array.isArray(g?.passages) ? g.passages : [])
+      .filter((p) => p && p.id && p.ref && Array.isArray(p.verses))
+      .map((p) => ({ id: p.id, kind: 'gospel', title: p.ref, ref: p.ref, paragraphs: p.verses.map((v) => String(v.text)) }));
+  } catch {
+    gospelEntries = [];
   }
 
   // Persisted state: { nextCustomN: 1000, verNum: 1, custom: [], overrides: {}, tombstones: [], inactive: {} }
@@ -214,7 +228,7 @@ export function createPackStore({ dataDir, seedFile = DEFAULT_SEED_FILE, isAdmin
     merged.sort((a, b) => a.title.localeCompare(b.title, 'pl'));
     lastById = new Map(merged.map((c) => [c.id, c]));
     packList = merged;
-    packBuf = Buffer.from(JSON.stringify(packList), 'utf8');
+    packBuf = Buffer.from(JSON.stringify(packList.concat(gospelEntries)), 'utf8');
     packGz = zlib.gzipSync(packBuf, { level: 6 });
     packBr = zlib.brotliCompressSync(packBuf, {
       params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 },

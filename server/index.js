@@ -366,6 +366,21 @@ const packStore = createPackStore({
   },
 });
 
+/** „Zakończ kolędowanie”: a song that is still playing stops for everyone at the moment the screens switch. */
+let stopSongTimer = null;
+function stopSongAt(at) {
+  clearTimeout(stopSongTimer);
+  stopSongTimer = setTimeout(() => {
+    const s = liveRoom.state;
+    if (session.isLive() || !s.isPlaying) return; // re-activated meanwhile, or nothing to stop
+    const now = Date.now();
+    s.startBeat = Math.max(0, computeCurrentBeat(s, now)); // as a pause does
+    s.isPlaying = false;
+    s.startedAtServerMs = now;
+    broadcastSessionState(now);
+  }, Math.max(0, at - Date.now()));
+}
+
 /**
  * No voids: when the carol that is selected right now is hidden or deleted, phones would show an empty stage for
  * ever. The session goes back to the first carol, stopped, and everyone is told.
@@ -1338,7 +1353,19 @@ const server = http.createServer((req, res) => {
       .catch(() => null)
       .then((body) => {
         if (!body || typeof body !== 'object') return sendHttpJson(res, 400, { ok: false, error: 'INVALID_JSON' });
-        const err = session.setSchedule({ startAt: body.startAt, endAt: body.endAt, leadMs: body.leadMs, syncMode: body.syncMode });
+        // „Aktywuj kolędowanie” / „Zakończ kolędowanie” (team/GOSPEL.md §1): no new state, the buttons write the
+        // schedule. Both take effect one lead from now, so every phone switches screens at the same moment.
+        let change = { startAt: body.startAt, endAt: body.endAt, leadMs: body.leadMs, syncMode: body.syncMode };
+        if (body.action === 'activate' || body.action === 'end') {
+          const at = Date.now() + session.effectiveLeadMs();
+          const startsLater = session.data.startAt !== null && session.data.startAt >= at;
+          change = body.action === 'activate' ? { startAt: at, endAt: null } : { startAt: startsLater ? null : undefined, endAt: at };
+          if (body.action === 'end') stopSongAt(at);
+          else clearTimeout(stopSongTimer); // activated again before the end arrived: nothing is stopped
+        } else if (body.action !== undefined) {
+          return sendHttpJson(res, 400, { ok: false, error: 'BAD_ACTION' });
+        }
+        const err = session.setSchedule(change);
         if (err) return sendHttpJson(res, 400, { ok: false, error: 'BAD_SCHEDULE', message: err });
         const payload = { type: 'schedule', schedule: session.schedule(), serverTime: Date.now() };
         for (const w of sessionSockets()) sendJson(w, payload);

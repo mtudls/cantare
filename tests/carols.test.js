@@ -167,7 +167,7 @@ test('C3: pack.js merges seed + custom - tombstones, immutable pack.<ver>.json, 
     assert(pRes.headers.get('cache-control').includes('immutable'));
     const etag = pRes.headers.get('etag');
     const items1 = await pRes.json();
-    assert.equal(items1.length, 2);
+    assert.equal(items1.filter((x) => x.kind !== 'gospel').length, 2); // Gospel passages ride at the end of the pack (0.17.10)
 
     const p304 = await fetch(`${base}${meta1.url}`, { headers: { 'if-none-match': etag } });
     assert.equal(p304.status, 304);

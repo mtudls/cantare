@@ -1,0 +1,133 @@
+// Gospel screen while the kolędowanie is not active (team/GOSPEL.md; owner 15:22, 15:29 „Przekład Biblia Wujka”).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { startServer } from './helpers.js';
+
+const KEY = 'gospel-key';
+const H = { 'x-admin-key': KEY, 'Content-Type': 'application/json' };
+const send = (ws, m) => ws.send(JSON.stringify(m));
+const seed = JSON.parse(fs.readFileSync(new URL('../server/seed/ewangelia-wujek.json', import.meta.url), 'utf8'));
+const post = async (srv, body) => {
+  const r = await fetch(`${srv.base}/api/admin/session`, { method: 'POST', headers: H, body: JSON.stringify(body) });
+  return { status: r.status, body: await r.json() };
+};
+
+test('gospel text: the four passages, from the recorded source, spelling-only changes that can be re-applied', () => {
+  assert.match(seed.translation, /Biblia Wujka.*1923/);
+  assert.match(seed.source, /^https:\/\/pl\.wikisource\.org\/wiki\/Biblia_Wujka/);
+  assert.deepEqual(seed.passages.map((p) => p.ref), ['Łk 2, 1–20', 'Mt 1, 18–25', 'Mt 2, 1–12', 'J 1, 1–14']);
+  assert.deepEqual(seed.passages.map((p) => p.verses.length), [20, 8, 12, 14]);
+  const L = '\\wąćęłńóśźżĄĆĘŁŃÓŚŹŻ';
+  const modern = (t) => {
+    for (const [a, b] of seed.letters) t = t.split(a).join(b);
+    for (const [a, b] of seed.words) {
+      const plain = seed.letters.reduce((x, [la, lb]) => x.split(la).join(lb), a);
+      t = t.replace(new RegExp(`(?<![${L}])${plain}(?![${L}])`, 'g'), b);
+    }
+    return t;
+  };
+  let changed = 0;
+  for (const p of seed.passages) {
+    assert.ok(p.page.startsWith('Biblia Wujka (1923)/') && Number.isInteger(p.revid), 'source page and revision recorded');
+    p.verses.forEach((v, i) => {
+      const src = p.sourceVerses[i];
+      assert.equal(v.n, src.n);
+      assert.equal(v.text, modern(src.text), `${p.ref} ${v.n}: only the listed spelling changes`);
+      assert.ok(v.text.length > 15 && !/[\[\]↑]|\d/.test(v.text), `${p.ref} ${v.n}: no page marks, footnote marks or digits`);
+      if (v.text !== src.text) changed += 1;
+    });
+    // verse numbers are consecutive: nothing dropped, nothing merged
+    p.verses.forEach((v, i) => assert.equal(v.n, p.verses[0].n + i));
+  }
+  assert.ok(changed > 10 && changed < 30, `${changed} verses touched by the spelling table`);
+  // anchors a reader would notice at once
+  const lk = seed.passages[0].verses;
+  assert.match(lk[0].text, /^I stało się w one dni, wyszedł dekret od Cesarza Augusta/);
+  assert.match(lk[6].text, /położyła go w żłobie/);
+  assert.match(seed.passages[3].verses[0].text, /^Na początku było Słowo, a Słowo było u Boga, a Bogiem było Słowo\.$/);
+  assert.match(seed.passages[3].verses[13].text, /^A Słowo ciałem się stało i mieszkało między nami/);
+});
+
+test('gospel in the pack: at the end, no `verses` (old shells skip it), never a carol', async () => {
+  const srv = await startServer({ ADMIN_KEY: KEY });
+  try {
+    const meta = await (await fetch(`${srv.base}/data/pack-meta.json`)).json();
+    const pack = await (await fetch(srv.base + meta.url)).json();
+    const gospel = pack.filter((x) => x.kind === 'gospel');
+    assert.deepEqual(gospel.map((g) => g.ref), ['Łk 2, 1–20', 'Mt 1, 18–25', 'Mt 2, 1–12', 'J 1, 1–14']);
+    assert.deepEqual(pack.slice(-4), gospel, 'after every carol');
+    for (const g of gospel) {
+      assert.equal(g.verses, undefined);
+      assert.ok(Array.isArray(g.paragraphs) && g.paragraphs.length >= 8 && g.paragraphs.every((p) => typeof p === 'string'));
+      assert.equal(g.title, g.ref);
+    }
+    // the filter every shell since 0.17.3 applies to pack entries
+    const carols = pack.filter((raw) => raw && raw.id && Array.isArray(raw.verses));
+    assert.equal(carols.length, pack.length - 4);
+    assert.equal(meta.count, carols.length, 'the carol count does not include them');
+    const admin = await (await fetch(`${srv.base}/api/admin/carols`, { headers: H })).json();
+    assert.ok(!admin.carols.some((c) => c.id.startsWith('ew-')), 'not in Śpiewnik');
+    assert.equal((await (await fetch(`${srv.base}/api/admin/playlist/add`, { method: 'POST', headers: H, body: JSON.stringify({ id: 'ew-lk-2-1-20' }) })).json()).error, 'UNKNOWN_CAROL', 'not addable to the playlist');
+    const app = fs.readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8');
+    assert.match(app, /builtIn\.has\(raw\.id\) \|\| !Array\.isArray\(raw\.verses\)\) continue;/, 'the songbook still takes only entries with verses');
+  } finally {
+    await srv.stop();
+  }
+});
+
+test('„Zakończ” / „Aktywuj”: the existing schedule, one lead ahead; a playing song stops at the switch', async () => {
+  const srv = await startServer({ ADMIN_KEY: KEY });
+  try {
+    const g = await (await fetch(`${srv.base}/api/admin/graph`, { headers: H })).json();
+    const ws = await srv.openWs();
+    send(ws, { type: 'auth_member', memberToken: g.rootMemberToken });
+    const root = (await ws.nextMsg((m) => m.type === 'member_authed')).profile;
+    await ws.nextMsg((m) => m.type === 'session_joined');
+    await fetch(`${srv.base}/api/admin/assign-conductor`, { method: 'POST', headers: H, body: JSON.stringify({ memberId: root.id }) });
+    await ws.nextMsg((m) => m.type === 'session_joined' && m.holder === 'you');
+    await post(srv, { leadMs: 1000 });
+
+    let v = (await (await fetch(`${srv.base}/api/admin/session`, { headers: H })).json()).schedule;
+    assert.equal(v.live, true, 'an empty schedule is active: nothing changes at the deploy');
+    assert.equal((await post(srv, { action: 'nonsense' })).status, 400);
+    assert.equal((await post(srv, { action: 'end' }, {})).status, 200);
+
+    send(ws, { type: 'leader_action', action: 'play', beat: 0 });
+    await ws.nextMsg((m) => m.type === 'state_sync' && m.state.isPlaying);
+    await post(srv, { action: 'activate' });
+    await new Promise((r) => setTimeout(r, 1200));
+    send(ws, { type: 'leader_action', action: 'play', beat: 0 });
+    await ws.nextMsg((m) => m.type === 'state_sync' && m.state.isPlaying);
+
+    const t0 = Date.now();
+    const end = await post(srv, { action: 'end' });
+    assert.equal(end.status, 200);
+    assert.ok(Math.abs(end.body.schedule.endAt - (t0 + 1000)) < 150, 'ends one lead from now');
+    assert.equal(end.body.schedule.live, true, 'still active until that moment');
+    const sched = await ws.nextMsg((m) => m.type === 'schedule' && m.schedule.endAt === end.body.schedule.endAt, 500);
+    assert.ok(sched, 'phones are told the moment at once');
+    const stopped = await ws.nextMsg((m) => m.type === 'state_sync' && !m.state.isPlaying, 3000);
+    assert.ok(Math.abs(Date.now() - end.body.schedule.endAt) < 250, 'the song stopped at the switch, not before');
+    assert.ok(stopped.state.startBeat >= 0);
+    v = (await (await fetch(`${srv.base}/api/admin/session`, { headers: H })).json()).schedule;
+    assert.equal(v.live, false);
+
+    const t1 = Date.now();
+    const act = await post(srv, { action: 'activate' });
+    assert.ok(Math.abs(act.body.schedule.startAt - (t1 + 1000)) < 150 && act.body.schedule.endAt === null);
+    assert.equal(act.body.schedule.live, false, 'not yet');
+    await new Promise((r) => setTimeout(r, 1150));
+    assert.equal((await (await fetch(`${srv.base}/api/admin/session`, { headers: H })).json()).schedule.live, true);
+
+    // ending while a later start is scheduled clears that start (end must stay after start)
+    await post(srv, { startAt: Date.now() + 3600e3, endAt: null });
+    const e2 = await post(srv, { action: 'end' });
+    assert.equal(e2.status, 200);
+    assert.equal(e2.body.schedule.startAt, null);
+    assert.equal((await fetch(`${srv.base}/api/admin/session`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'end' }) })).status, 401);
+    ws.close();
+  } finally {
+    await srv.stop();
+  }
+});

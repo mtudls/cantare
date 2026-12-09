@@ -1,0 +1,552 @@
+{
+ "translation": "Biblia Wujka, wydanie 1923 (domena publiczna)",
+ "source": "https://pl.wikisource.org/wiki/Biblia_Wujka_(1923)",
+ "fetched": "2026-12-09",
+ "note": "sourceVerses = the text exactly as fetched (page markers and footnote marks removed). verses = the same with spelling-only changes: the letter pairs in `letters` everywhere and the whole words in `words`. tests/gospel.test.js re-applies them and compares.",
+ "letters": [
+  [
+   "é",
+   "e"
+  ]
+ ],
+ "words": [
+  [
+   "Józeph",
+   "Józef"
+  ],
+  [
+   "Józepha",
+   "Józefa"
+  ],
+  [
+   "Józephowi",
+   "Józefowi"
+  ],
+  [
+   "Józephie",
+   "Józefie"
+  ],
+  [
+   "Nazareth",
+   "Nazaret"
+  ],
+  [
+   "Bethlehem",
+   "Betlejem"
+  ],
+  [
+   "mirrhę",
+   "mirrę"
+  ],
+  [
+   "Marya",
+   "Maryja"
+  ],
+  [
+   "Maryą",
+   "Maryją"
+  ],
+  [
+   "Dawidowem",
+   "Dawidowym"
+  ],
+  [
+   "tem",
+   "tym"
+  ],
+  [
+   "swojem",
+   "swoim"
+  ],
+  [
+   "Judzkiem",
+   "Judzkim"
+  ],
+  [
+   "Judzkiemi",
+   "Judzkimi"
+  ],
+  [
+   "niem",
+   "nim"
+  ],
+  [
+   "stósując",
+   "stosując"
+  ]
+ ],
+ "passages": [
+  {
+   "id": "ew-lk-2-1-20",
+   "ref": "Łk 2, 1–20",
+   "page": "Biblia Wujka (1923)/Ewangelia wg św. Łukasza 2",
+   "revid": 929532,
+   "sourceVerses": [
+    {
+     "n": 1,
+     "text": "I stało się w one dni, wyszedł dekret od Cesarza Augusta, aby popisano wszystek świat."
+    },
+    {
+     "n": 2,
+     "text": "Ten popis pierwszy stał się od starosty Syryjskiego Cyryna."
+    },
+    {
+     "n": 3,
+     "text": "I szli wszyscy, aby się popisali, każdy do miasta swego."
+    },
+    {
+     "n": 4,
+     "text": "Szedł téż i Józeph od Galilei, z miasta Nazareth, do Żydowskiéj ziemie, do miasta Dawidowego, które zowią Bethlehem, przeto, iż był z domu i pokolenia Dawidowego,"
+    },
+    {
+     "n": 5,
+     "text": "Aby był popisan z Maryą, poślubioną sobie małżonką brzemienną."
+    },
+    {
+     "n": 6,
+     "text": "I stało się, gdy tam byli, wypełniły się dni, aby porodziła."
+    },
+    {
+     "n": 7,
+     "text": "I porodziła syna swojego pierworodnego, a uwinęła go w pieluszki i położyła go w żłobie, iż miejsca im nie było w gospodzie."
+    },
+    {
+     "n": 8,
+     "text": "A byli pasterze w téjże krainie czujący i strzegący nocne straże nad trzodą swoją."
+    },
+    {
+     "n": 9,
+     "text": "A oto Aniół Pański stanął podle nich, a jasność Boża zewsząd je oświeciła, i zlękli się wielką bojaźnią."
+    },
+    {
+     "n": 10,
+     "text": "I rzekł im Aniół: Nie bójcie się; bo oto opowiadam wam wesele wielkie, które będzie wszystkiemu ludowi,"
+    },
+    {
+     "n": 11,
+     "text": "Iż się wam dziś narodził Zbawiciel, który jest Chrystus Pan, w mieście Dawidowem."
+    },
+    {
+     "n": 12,
+     "text": "A ten wam znak: Znajdziecie niemowlątko uwinione w pieluszki i położone w żłobie."
+    },
+    {
+     "n": 13,
+     "text": "A natychmiast było z Aniołem mnóstwo wojska niebieskiego, chwalących Boga i mówiących:"
+    },
+    {
+     "n": 14,
+     "text": "Chwała na wysokości Bogu, a na ziemi pokój ludziom dobréj woléj."
+    },
+    {
+     "n": 15,
+     "text": "I stało się, gdy odeszli Aniołowie od nich do nieba, pasterze mówili jeden do drugiego: Pójdźmy aż do Bethlehem a oglądajmy to słowo, które się stało, które nam Pan pokazał."
+    },
+    {
+     "n": 16,
+     "text": "I przyszli, kwapiąc się i naleźli Maryą i Józepha i niemowlątko położone we żłobie."
+    },
+    {
+     "n": 17,
+     "text": "A ujrzawszy, poznali słowo, które im było powiedziano o dzieciątku tem."
+    },
+    {
+     "n": 18,
+     "text": "A wszyscy, którzy słyszeli, dziwowali się temu, i co do nich pasterze mówili."
+    },
+    {
+     "n": 19,
+     "text": "Lecz Marya te wszystkie słowa zachowywała, stósując w sercu swojem."
+    },
+    {
+     "n": 20,
+     "text": "I wrócili się pasterze, wysławiając i chwaląc Boga ze wszystkiego, co słyszeli i widzieli, jako im powiadano jest."
+    }
+   ],
+   "verses": [
+    {
+     "n": 1,
+     "text": "I stało się w one dni, wyszedł dekret od Cesarza Augusta, aby popisano wszystek świat."
+    },
+    {
+     "n": 2,
+     "text": "Ten popis pierwszy stał się od starosty Syryjskiego Cyryna."
+    },
+    {
+     "n": 3,
+     "text": "I szli wszyscy, aby się popisali, każdy do miasta swego."
+    },
+    {
+     "n": 4,
+     "text": "Szedł też i Józef od Galilei, z miasta Nazaret, do Żydowskiej ziemie, do miasta Dawidowego, które zowią Betlejem, przeto, iż był z domu i pokolenia Dawidowego,"
+    },
+    {
+     "n": 5,
+     "text": "Aby był popisan z Maryją, poślubioną sobie małżonką brzemienną."
+    },
+    {
+     "n": 6,
+     "text": "I stało się, gdy tam byli, wypełniły się dni, aby porodziła."
+    },
+    {
+     "n": 7,
+     "text": "I porodziła syna swojego pierworodnego, a uwinęła go w pieluszki i położyła go w żłobie, iż miejsca im nie było w gospodzie."
+    },
+    {
+     "n": 8,
+     "text": "A byli pasterze w tejże krainie czujący i strzegący nocne straże nad trzodą swoją."
+    },
+    {
+     "n": 9,
+     "text": "A oto Aniół Pański stanął podle nich, a jasność Boża zewsząd je oświeciła, i zlękli się wielką bojaźnią."
+    },
+    {
+     "n": 10,
+     "text": "I rzekł im Aniół: Nie bójcie się; bo oto opowiadam wam wesele wielkie, które będzie wszystkiemu ludowi,"
+    },
+    {
+     "n": 11,
+     "text": "Iż się wam dziś narodził Zbawiciel, który jest Chrystus Pan, w mieście Dawidowym."
+    },
+    {
+     "n": 12,
+     "text": "A ten wam znak: Znajdziecie niemowlątko uwinione w pieluszki i położone w żłobie."
+    },
+    {
+     "n": 13,
+     "text": "A natychmiast było z Aniołem mnóstwo wojska niebieskiego, chwalących Boga i mówiących:"
+    },
+    {
+     "n": 14,
+     "text": "Chwała na wysokości Bogu, a na ziemi pokój ludziom dobrej wolej."
+    },
+    {
+     "n": 15,
+     "text": "I stało się, gdy odeszli Aniołowie od nich do nieba, pasterze mówili jeden do drugiego: Pójdźmy aż do Betlejem a oglądajmy to słowo, które się stało, które nam Pan pokazał."
+    },
+    {
+     "n": 16,
+     "text": "I przyszli, kwapiąc się i naleźli Maryją i Józefa i niemowlątko położone we żłobie."
+    },
+    {
+     "n": 17,
+     "text": "A ujrzawszy, poznali słowo, które im było powiedziano o dzieciątku tym."
+    },
+    {
+     "n": 18,
+     "text": "A wszyscy, którzy słyszeli, dziwowali się temu, i co do nich pasterze mówili."
+    },
+    {
+     "n": 19,
+     "text": "Lecz Maryja te wszystkie słowa zachowywała, stosując w sercu swoim."
+    },
+    {
+     "n": 20,
+     "text": "I wrócili się pasterze, wysławiając i chwaląc Boga ze wszystkiego, co słyszeli i widzieli, jako im powiadano jest."
+    }
+   ]
+  },
+  {
+   "id": "ew-mt-1-18-25",
+   "ref": "Mt 1, 18–25",
+   "page": "Biblia Wujka (1923)/Ewangelia wg św. Mateusza 1",
+   "revid": 929449,
+   "sourceVerses": [
+    {
+     "n": 18,
+     "text": "A narodzenie Chrystusowe tak było: Gdy była poślubiona matka jego Marya Józephowi, pierwéj niźli się zeszli, naleziona jest w żywocie mająca z Ducha Świętego."
+    },
+    {
+     "n": 19,
+     "text": "A Józeph, mąż jéj, będąc sprawiedliwym i nie chcąc jéj osławiać, chciał ją potajemnie opuścić."
+    },
+    {
+     "n": 20,
+     "text": "A gdy to on myślił, oto Aniół Pański ukazał mu się we śnie, mówiąc: Józephie, synu Dawidów! nie bój się przyjąć Maryi, małżonki twéj; albowiem co się w niéj urodziło, jest z Ducha Świętego."
+    },
+    {
+     "n": 21,
+     "text": "A porodzi syna, i nazowiesz imię jego Jezus; albowiem on zbawi lud swój od grzechów ich."
+    },
+    {
+     "n": 22,
+     "text": "A to się wszystko stało, aby się wypełniło, co jest powiedziano od Pana przez proroka mówiącego:"
+    },
+    {
+     "n": 23,
+     "text": "Oto panna w żywocie mieć będzie i porodzi syna, i nazowią imię jego Emanuel, co się wykłada: Bóg z nami."
+    },
+    {
+     "n": 24,
+     "text": "A Józeph wstawszy ze snu, uczynił, jako mu rozkazał Aniół Pański, i przyjął żonę swoję."
+    },
+    {
+     "n": 25,
+     "text": "I nie uznał jéj, aż porodziła syna swego pierworodnego, i nazwał imię jego Jezus."
+    }
+   ],
+   "verses": [
+    {
+     "n": 18,
+     "text": "A narodzenie Chrystusowe tak było: Gdy była poślubiona matka jego Maryja Józefowi, pierwej niźli się zeszli, naleziona jest w żywocie mająca z Ducha Świętego."
+    },
+    {
+     "n": 19,
+     "text": "A Józef, mąż jej, będąc sprawiedliwym i nie chcąc jej osławiać, chciał ją potajemnie opuścić."
+    },
+    {
+     "n": 20,
+     "text": "A gdy to on myślił, oto Aniół Pański ukazał mu się we śnie, mówiąc: Józefie, synu Dawidów! nie bój się przyjąć Maryi, małżonki twej; albowiem co się w niej urodziło, jest z Ducha Świętego."
+    },
+    {
+     "n": 21,
+     "text": "A porodzi syna, i nazowiesz imię jego Jezus; albowiem on zbawi lud swój od grzechów ich."
+    },
+    {
+     "n": 22,
+     "text": "A to się wszystko stało, aby się wypełniło, co jest powiedziano od Pana przez proroka mówiącego:"
+    },
+    {
+     "n": 23,
+     "text": "Oto panna w żywocie mieć będzie i porodzi syna, i nazowią imię jego Emanuel, co się wykłada: Bóg z nami."
+    },
+    {
+     "n": 24,
+     "text": "A Józef wstawszy ze snu, uczynił, jako mu rozkazał Aniół Pański, i przyjął żonę swoję."
+    },
+    {
+     "n": 25,
+     "text": "I nie uznał jej, aż porodziła syna swego pierworodnego, i nazwał imię jego Jezus."
+    }
+   ]
+  },
+  {
+   "id": "ew-mt-2-1-12",
+   "ref": "Mt 2, 1–12",
+   "page": "Biblia Wujka (1923)/Ewangelia wg św. Mateusza 2",
+   "revid": 2178231,
+   "sourceVerses": [
+    {
+     "n": 1,
+     "text": "Gdy się tedy narodził Jezus w Bethlehem Juda, we dni Heroda króla: oto Mędrcy ze wschodu słońca przybyli do Jerozolimy,"
+    },
+    {
+     "n": 2,
+     "text": "Mówiąc: Gdzie jest, który się narodził król Żydowski? Albowiem widzieliśmy gwiazdę jego na wschód słońca, i przyjechaliśmy pokłonić się jemu."
+    },
+    {
+     "n": 3,
+     "text": "A usłyszawszy król Herod, zatrwożył się, i wszystka Jerozolima z nim."
+    },
+    {
+     "n": 4,
+     "text": "I zebrawszy wszystkie przedniejsze kapłany i Doktory ludu, dowiadował się od nich, gdzie się miał Chrystus narodzić."
+    },
+    {
+     "n": 5,
+     "text": "A oni mu rzekli: W Bethlehem Judzkiem; bo tak jest napisano przez proroka:"
+    },
+    {
+     "n": 6,
+     "text": "I ty Bethlehem, ziemio Judzka! z żadnéj miary nie jesteś najpodlejsze między książęty Judzkiemi; albowiem z ciebie wynidzie wódz, któryby rządził lud mój Izraelski."
+    },
+    {
+     "n": 7,
+     "text": "Tedy Herod wezwawszy potajemnie Mędrców, pilnie się wywiadował od nich czasu gwiazdy, która się im ukazała."
+    },
+    {
+     "n": 8,
+     "text": "I posławszy je do Bethlehem, rzekł: Idźcie a wywiadujcie się pilno o dzieciątku; a gdy najdziecie, oznajmijcie mi, abym i ja przyjechawszy pokłonił się jemu."
+    },
+    {
+     "n": 9,
+     "text": "Którzy wysłuchawszy króla, odjechali. A oto gwiazda, którą byli widzieli na wschód słońca, szła przed nimi, aż przyszedłszy stanęła nad miejscem, gdzie było dziecię."
+    },
+    {
+     "n": 10,
+     "text": "A ujrzawszy gwiazdę, uradowali się radością bardzo wielką."
+    },
+    {
+     "n": 11,
+     "text": "I wszedłszy w dom, naleźli dziecię z Maryą, matką jego, i upadłszy pokłonili się jemu, a otworzywszy skarby swe, ofiarowali mu dary, złoto, kadzidło i mirrhę."
+    },
+    {
+     "n": 12,
+     "text": "A wziąwszy odpowiedź we śnie, aby się nie wracali do Heroda, inszą drogą wrócili się do krainy swojéj."
+    }
+   ],
+   "verses": [
+    {
+     "n": 1,
+     "text": "Gdy się tedy narodził Jezus w Betlejem Juda, we dni Heroda króla: oto Mędrcy ze wschodu słońca przybyli do Jerozolimy,"
+    },
+    {
+     "n": 2,
+     "text": "Mówiąc: Gdzie jest, który się narodził król Żydowski? Albowiem widzieliśmy gwiazdę jego na wschód słońca, i przyjechaliśmy pokłonić się jemu."
+    },
+    {
+     "n": 3,
+     "text": "A usłyszawszy król Herod, zatrwożył się, i wszystka Jerozolima z nim."
+    },
+    {
+     "n": 4,
+     "text": "I zebrawszy wszystkie przedniejsze kapłany i Doktory ludu, dowiadował się od nich, gdzie się miał Chrystus narodzić."
+    },
+    {
+     "n": 5,
+     "text": "A oni mu rzekli: W Betlejem Judzkim; bo tak jest napisano przez proroka:"
+    },
+    {
+     "n": 6,
+     "text": "I ty Betlejem, ziemio Judzka! z żadnej miary nie jesteś najpodlejsze między książęty Judzkimi; albowiem z ciebie wynidzie wódz, któryby rządził lud mój Izraelski."
+    },
+    {
+     "n": 7,
+     "text": "Tedy Herod wezwawszy potajemnie Mędrców, pilnie się wywiadował od nich czasu gwiazdy, która się im ukazała."
+    },
+    {
+     "n": 8,
+     "text": "I posławszy je do Betlejem, rzekł: Idźcie a wywiadujcie się pilno o dzieciątku; a gdy najdziecie, oznajmijcie mi, abym i ja przyjechawszy pokłonił się jemu."
+    },
+    {
+     "n": 9,
+     "text": "Którzy wysłuchawszy króla, odjechali. A oto gwiazda, którą byli widzieli na wschód słońca, szła przed nimi, aż przyszedłszy stanęła nad miejscem, gdzie było dziecię."
+    },
+    {
+     "n": 10,
+     "text": "A ujrzawszy gwiazdę, uradowali się radością bardzo wielką."
+    },
+    {
+     "n": 11,
+     "text": "I wszedłszy w dom, naleźli dziecię z Maryją, matką jego, i upadłszy pokłonili się jemu, a otworzywszy skarby swe, ofiarowali mu dary, złoto, kadzidło i mirrę."
+    },
+    {
+     "n": 12,
+     "text": "A wziąwszy odpowiedź we śnie, aby się nie wracali do Heroda, inszą drogą wrócili się do krainy swojej."
+    }
+   ]
+  },
+  {
+   "id": "ew-j-1-1-14",
+   "ref": "J 1, 1–14",
+   "page": "Biblia Wujka (1923)/Ewangelia wg św. Jana 1",
+   "revid": 929363,
+   "sourceVerses": [
+    {
+     "n": 1,
+     "text": "Na początku było Słowo, a Słowo było u Boga, a Bogiem było Słowo."
+    },
+    {
+     "n": 2,
+     "text": "To było na początku u Boga."
+    },
+    {
+     "n": 3,
+     "text": "Wszystko się przez nie stało; a bez niego nic się nie stało, co się stało."
+    },
+    {
+     "n": 4,
+     "text": "W niem był żywot, a żywot był światłością ludzi."
+    },
+    {
+     "n": 5,
+     "text": "A światłość w ciemnościach świeci, a ciemności jéj nie ogarnęły."
+    },
+    {
+     "n": 6,
+     "text": "Był człowiek posłany od Boga, któremu na imię było Jan."
+    },
+    {
+     "n": 7,
+     "text": "Ten przyszedł na świadectwo, aby dał świadectwo o światłości, aby przezeń wszyscy wierzyli."
+    },
+    {
+     "n": 8,
+     "text": "Nie był on światłością; ale iżby świadectwo dał o światłości."
+    },
+    {
+     "n": 9,
+     "text": "Była światłość prawdziwa, która oświeca wszelkiego człowieka na ten świat przychodzącego."
+    },
+    {
+     "n": 10,
+     "text": "Na świecie był, a świat jest uczyniony przezeń, a świat go nie poznał."
+    },
+    {
+     "n": 11,
+     "text": "Przyszedł do własności, a swoiż go nie przyjęli."
+    },
+    {
+     "n": 12,
+     "text": "A ilekolwiek ich przyjęli go, dał im moc, aby się stali synami Bożymi, tym, którzy wierzą w imię jego."
+    },
+    {
+     "n": 13,
+     "text": "Którzy nie ze krwie, ani z woléj ciała, ani z woléj męża, ale z Boga się narodzili."
+    },
+    {
+     "n": 14,
+     "text": "A Słowo ciałem się stało i mieszkało między nami, (i widzieliśmy chwałę jego, chwałę jako jednorodzonego od Ojca), pełne łaski i prawdy."
+    }
+   ],
+   "verses": [
+    {
+     "n": 1,
+     "text": "Na początku było Słowo, a Słowo było u Boga, a Bogiem było Słowo."
+    },
+    {
+     "n": 2,
+     "text": "To było na początku u Boga."
+    },
+    {
+     "n": 3,
+     "text": "Wszystko się przez nie stało; a bez niego nic się nie stało, co się stało."
+    },
+    {
+     "n": 4,
+     "text": "W nim był żywot, a żywot był światłością ludzi."
+    },
+    {
+     "n": 5,
+     "text": "A światłość w ciemnościach świeci, a ciemności jej nie ogarnęły."
+    },
+    {
+     "n": 6,
+     "text": "Był człowiek posłany od Boga, któremu na imię było Jan."
+    },
+    {
+     "n": 7,
+     "text": "Ten przyszedł na świadectwo, aby dał świadectwo o światłości, aby przezeń wszyscy wierzyli."
+    },
+    {
+     "n": 8,
+     "text": "Nie był on światłością; ale iżby świadectwo dał o światłości."
+    },
+    {
+     "n": 9,
+     "text": "Była światłość prawdziwa, która oświeca wszelkiego człowieka na ten świat przychodzącego."
+    },
+    {
+     "n": 10,
+     "text": "Na świecie był, a świat jest uczyniony przezeń, a świat go nie poznał."
+    },
+    {
+     "n": 11,
+     "text": "Przyszedł do własności, a swoiż go nie przyjęli."
+    },
+    {
+     "n": 12,
+     "text": "A ilekolwiek ich przyjęli go, dał im moc, aby się stali synami Bożymi, tym, którzy wierzą w imię jego."
+    },
+    {
+     "n": 13,
+     "text": "Którzy nie ze krwie, ani z wolej ciała, ani z wolej męża, ale z Boga się narodzili."
+    },
+    {
+     "n": 14,
+     "text": "A Słowo ciałem się stało i mieszkało między nami, (i widzieliśmy chwałę jego, chwałę jako jednorodzonego od Ojca), pełne łaski i prawdy."
+    }
+   ]
+  }
+ ]
+}
