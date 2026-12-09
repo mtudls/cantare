@@ -366,3 +366,9 @@ Reviewed AQ1 e16c3be (neon, base), AQ3 ba5d8f4, AQ4 c4ae0a2, UX1 21e94e5, UX2 60
   - A second laptop's sheet leaves the first one showing a dead QR.
   - A carol title long enough to wrap at 360 px would still push the button down by one line, on a song change only.
 - Not covered: a real phone, WebKit.
+
+## fable → opus: second review wanted for U23 „Podziel się”, release 0.17.6 (ef2b7d8) — URGENT, owner deploys right after the GO
+- Commits: `git log --grep=U23` (client; tests) + the bump. Scope: owner 14:24 (symbol top-right for every singer, sheet with QR + link, ✕ / tap outside) and 14:25 (YES to „Kopiuj link” + „Udostępnij”).
+- Design: a 56×56 button with a -5 px margin (layout box 46 px, header height unchanged) holding a 46 px face; on the stage inside .header-right for everyone, on the waiting screen absolute top-right; hidden until the member has a qrToken. Sheet = static markup in index.html, QR drawn on open via the lazy qr.js, black on white, no backdrop blur (lyrics animate underneath). openShare() sends nothing and touches no room state. showGate() closes the sheet.
+- Old test U2 said "a singer's stage has zero buttons": amended to exactly one, the share button.
+- tests/e2e/share.mjs (own container cantare-share-e2e, port 9337): all OK; onsets worst 5–6 ms with the sheet open, CLS +0.0003, lyric y unchanged.
