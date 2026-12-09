@@ -3147,6 +3147,10 @@ const sync = new SyncClient({
     showToast(t(key, { name: msg.childName, label: msg.linkLabel || '' }));
   },
   onInviteReady(msg) {
+    if (pendingHandoffTicket && !sync.memberToken) {
+      showHandoffNameGate(); // a valid conductor code: the hand-off name form
+      return;
+    }
     if (msg.label) {
       gateInviteBadge.textContent = `✦ ${msg.label}`;
       gateInviteBadge.hidden = false;
@@ -3170,9 +3174,10 @@ const sync = new SyncClient({
     refreshView();
   },
   onInviteInvalid(msg) {
+    const wasHandoff = Boolean(pendingHandoffTicket);
     pendingInviteToken = null;
     pendingHandoffTicket = null;
-    showGate('error', msg.message || t('gate.error.default'));
+    showGate('error', wasHandoff ? t('handoff.invalid') : msg.message || t('gate.error.default'));
   },
   onPlaylist(msg) {
     setPlaylist(msg.items);
@@ -4739,7 +4744,13 @@ function bootstrap() {
   if (handoffMatch) {
     pendingHandoffTicket = handoffMatch[1];
     if (sync.memberToken) showGate('waiting', t('gate.wait.handoff'));
-    else showHandoffNameGate();
+    else {
+      showGate('waiting', t('gate.wait.handoff'));
+      sync.checkInviteToken(pendingHandoffTicket);
+      setTimeout(() => {
+        if (pendingHandoffTicket && !gateWaiting.hidden && !sync.memberToken) showHandoffNameGate(); // slow socket
+      }, 2500);
+    }
     return;
   }
 
