@@ -97,6 +97,11 @@ export function mountSessionAdmin(root, { getAuthHeaders, onUnauthorized } = {})
         <div class="ss-status" id="ss-take-hint"></div>
         <div class="ss-msg" id="ss-take-msg" role="status"></div>
       </div>
+      <div class="ss-card ss-wide" id="ss-live-card">
+        <div class="ss-status" id="ss-live-now"></div>
+        <button type="button" class="ss-btn primary ss-take" id="ss-live"></button>
+        <div class="ss-msg" id="ss-live-msg" role="status"></div>
+      </div>
       <div class="ss-card">
         <h3>Stan</h3>
         <div class="ss-status" id="ss-status">Ładuję…</div>
@@ -248,6 +253,16 @@ export function mountSessionAdmin(root, { getAuthHeaders, onUnauthorized } = {})
     clearTimeout(pv.timer);
     if (!pv.visible || document.hidden) return;
     const now = serverNow();
+    if (!liveNow()) {
+      // Not active: singers are on the Gospel screen, whatever carol the conductor has ready.
+      $('pv-title').textContent = t('admin.preview.gospel');
+      $('pv-chip').hidden = true;
+      $('pv-verse').textContent = '';
+      $('pv-line').textContent = '';
+      $('pv-line').dataset.line = '-1';
+      $('pv-line').dataset.word = '-1';
+      return;
+    }
     const p = previewAt(pv.timeline, pv.state, now);
     $('pv-title').textContent = pv.carol?.title || '—';
     const chip = $('pv-chip');
@@ -346,8 +361,69 @@ export function mountSessionAdmin(root, { getAuthHeaders, onUnauthorized } = {})
     }
   });
 
+  // ---- „Aktywuj kolędowanie” / „Zakończ kolędowanie” (team/GOSPEL.md §2): one button under „Przejmij”, the same
+  // second-tap confirm. It writes the schedule one lead ahead; this page flips its own text at that moment. ----
+  const liveTap = createConfirmTap({ windowMs: 3000, guardMs: 300 });
+  let liveSchedule = null;
+  let liveBusy = false;
+  let liveDisarm = 0;
+  let liveFlip = 0;
+  const liveNow = () => {
+    const sch = liveSchedule;
+    if (!sch) return true;
+    const now = serverNow();
+    return !(sch.startAt && now < sch.startAt) && !(sch.endAt && now >= sch.endAt);
+  };
+  function drawLive() {
+    const live = liveNow();
+    $('ss-live-now').textContent = t(live ? 'admin.live.on' : 'admin.live.off');
+    const b = $('ss-live');
+    b.textContent = liveTap.armed ? t('admin.takeover.confirm') : t(live ? 'admin.live.end' : 'admin.live.activate');
+    b.classList.toggle('confirm', liveTap.armed);
+    b.dataset.live = live ? '1' : '0';
+    b.disabled = liveBusy || !takeWsOpen;
+    // re-draw at the moment the schedule flips (activate/end land one lead from the press)
+    clearTimeout(liveFlip);
+    const sch = liveSchedule;
+    const now = serverNow();
+    const next = sch ? [sch.startAt, sch.endAt].filter((x) => x && x > now).sort((a, b2) => a - b2)[0] : 0;
+    if (next) {
+      liveFlip = setTimeout(() => {
+        drawLive();
+        drawPreview();
+      }, Math.min(next - now + 30, 0x7fffffff));
+    }
+  }
+  $('ss-live').addEventListener('click', async () => {
+    const r = liveTap.tap(performance.now());
+    if (r === 'ignore') return;
+    clearTimeout(liveDisarm);
+    if (r === 'arm') {
+      liveDisarm = setTimeout(() => {
+        liveTap.reset();
+        drawLive();
+      }, 3000);
+      drawLive();
+      return;
+    }
+    liveBusy = true;
+    drawLive();
+    say('ss-live-msg', '');
+    try {
+      const v = await api('/api/admin/session', 'POST', { action: $('ss-live').dataset.live === '1' ? 'end' : 'activate' });
+      liveSchedule = v.schedule;
+    } catch (e) {
+      say('ss-live-msg', e.message, true);
+    }
+    liveBusy = false;
+    drawLive();
+  });
+  window.addEventListener('cantare:admin-ws', () => drawLive());
+
   function render(v) {
     if (!v || !v.schedule) return;
+    liveSchedule = v.schedule;
+    drawLive();
     $('pv-heading').textContent = t('admin.preview.title');
     $('ss-reclaim-hint').textContent = t('admin.reclaim.hint');
     $('ss-take-now').textContent = v.holderConnected ? t('admin.takeover.now', { name: v.holderName || 'Anonim' }) : t('admin.holder.none');
