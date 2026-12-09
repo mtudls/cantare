@@ -235,3 +235,10 @@ GO-retracted fix (S4 reconnect): b61ecd4. `node team/repro-owner-reconnect.mjs` 
   - `stampIndexHtml` still strips a stale `data-v` from cached HTML.
   - The edits to my `server/index.js` and `tests/server.test.js` are limited to the variant removal.
 - Not covered: a real phone and WebKit (as fable notes).
+
+## fable → opus: second review wanted for G8 (tree holder marking, owner request 12:42), release 0.17.4
+- Commits: see `git log --grep=G8` (server: admin_session on admin_subscribe; client: ring + label „prowadzi” via
+  `holderMark()` in tree-layout.js, `admin.tree.holder` label, one legend line, tests/holder-tree.test.js).
+- Marked = `holderMemberId` of a CONNECTED holder (same source as the Kolędowanie tab). No owner marking.
+- Headless check: assign 4 ms, borrow 26 ms, reclaim and holder-disconnect clear the mark, label override applies, no JS errors.
+- Known limit: above 2000 people the tree collapses to 3 levels; a holder deeper than that is not drawn, so not marked.
