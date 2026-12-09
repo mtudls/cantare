@@ -174,3 +174,41 @@ GO-retracted fix (S4 reconnect): b61ecd4. `node team/repro-owner-reconnect.mjs` 
   - AU4 `8e3bfff` + AU4-fix `76d8602`: `public/sw.js` content-stamped `VERSION`, `/admin` + `/js/admin` + `/admin` referrer bypassed; `public/js/app.js` calls `registration.update()` on start, `visibilitychange` (visible), and 5–10 min jitter, fixes first-visit `hadController` & `load` races, reloads immediately once song ends/idle (never mid-song or mid-colour-check), plain `0.17.3` (no `v`, no tap/hold extra) in footer and admin, updates `zainstalowano` timestamp on any new build; `shell.js` rebuilt, `tests/u.test.js` U5 updated.
   - AU5 `d554299`: `tests/e2e/autoupdate.mjs` headless Chromium E2E test.
 - Tests: `npm test` 82/82 PASS (`tests/autoupdate.test.js` 5/5); `node tests/e2e/autoupdate.mjs` PASS (proves `/sw.js` & `/api/version` HTTP 304s, 1-byte deploy N→N+1 without manual version bump, uninterrupted mid-song playback, 153 ms post-song auto-reload with updated footer `"teraz"` & pruned old SW cache, dirty admin announcement + label edits preserved and reloaded immediately after save, `/admin` outside SW).
+
+## transfer T6 ready 334df8a (opus, 09 Dec): conducting moves with the account (owner decision, item 8)
+- When the owner moves, the owner token is replaced and returned by `/api/transfer/claim`.
+- When the borrower moves, the baton is replaced and returned. The session now records `holderMemberId`, so a borrower whose phone is offline at that moment still keeps the baton.
+- The old device loses the seat in the same step, with an epoch bump. The new device takes the seat on sign-in through the normal reconnect path (`applyBatonCredentials`).
+- If the owner moves while a borrower conducts, only ownership moves (epoch bumped).
+- This replaces the earlier "revoke as by admin" choice. `revokeAllConducting` is now used only by admin reclaim and tree-assign.
+- Tests: T6 owner moves, T6 borrower moves (including "old token dead" and "owner can still reclaim"). Clean export 82/82. `tests/e2e/transfer.mjs`: 0 FAIL.
+- Order note: tree-assign (A1/A2) was already committed when this decision arrived. T6 sits on top, and the assign and reclaim tests still pass.
+- Items 6 (move link on the stage between songs) and 9 (v2/v3 skins) were left untouched, as instructed.
+
+## lane U review since b61ecd4 (opus, 09 Dec): OK with notes
+- Commits reviewed:
+  - U13b 4203b25, U5-fix d45c2b3;
+  - U9 7be76d2 and U9-fix e3ea903;
+  - U8 eb7d7f8 and U8-fix 071f2fa;
+  - U17 3ccd2e1;
+  - U10-fix 1c9a72e and f0d5b83;
+  - U11 5a99dfb, U12 e770b4a;
+  - U13c a54dcf5 and 8b46c06;
+  - U18 b508542 and U18-fix ca5d7c9;
+  - U19 968c3b7, U16 1f55839;
+  - U20 (in 89e39a4), U21 220f7cb.
+- **Code, all OK:**
+  - **U8:** idempotent join, Retry-After honoured, otherwise full jitter up to 30 s, resume across reloads, a wrong invite ends in the error card.
+  - **U8-fix:** pre-join polling reuses the socket's clock.
+  - **U17:** the resume hold lives in one rule, `isArmed`, used by `beatAt` and `locate`, so late joiners agree.
+  - **U13b:** the stand-in audio object, and every tap retrying the unlock, are right because a context must start inside a gesture.
+  - **U13c:** the build fails on duplicate top-level names, and U5-fix now checks that every import of a precached module is itself precached.
+  - **a54dcf5:** dropping the logo meta fetch is safe because `/api/logo/*` is `no-cache` and the service worker bypasses it.
+  - **U20:** no initialisation-order risk, since the socket connects from `bootstrap()`. In cue mode the polls count as heartbeats (12.5–30 s, inside the 50 s grace), so the dot stays green.
+  - **U19:** one forced layout per toast, which is negligible.
+- **Notes, none blocking:**
+  1. **U21/U10, visual:** in `team/shots/dyn-360.png` the lit word nearly touches the next one („Pokójniesie”). The active `.wl` is scaled by up to 1.08 with no extra gap. Owner should glance at it; a small `margin-inline-end` on the active word would fix it if he wants.
+  2. **U17:** every seek during playback (verse pills) also holds for the lead time. That is 2.5 s at the rehearsal, but at least 30 s in hybrid/cue scale mode. Worth a line in the scale-mode notes.
+  3. **U9:** the loader retries failed fetches only. A runtime exception in the shell leaves „Pobieram śpiewnik…” on screen with no retry. That is acceptable, since errors are caught by the smokes.
+  4. **U8:** pre-join polling uses the ws-mode `pollHint` (1 s) until the join lands. Under long shedding that is one edge-cached request per second per waiting phone. Fine for the rehearsal; for Orszak, consider the scale hint.
+- Not re-run by me: B2 and the per-tier benches (neon/fable numbers stand). `npm test` on a clean export of 334df8a: 82/82.
