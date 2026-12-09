@@ -21,6 +21,9 @@ const phoneModalTitle = $('phone-modal-title');
 const phoneQr = $('phone-qr');
 const phoneModalLink = $('phone-modal-link');
 const phoneModalErr = $('phone-modal-err');
+const phoneModalHint = $('phone-modal-hint');
+const phoneModalLeft = $('phone-modal-left');
+const phoneCard = phoneModal?.querySelector('.phone-card');
 
 const sTotal = $('s-total');
 const sOnline = $('s-online');
@@ -147,7 +150,8 @@ fetch('/api/config')
 function applyPhoneLabel() {
   const lbl = t('admin.phone');
   if (btnAdminPhone) btnAdminPhone.textContent = lbl;
-  if (phoneModalTitle) phoneModalTitle.textContent = lbl;
+  if (phoneModalTitle) phoneModalTitle.textContent = t('admin.phone.title');
+  if (phoneModalHint) phoneModalHint.textContent = t('admin.phone.hint');
 }
 applyPhoneLabel();
 
@@ -328,6 +332,11 @@ function connectAdminWs() {
       return;
     }
 
+    if (msg.type === 'admin_phone_logged_in') {
+      onPhoneLoggedIn();
+      return;
+    }
+
     if (msg.type === 'admin_session') {
       const next = msg.holderConnected ? msg.holderMemberId || null : null;
       if (next !== holderId) {
@@ -440,14 +449,37 @@ btnLogout.addEventListener('click', () => {
   pinInput.value = '';
 });
 
-// ==================== ADMIN PHONE QR HANDOFF ====================
+// ==================== ADMIN PHONE QR HANDOFF (design team/ADMIN-0175.md §3) ====================
+// The one-time code lives only while this sheet is open: a new sheet replaces it, closing kills it, 10 min at most.
+let phoneCode = null;
+let phoneExpiresAt = 0;
+let phoneTick = 0;
+let phoneDoneTimer = 0;
+
+function drawPhoneLeft() {
+  if (!phoneCode) return;
+  const leftMs = phoneExpiresAt - Date.now();
+  if (leftMs <= 0) {
+    clearInterval(phoneTick);
+    phoneCode = null; // dead on the server too
+    phoneQr.innerHTML = '';
+    phoneModalLink.hidden = true;
+    phoneModalLeft.textContent = t('admin.phone.expired');
+    return;
+  }
+  phoneModalLeft.textContent = t('admin.phone.left', { m: Math.ceil(leftMs / 60000) });
+}
+
 async function openAdminPhoneQr() {
   if (!adminToken() || !phoneModal) return;
   applyPhoneLabel();
+  clearTimeout(phoneDoneTimer);
+  phoneCard.classList.remove('done');
   phoneQr.innerHTML = '';
   phoneModalLink.textContent = '';
   phoneModalLink.removeAttribute('href');
   phoneModalLink.hidden = true;
+  phoneModalLeft.textContent = '';
   phoneModalErr.hidden = true;
   phoneModal.hidden = false;
   try {
@@ -461,43 +493,73 @@ async function openAdminPhoneQr() {
     }
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.path) throw new Error(data.error || `Błąd ${res.status}`);
+    if (phoneModal.hidden) return cancelPhoneCode(data.code); // closed while the request ran
     const url = `${window.location.origin}${data.path}`;
+    phoneCode = data.code;
+    phoneExpiresAt = Date.now() + (data.expiresAt - (data.serverTime || Date.now()));
     phoneQr.innerHTML = qr.renderQrSvg(url, { fg: '#f6f1e7', label: t('admin.phone') });
     phoneModalLink.href = url;
     phoneModalLink.textContent = url;
     phoneModalLink.hidden = false;
+    clearInterval(phoneTick);
+    phoneTick = setInterval(drawPhoneLeft, 1000);
+    drawPhoneLeft();
   } catch (err) {
     phoneModalErr.textContent = err.message || 'Nie udało się utworzyć kodu.';
     phoneModalErr.hidden = false;
   }
 }
 
+function cancelPhoneCode(code) {
+  if (!code) return;
+  fetch('/api/admin/handoff/cancel', {
+    method: 'POST',
+    headers: authHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ code }),
+    keepalive: true,
+  }).catch(() => {});
+}
+
+function closeAdminPhoneQr() {
+  if (!phoneModal || phoneModal.hidden) return;
+  phoneModal.hidden = true;
+  clearInterval(phoneTick);
+  clearTimeout(phoneDoneTimer);
+  cancelPhoneCode(phoneCode);
+  phoneCode = null;
+}
+
+// The phone used the code: say so in the sheet, then close it. The laptop stays logged in.
+function onPhoneLoggedIn() {
+  if (!phoneModal || phoneModal.hidden || !phoneCode) return;
+  phoneCode = null; // used: nothing left to cancel
+  clearInterval(phoneTick);
+  phoneCard.classList.add('done');
+  phoneModalLeft.textContent = t('admin.phone.done');
+  phoneDoneTimer = setTimeout(closeAdminPhoneQr, 2500);
+}
+
 btnAdminPhone?.addEventListener('click', openAdminPhoneQr);
 phoneModal?.addEventListener('click', (e) => {
-  if (e.target === phoneModal) phoneModal.hidden = true;
+  if (e.target === phoneModal) closeAdminPhoneQr();
 });
 window.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && phoneModal && !phoneModal.hidden) phoneModal.hidden = true;
+  if (e.key === 'Escape') closeAdminPhoneQr();
 });
+window.addEventListener('pagehide', () => cancelPhoneCode(phoneCode));
 
 async function claimAdminHandoff(code) {
   try {
-    const u = new URL(window.location.href);
-    u.searchParams.delete('t');
-    history.replaceState(null, '', u.pathname + u.search + u.hash);
-  } catch {
-    /* ignore */
-  }
-  try {
     const res = await fetch('/api/admin/handoff/claim', {
       method: 'POST',
+      cache: 'no-store',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ code }),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.token) {
       if (!adminToken()) {
-        authErr.textContent = 'Ten kod wygasł albo został już użyty.';
+        authErr.textContent = t('admin.phone.invalid'); // calm message above the PIN form
         authErr.hidden = false;
       } else {
         connectAdminWs();
@@ -509,11 +571,22 @@ async function claimAdminHandoff(code) {
     connectAdminWs();
   } catch {
     if (adminToken()) connectAdminWs();
+    else {
+      authErr.textContent = t('admin.phone.offline');
+      authErr.hidden = false;
+    }
   }
 }
 
-const initialHandoffCode = new URLSearchParams(window.location.search).get('t');
+// The code arrives in the fragment (#k=…), which never reaches a server. Take it out of the address bar and the
+// history entry BEFORE anything else runs.
+const initialHandoffCode = (/^#k=([\w-]{8,})$/.exec(window.location.hash) || [])[1] || null;
 if (initialHandoffCode) {
+  try {
+    history.replaceState(null, '', window.location.pathname + window.location.search);
+  } catch {
+    /* ignore */
+  }
   claimAdminHandoff(initialHandoffCode);
 } else if (adminToken()) {
   connectAdminWs();

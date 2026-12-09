@@ -19,7 +19,7 @@ test('AQ1 unit: single use, 10-min expiry, and new token invalidates the previou
     const m1 = adminAuth.mintHandoff(t0);
     assert.equal(m1.status, 200);
     assert.equal(m1.body.expiresAt, t0 + 10 * 60 * 1000);
-    assert.equal(m1.body.path, `/admin?t=${m1.body.code}`);
+    assert.equal(m1.body.path, `/admin#k=${m1.body.code}`, 'the code travels in the fragment, which is never sent to a server');
     assert(!m1.body.path.includes(PIN), 'PIN must never appear in the URL');
 
     // New token invalidates the previous one
@@ -34,6 +34,14 @@ test('AQ1 unit: single use, 10-min expiry, and new token invalidates the previou
     assert.equal(adminAuth.verifyToken(c2.body.token, t0 + 2000), true);
     assert(!m2.body.path.includes(c2.body.token), 'long-lived HMAC token must never appear in the URL');
     assert.equal(adminAuth.consumeHandoff(m2.body.code, t0 + 2001).status, 401);
+
+    // Closing the sheet kills its code; a stale sheet kills nothing
+    const m4 = adminAuth.mintHandoff(t0);
+    const m5 = adminAuth.mintHandoff(t0);
+    assert.equal(adminAuth.cancelHandoff(m4.body.code), false, 'an old sheet cannot kill the newer code');
+    assert.equal(adminAuth.cancelHandoff(''), false);
+    assert.equal(adminAuth.cancelHandoff(m5.body.code), true);
+    assert.equal(adminAuth.consumeHandoff(m5.body.code, t0 + 1).status, 401, 'cancelled code is dead');
 
     // Expiry: at exactly +10 min the token is expired
     const m3 = adminAuth.mintHandoff(t0);
@@ -75,6 +83,10 @@ test('AQ1 HTTP+WS: mint requires auth, new mint kills old, single-use claim logs
     assert(!h2.path.includes(PIN));
     assert(!h2.path.includes(laptop.token));
 
+    const laptopWs = await srv.openWs();
+    laptopWs.sendJson({ type: 'admin_subscribe', adminToken: laptop.token });
+    await laptopWs.nextMsg((m) => m.type === 'admin_graph_update');
+
     const stale = await fetch(`${srv.base}/api/admin/handoff/claim`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -102,6 +114,10 @@ test('AQ1 HTTP+WS: mint requires auth, new mint kills old, single-use claim logs
     });
     assert.equal(replay.status, 401);
 
+    // The laptop's admin socket hears it (its sheet closes itself)
+    await laptopWs.nextMsg((m) => m.type === 'admin_phone_logged_in');
+    laptopWs.close();
+
     // Phone is logged in (HTTP + WS admin_subscribe both work)
     const phoneGraph = await fetch(`${srv.base}/api/admin/graph`, { headers: { 'x-admin-token': phone.token } });
     assert.equal(phoneGraph.status, 200);
@@ -110,6 +126,24 @@ test('AQ1 HTTP+WS: mint requires auth, new mint kills old, single-use claim logs
     const update = await phoneWs.nextMsg((m) => m.type === 'admin_graph_update');
     assert.ok(update.graph);
     phoneWs.close();
+
+    // Closing the sheet (cancel) needs admin auth and kills the code
+    const h3 = await json(await fetch(`${srv.base}/api/admin/handoff`, { method: 'POST', headers: laptopHeaders }));
+    const cancelBody = { method: 'POST', body: JSON.stringify({ code: h3.code }) };
+    assert.equal((await fetch(`${srv.base}/api/admin/handoff/cancel`, { ...cancelBody, headers: { 'Content-Type': 'application/json' } })).status, 401);
+    const cancelled = await json(await fetch(`${srv.base}/api/admin/handoff/cancel`, { ...cancelBody, headers: { ...laptopHeaders, 'Content-Type': 'application/json' } }));
+    assert.equal(cancelled.cancelled, true);
+    const afterClose = await fetch(`${srv.base}/api/admin/handoff/claim`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: h3.code }) });
+    assert.equal(afterClose.status, 401, 'a closed sheet leaves no live code');
+
+    // Nothing the server printed or stored contains a one-time code or an admin token
+    const printed =
+      srv.logs() +
+      fs.readdirSync(srv.dataDir, { recursive: true })
+        .map((f) => { try { return fs.readFileSync(`${srv.dataDir}/${f}`, 'utf8'); } catch { return ''; } })
+        .join('');
+    assert.ok(printed.includes('listening'), 'server output captured');
+    for (const secret of [h1.code, h2.code, h3.code, phone.token, laptop.token]) assert(!printed.includes(secret), 'secret in server output');
 
     // Laptop stays logged in
     const laptopGraph = await fetch(`${srv.base}/api/admin/graph`, { headers: laptopHeaders });
@@ -158,6 +192,16 @@ test('AQ2 UI: editable label admin.phone, dialog shows only QR + link (no extra 
   assert.match(modalMatch[0], /id="phone-qr"/);
   assert.match(modalMatch[0], /id="phone-modal-link"/);
   assert.match(js, /t\('admin\.phone'\)/);
-  assert.match(js, /u\.searchParams\.delete\('t'\)/);
-  assert.match(js, /history\.replaceState/);
+  // fragment, stripped before the claim; never a query parameter
+  const strip = js.indexOf("history.replaceState(null, '', window.location.pathname + window.location.search)");
+  assert.ok(strip > 0 && strip < js.indexOf('claimAdminHandoff(initialHandoffCode)'), 'the code leaves the address bar before the claim');
+  assert.match(js, /\/\^#k=/);
+  assert.doesNotMatch(js, /searchParams\.get\('t'\)/);
+  // closing kills the code; the sheet closes itself when the phone logs in
+  assert.match(js, /function closeAdminPhoneQr\(\)[\s\S]*?cancelPhoneCode\(phoneCode\)/);
+  assert.match(js, /admin_phone_logged_in[\s\S]*?onPhoneLoggedIn\(\)/);
+  assert.equal(DEFAULT_LABELS['admin.phone.done'], 'Telefon zalogowany');
+  for (const k of ['title', 'hint', 'left', 'expired', 'invalid', 'offline']) assert.ok(DEFAULT_LABELS[`admin.phone.${k}`], k);
+  assert.match(html, /@media \(max-width: 699px\) \{ #btn-admin-phone \{ display: none; \} \}/, 'not shown on a phone');
+  assert.match(html, /\.tabs \{[^}]*flex-wrap: wrap;/, 'the tab row fits 360 px');
 });

@@ -170,6 +170,13 @@ export const DEFAULT_LABELS = {
   'admin.assign.done': 'Prowadzi teraz ta osoba.',
   'admin.assign.offline': 'Ten telefon nie jest teraz połączony.',
   'admin.phone': 'Przejdź na telefon',
+  'admin.phone.title': 'Otwórz panel na telefonie',
+  'admin.phone.hint': 'Zeskanuj aparatem telefonu. Kod działa 10 minut i tylko raz.',
+  'admin.phone.left': 'Kod ważny jeszcze {m} min',
+  'admin.phone.expired': 'Kod wygasł. Zamknij to okno i otwórz je ponownie.',
+  'admin.phone.done': 'Telefon zalogowany',
+  'admin.phone.invalid': 'Ten kod wygasł albo został już użyty. Otwórz go ponownie na komputerze albo wpisz PIN.',
+  'admin.phone.offline': 'Brak połączenia. Otwórz kod ponownie na komputerze albo wpisz PIN.',
   'admin.reclaim.hint': '„Odbierz prowadzenie”: nikt nie będzie prowadził, dopóki nie ustawisz nowej osoby.',
   'admin.reclaim.done': 'Odebrano. Nikt nie prowadzi, dopóki ktoś nie użyje nowego kodu „Ustaw prowadzącego”.',
 

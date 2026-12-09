@@ -175,6 +175,7 @@
 
       .tabs {
         display: flex;
+        flex-wrap: wrap; /* 360 px: the four tabs take two rows instead of scrolling the page sideways */
         gap: 6px;
         padding: 0 20px 12px;
       }
@@ -384,6 +385,11 @@
         padding: 10px;
       }
       .phone-qr svg { width: 100%; height: 100%; }
+      .phone-hint { margin: 0; color: var(--muted); font-size: 0.9rem; }
+      .phone-card.done .phone-qr, .phone-card.done .phone-link, .phone-card.done #phone-modal-hint { display: none; }
+      .phone-card.done #phone-modal-left { color: var(--emerald); font-size: 1.15rem; font-weight: 600; }
+      /* „Przejdź na telefon” has no use on a phone (design §4). */
+      @media (max-width: 699px) { #btn-admin-phone { display: none; } }
       .phone-link {
         color: var(--gold);
         font-size: 0.82rem;
@@ -552,9 +558,11 @@
 
     <div id="phone-modal" class="phone-backdrop" hidden>
       <div class="phone-card" role="dialog" aria-modal="true" aria-labelledby="phone-modal-title">
-        <h2 id="phone-modal-title">Przejdź na telefon</h2>
+        <h2 id="phone-modal-title">Otwórz panel na telefonie</h2>
+        <p id="phone-modal-hint" class="phone-hint"></p>
         <div id="phone-qr" class="phone-qr"></div>
         <a id="phone-modal-link" class="phone-link" href="#"></a>
+        <p id="phone-modal-left" class="phone-hint" role="status"></p>
         <p id="phone-modal-err" class="err" hidden></p>
       </div>
     </div>
