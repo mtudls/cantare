@@ -176,7 +176,7 @@ try {
   const before = (await session()).state; const T = Date.now();
   await P.ev(`(()=>{const b=document.getElementById('ss-take'); b.click(); setTimeout(()=>b.click(), 700);})()`);
   await sleep(700 + 3500);
-  check('two taps: exactly one request, conductor screen in the same tab', takeoverRequests[P.sessionId] === 1 && (await P.ev('location.pathname')) === '/' && (await P.leader()));
+  check('two taps: exactly one request, conductor screen in the same tab', takeoverRequests[P.sessionId] === 1 && /^\/q\/[\w-]+$/.test(await P.ev('location.pathname')) && (await P.leader()));
   check('Kasia no longer conducts', !(await A.leader()));
   const after = await session();
   for (const k of ['isPlaying', 'songId', 'startBeat', 'startedAtServerMs']) check(`song not restarted: ${k}`, after.state[k] === before[k]);

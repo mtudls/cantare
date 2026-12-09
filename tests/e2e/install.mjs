@@ -137,7 +137,7 @@ try {
   await send('Emulation.setUserAgentOverride', { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1', platform: 'iPhone' }, I.sessionId);
   await join(I, 'Jan');
   const HINT = '#follower-dock [data-install-ios]';
-  check('iPhone: hint „Udostępnij → Do ekranu początkowego”, no install button', (await vis(I, HINT)) && /Udostępnij/.test(await txt(I, HINT)) && /Do ekranu początkowego/.test(await txt(I, HINT)) && !(await vis(I, PILL)), (await txt(I, HINT)).trim().replace(/\s+/g, ' '));
+  check('iPhone: hint with the share glyph → „Do ekranu początkowego”, no install button', (await vis(I, HINT)) && (await vis(I, HINT + ' svg.ios-share')) && /Do ekranu początkowego/.test(await txt(I, HINT)) && !(await vis(I, PILL)), (await txt(I, HINT)).trim().replace(/\s+/g, ' '));
   const hb = await box(I, HINT); const xb = await box(I, HINT + ' [data-install-ios-close]');
   check('iPhone: hint inside the screen, ✕ is a 56 px target', hb.x >= 0 && hb.r <= 360 && xb.w >= 56 && xb.h >= 56, `${Math.round(hb.w)} px wide, ✕ ${Math.round(xb.w)}×${Math.round(xb.h)}`);
   await shot(I, 'iphone-hint');

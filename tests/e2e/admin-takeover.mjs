@@ -161,7 +161,7 @@ try {
   await P.ev(`(()=>{const b=document.getElementById('ss-take'); b.click(); setTimeout(()=>b.click(), 600); setTimeout(()=>b.click(), 700);})()`);
   await sleep(700 + 3500);
   check('phone: three taps (arm, confirm, extra) = exactly one takeover request', takeoverRequests[P.sessionId] === 1, String(takeoverRequests[P.sessionId]));
-  check('phone: the conductor screen in the same tab', (await P.ev(`location.pathname`)) === '/' && (await P.leader()), await P.ev('location.href'));
+  check('phone: the conductor screen in the same tab', /^\/q\/[\w-]+$/.test(await P.ev(`location.pathname`)) && (await P.leader()), await P.ev('location.href'));
   check('laptop sent no takeover request', !takeoverRequests[L.sessionId]);
   check('phone signed in as root (no token of its own before)', (await P.ev(`localStorage.getItem('carmen_member_token_v1')`)) === adm.rootMemberToken);
   check('old conductor revoked', !(await A.leader()));
