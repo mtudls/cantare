@@ -1,8 +1,8 @@
-# Carmen — śpiewniki na żywo
+# Cantare — śpiewniki na żywo
 
 Zsynchronizowana aplikacja PWA do wspólnego kolędowania. Jeden **prowadzący** tworzy pokój, a dowolna liczba **uczestników** dołącza 4-znakowym kodem lub skanując kod QR.
 
-## Co wyróżnia Carmen?
+## Co wyróżnia Cantare?
 
 - **Ekspresyjna typografia („Dyrygent Światłem”)** — zamiast klasycznego, „kiczowatego” przesuwającego się paska karaoke, każde słowo rozświetla się **w całości** dokładnie na swoim takcie, a jego blask, skala i delikatne uniesienie oddają **dynamikę śpiewu** (`pp` szeptem → `ff` pełnym głosem) oraz kontur melodii.
 - **Fala oddechu i odliczanie 3-2-1** — subtelny złoty impuls przed frazami pozwala wszystkim nabrać tchu i wejść dokładnie razem.
@@ -28,8 +28,8 @@ Aplikacja uruchomi się pod adresem `http://localhost:3100` (port można zmieni�
 ### Docker
 
 ```bash
-docker build -t carmen .
-docker run -d --name carmen -p 3100:3100 --restart unless-stopped carmen
+docker build -t cantare .
+docker run -d --name cantare -p 3100:3100 --restart unless-stopped cantare
 ```
 
 ### Przykładowa konfiguracja Caddy (automatyczne HTTPS + WebSocket)
