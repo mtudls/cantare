@@ -3286,11 +3286,12 @@ window.addEventListener('pageshow', (e) => {
 window.addEventListener('online', resyncNow);
 
 function applySession(msg) {
+  const wasJoined = sessionJoined;
   sessionJoined = true;
   isOwner = msg.role === 'owner' || Boolean(msg.ownerCanReclaim);
   const wasHolding = holding;
   holding = msg.holder ? msg.holder === 'you' : msg.role === 'conductor' || msg.role === 'owner';
-  if (wasHolding && !holding) forgetViewAsSinger();
+  if (wasHolding !== holding && (wasJoined || !holding)) forgetViewAsSinger();
   if (msg.schedule) schedule = { ...schedule, ...msg.schedule };
   if (typeof msg.participantCount === 'number') participantCount = msg.participantCount;
   leaderConnected = msg.leaderConnected !== false;

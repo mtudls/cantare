@@ -855,11 +855,14 @@ window.addEventListener('online', resyncNow);
 
 // ==================== SYNC CLIENT ====================
 function applySession(msg) {
+  const wasJoined = sessionJoined;
   sessionJoined = true;
   isOwner = msg.role === 'owner' || Boolean(msg.ownerCanReclaim);
   const wasHolding = holding;
   holding = msg.holder ? msg.holder === 'you' : msg.role === 'conductor' || msg.role === 'owner';
-  if (wasHolding && !holding) forgetViewAsSinger();
+  // Lost, or received while the page is open (the server sends session_joined before baton): the controls come
+  // first. Not on the first session of a page load: a holder who chose the participant view keeps it.
+  if (wasHolding !== holding && (wasJoined || !holding)) forgetViewAsSinger();
   if (msg.schedule) schedule = { ...schedule, ...msg.schedule };
   if (typeof msg.participantCount === 'number') participantCount = msg.participantCount;
   leaderConnected = msg.leaderConnected !== false;

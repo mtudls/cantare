@@ -175,6 +175,20 @@ try {
   const sAll = (await S.ev('window.__onsets')).filter(([, , , t]) => t > T);
   check('the singer’s words stayed on time through every switch (±30 ms)', sAll.length >= 6 && worst(sAll) <= 30, `${sAll.length} onsets, worst ${worst(sAll).toFixed(1)} ms`);
 
+  // opus's trap (roles NOT OK 1d8f114): conducting given over the live connection (admin picks the device in the tree).
+  const adamId = (await session()).holderMemberId;
+  const assign = (memberId) => fetch(srv.base + '/api/admin/assign-conductor', { method: 'POST', headers: { ...H, 'Content-Type': 'application/json' }, body: JSON.stringify({ memberId }) });
+  await assign(holderBefore); await sleep(1500);
+  check('tree pick gives conducting to Kasia: her controls; the admin phone is a participant', (await K.leader()) && (await follower(P)) && (await session()).holderMemberId === holderBefore);
+  await role(P, 'me'); await sleep(500);
+  check('admin phone (not conducting) taps its name: participant view remembered', (await P.ev(`sessionStorage.getItem('cantare_view_singer_v1')`)) === '1' && (await follower(P)));
+  await assign(adamId); await sleep(1500);
+  b = await bar(P);
+  check('tree pick gives conducting to the admin phone in the participant view: controls shown, „Prowadzący” active', (await session()).holderMemberId === adamId && (await P.leader()) && !(await follower(P)) && b[1].on && (await P.ev(`sessionStorage.getItem('cantare_view_singer_v1')`)) === null, JSON.stringify(b));
+  await role(P, 'me'); await sleep(500);
+  await P.reload(3000);
+  check('a holder who chose the participant view keeps it across a reload', (await follower(P)) && (await bar(P))[2].on && (await session()).holderConnected);
+
   // ---- 4. the Gospel screen: the name is there too ----
   await fetch(srv.base + '/api/admin/session', { method: 'POST', headers: { ...H, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'end' }) });
   check('not active: the singer is on the Gospel screen', await until(() => S.ev(`document.getElementById('wait-view').classList.contains('gospel-on')`), 12000));
