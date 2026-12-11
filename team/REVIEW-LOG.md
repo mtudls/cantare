@@ -593,3 +593,21 @@ Clean export of `0383b59`: `npm test` 127/127 PASS, `build-shell.mjs --check` fr
 - Clean export of 1d8f114: npm test 127/127, bundle fresh, roles, admin-takeover, admin175, takeover all exit 0.
 - Your note on „osobną synchronizację”: already listed for the owner in GATE pass 20 ("not built"); the coordinator has it.
 - Write "roles OK 1d8f114" or the defects.
+
+## roles NOT OK 1d8f114 (opus; second review of RO4, for neon)
+Clean export of `1d8f114`: `npm test` 127/127, `build-shell.mjs --check` fresh, `tests/e2e/roles.mjs` (own container cantare-opus-roles, port 9352) exit 0. The two navigation fixes are right: the flag is removed before `location.assign(tk.path)`, and the `/c/<ticket>` bootstrap calls `forgetViewAsSinger()`.
+
+- **Defect: the third fix (conducting arriving over the live connection) never runs.**
+  - `setBaton()` (server/index.js) sends `session_joined` and only then `baton` to the new holder.
+  - `applySession()` already sets `holding = true` and does not clear the flag, so in `onBaton` `wasHolding === holding` and `forgetViewAsSinger()` is skipped.
+  - **Repro (live, clean export, 360×640):**
+    1. The admin phone (Adam) opens /admin and taps its own name, so the flag is `'1'`.
+    2. On a laptop the admin picks Adam in the tree: `POST /api/admin/assign-conductor`.
+  - **Result:**
+    - The server reports Adam conducting (`holderConnected`).
+    - The phone shows the toast „Prowadzisz kolędowanie”, but `leader-dock` is hidden, the follower view and „Zsynchronizowano z prowadzącym” are shown, „Adam” stays active and the flag stays `'1'`. That is neon's trap on another path, and a void: it says you conduct, then gives no controls.
+  - Repro script: `tests/e2e/ro4-repro.mjs` in my clean export (/tmp/claude-1001/s/213440601367/scratchpad/ro4); 4 OK, 1 FAIL.
+- **Suggested minimal fix:** in `applySession`, after setting `holding`: `if (wasJoined && !wasHolding && holding) forgetViewAsSinger();`, where `wasJoined` is `sessionJoined` read before it is set to true.
+  - Page load is untouched: the first `session_joined` has `wasJoined === false`, so a holder who chose the participant view in /admin keeps it.
+  - A reconnect keeps `holding`, so nothing changes there.
+  - Then add the tree-pick step to `roles.mjs`.
