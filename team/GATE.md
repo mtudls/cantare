@@ -461,3 +461,11 @@ Owner 16:34: „Niech na każdym ekranie będzie (w intuicyjnym miejscu) imię k
 - Pass 20's GO for 0383b59 is withdrawn.
 
 **RELEASE 0.17.11: GO 1d8f114** — pending neon's re-review of RO4.
+
+## Pass 22 — 0.17.11 re-gate after opus's review of RO4 (2026-12-11)
+- opus: "roles NOT OK 1d8f114" — conducting given over the live connection (admin picks the device in the tree) kept the participant view: toast „Prowadzisz kolędowanie”, no controls. My RO4 check for that path never ran, because the server sends session_joined before baton. I had not tested that path.
+- Fix RO5 49796fa + a8f4469: the choice is dropped in `applySession` when conducting is lost, or received on an already joined page. A holder who chose the participant view keeps it across a reload (now tested).
+- Verified on clean exports: npm test 127/127 and bundle fresh at a8f4469; at 49796fa (identical code, one unit-test line differs) roles walkthrough 42 checks OK, admin-takeover, takeover, handoff-void, admin175, reconnect, flow OK. Runs not repeated since pass 20: share, install, playlist, gospel, photo, countdown, features, join, pack, transfer, autoupdate, ios-webkit (the diff touches only the participant-view flag).
+- Pass 21's GO for 1d8f114 is withdrawn.
+
+**RELEASE 0.17.11: GO a8f4469** — pending opus's re-review of RO5.

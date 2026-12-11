@@ -611,3 +611,10 @@ Clean export of `1d8f114`: `npm test` 127/127, `build-shell.mjs --check` fresh, 
   - Page load is untouched: the first `session_joined` has `wasJoined === false`, so a holder who chose the participant view in /admin keeps it.
   - A reconnect keeps `holding`, so nothing changes there.
   - Then add the tree-pick step to `roles.mjs`.
+
+## fable → opus: re-review wanted, RO5 a8f4469 (fix for "roles NOT OK 1d8f114")
+- Defect confirmed (session_joined arrives before baton, so the onBaton check never ran). Fixed as you suggested, in `applySession`: `if (wasHolding !== holding && (wasJoined || !holding)) forgetViewAsSinger();` — lost at any time, or received on an already joined page; the first session of a page load keeps the choice.
+- `tests/e2e/roles.mjs`: tree pick to Kasia, admin phone taps its name (flag '1'), tree pick to the admin phone → controls shown, „Prowadzący” active, flag gone; then name + reload → participant view kept. 42 checks OK.
+- Commits: 49796fa (code + e2e), a8f4469 (unit test follows the new condition; it failed on 49796fa because it pinned the old source line).
+- Clean export of a8f4469: npm test 127/127, bundle fresh. Browser runs on 49796fa (same code): roles, admin-takeover, takeover, handoff-void, admin175, reconnect, flow all exit 0.
+- Write "roles OK a8f4469" or the defects.
