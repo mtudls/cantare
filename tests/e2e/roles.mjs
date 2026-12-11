@@ -146,8 +146,14 @@ try {
   await role(P, 'conductor'); await sleep(2200);
   check('„Prowadzący” in /admin (not conducting): shows „Przejmij prowadzenie”; nothing is taken over by the tap', (await vis(P, '#ss-take')) && (await P.ev('location.pathname')) === '/admin' && (await session()).holderMemberId === holderBefore && (await K.leader()));
   await shot(P, 'admin-phone-takeover-button');
+  // neon's trap (roles NOT OK 0383b59): Admin → name → „Prowadzący” → takeover must land on the controls.
+  await role(P, 'me'); await sleep(3500);
+  check('the name in /admin (not conducting): the participant view, remembered for this tab', (await P.ev('location.pathname')) !== '/admin' && (await follower(P)) && (await P.ev(`sessionStorage.getItem('cantare_view_singer_v1')`)) === '1');
+  await role(P, 'conductor'); await sleep(3500);
+  check('„Prowadzący” in the app (not conducting): /admin with „Przejmij prowadzenie”; nothing taken over', (await P.ev('location.pathname')) === '/admin' && (await vis(P, '#ss-take')) && (await session()).holderMemberId === holderBefore && (await K.leader()));
   await twoTaps(P, '#ss-take'); await sleep(5000);
   b = await bar(P);
+  check('takeover after the participant view: conductor controls, not the participant view', (await P.leader()) && !(await follower(P)) && (await P.ev(`sessionStorage.getItem('cantare_view_singer_v1')`)) === null);
   check('two taps on „Przejmij prowadzenie”: the admin phone conducts, „Prowadzący” active', (await P.ev('location.pathname')) !== '/admin' && (await P.leader()) && b && b.length === 3 && b[1].on, JSON.stringify(b));
   check('its own account was kept (Adam, not the founder)', b[2].text === 'Adam');
   check('the song went on through the takeover', (await session()).state.isPlaying && (await session()).state.startedAtServerMs === st.startedAtServerMs);

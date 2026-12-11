@@ -337,6 +337,11 @@ export function mountSessionAdmin(root, { getAuthHeaders, onUnauthorized } = {})
       } catch {
         /* private mode: the conductor screen asks for a name */
       }
+      try {
+        sessionStorage.removeItem('cantare_view_singer_v1'); // a takeover lands on the conductor controls
+      } catch {
+        /* private mode */
+      }
       location.assign(tk.path); // same tab: Back returns here
     } catch (e) {
       takeBusy = false;

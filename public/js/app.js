@@ -963,7 +963,7 @@ const sync = new SyncClient({
     const wasHolding = holding;
     isOwner = Boolean(msg.ownerCanReclaim);
     holding = msg.holder === 'you';
-    if (wasHolding && !holding) forgetViewAsSinger();
+    if (wasHolding !== holding) forgetViewAsSinger(); // lost, or just received: the controls come first
     if (holding !== wasHolding) {
       if (holding) showToast(t(isOwner ? 'handoff.reclaimed' : 'handoff.gotIt'));
       else showToast(t(isOwner ? 'handoff.borrowed' : 'handoff.takenBack'));
@@ -2636,6 +2636,7 @@ function bootstrap() {
   const handoffMatch = /^\/c\/([A-Za-z0-9_-]+)\/?$/.exec(path);
   if (handoffMatch) {
     pendingHandoffTicket = handoffMatch[1];
+    forgetViewAsSinger(); // taking conducting over always lands on the controls, also after the participant view
     if (sync.memberToken) showGate('waiting', t('gate.wait.handoff'));
     else {
       // Void 3b (team/VOIDS.md): a used or expired code must say so BEFORE the name form, not after it is filled in.
