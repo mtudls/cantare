@@ -43,7 +43,8 @@ test('roles: the name on every screen; fields only for role devices; a tap never
   const view = /function setViewAsSinger[\s\S]*?\n\}/.exec(app)[0];
   assert.ok(!/dispatchLeaderAction|sync\./.test(view), 'the participant view is local: conducting stays held');
   assert.match(app, /const conducting = \(\) => holding && !viewAsSinger;/);
-  assert.match(app, /if \(wasHolding && !holding\) forgetViewAsSinger\(\);/);
+  // dropped when conducting is lost, or received on an already joined page; kept on the first session of a page load
+  assert.match(app, /if \(wasHolding !== holding && \(wasJoined \|\| !holding\)\) forgetViewAsSinger\(\);/);
   // /admin: the same row; the founder button is gone; an existing account is never overwritten
   assert.match(adminHtml, /<nav id="role-bar" class="role-bar"[\s\S]*?data-role="admin" aria-current="true"[\s\S]*?data-role="conductor"[\s\S]*?data-role="me"/);
   assert.ok(!adminHtml.includes('btn-enter-root') && !adminJs.includes('btnEnterRoot'));
