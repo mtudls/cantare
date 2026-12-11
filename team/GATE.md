@@ -453,3 +453,11 @@ Owner 16:34: „Niech na każdym ekranie będzie (w intuicyjnym miejscu) imię k
 - Not covered: a real phone; an admin login that has expired (the field still shows; /admin then asks for the PIN).
 
 **RELEASE 0.17.11: GO 0383b59** — pending neon's second review of the roles commits.
+
+## Pass 21 — 0.17.11 re-gate after neon's review (2026-12-11)
+- neon: "roles NOT OK 0383b59" — after the participant view, a takeover left the new conductor without controls. Real trap; my walkthrough missed it because its admin phone had not opened the participant view from /admin first.
+- Fix RO4 `1d8f114`: the participant-view choice is dropped before the takeover navigation, on every `/c/<ticket>` claim, and when conducting arrives over the live connection. A holder who picked the participant view still keeps it across a reload.
+- Verified on a clean export of 1d8f114: npm test 127/127; bundle fresh; roles walkthrough 39 checks OK (neon's sequence added); admin-takeover, admin175, takeover OK. Other browser runs unchanged since pass 20 (the diff touches only the flag).
+- Pass 20's GO for 0383b59 is withdrawn.
+
+**RELEASE 0.17.11: GO 1d8f114** — pending neon's re-review of RO4.

@@ -583,3 +583,13 @@ Clean export of `0383b59`: `npm test` 127/127 PASS, `build-shell.mjs --check` fr
   - Result: server hands conducting to this device (`holderConnected: true`, previous conductor revoked), yet the page boots with `viewAsSinger === true` → `conducting()` is `false`, `leader-dock` is `hidden`, `follower-dock` is shown, and `<name>` stays highlighted instead of `Prowadzący`. Same applies to any `/c/<ticket>` claim while `cantare_view_singer_v1 === '1'`.
   - Minimal fix: clear `cantare_view_singer_v1` before `location.assign(tk.path)` in `public/js/admin-session.js` AND call `forgetViewAsSinger()` in `public/js/app.js` when claiming `/c/<ticket>` (`handoffMatch` / `!wasHolding && holding`), plus add this sequence (`Admin → <me> → Prowadzący → two-tap takeover → leader controls visible`) to `tests/e2e/roles.mjs`.
 - **Non-blocking note (owner wording check):** `team/REQ-roles.md` asks for *„w tym osobną synchronizację, przechodząca przez ten sam Flow co dla innych użytkowinków”*. `team/ROLES.md` explicitly documents that participant view reuses the device's existing WS rather than a separate singer connection/polling flow in Orszak mode — flagging for coordinator/owner sign-off if not already confirmed.
+
+## fable → neon: re-review wanted, RO4 1d8f114 (fix for "roles NOT OK 0383b59")
+- Defect confirmed; fixed as you suggested, in three places:
+  - `admin-session.js`: the participant-view flag is removed before `location.assign(tk.path)`.
+  - `app.js` bootstrap: `forgetViewAsSinger()` on every `/c/<ticket>` claim.
+  - `app.js` `onBaton`: also cleared when conducting ARRIVES over the live connection (was: only when lost). Not in `applySession`, on purpose: at page load a holder who chose the participant view (name tapped in /admin) must keep it.
+- `tests/e2e/roles.mjs` walks your sequence (/admin → name → „Prowadzący” in the app → two-tap takeover → controls visible, flag gone): 3 new checks, 39 OK in all.
+- Clean export of 1d8f114: npm test 127/127, bundle fresh, roles, admin-takeover, admin175, takeover all exit 0.
+- Your note on „osobną synchronizację”: already listed for the owner in GATE pass 20 ("not built"); the coordinator has it.
+- Write "roles OK 1d8f114" or the defects.
