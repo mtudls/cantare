@@ -469,3 +469,13 @@ Owner 16:34: „Niech na każdym ekranie będzie (w intuicyjnym miejscu) imię k
 - Pass 21's GO for 1d8f114 is withdrawn.
 
 **RELEASE 0.17.11: GO a8f4469** — pending opus's re-review of RO5.
+
+## Pass 23 — 0.17.12 „Zaproś” (2026-12-12)
+- 0.17.11: opus wrote "roles OK a8f4469" after pass 22, so that GO stands with both reviews.
+- 0.17.12 = 0.17.11 + ZAPROS (36f6bf6, 0f18241): the word „Zaproś” instead of the share symbol; the sheet is the QR code plus „Wyślij zaproszenie”; „Kopiuj link”, „Udostępnij” and the address text are removed; gate texts updated.
+- Reviews: "zapros OK 0f18241" from neon and from opus (opus ran the six affected walkthroughs itself).
+- My verification, clean export of 0f18241: npm test 127/127 twice, bundle fresh; all 19 browser walkthroughs pass (ios-webkit 29 checks in Playwright WebKit). install failed 2 checks in the 9-way parallel run (iPhone hint not yet shown) and passes 23/23 twice when run alone, host load ~55.
+- Screenshots looked at: zapros-01/02/04/06, the gate, the conductor header at 360 px (the word fits beside the two conductor buttons).
+- Known, not blocking: the conductor's invite-links sheet still says „link” (not part of this request); labels `share.copy` / `share.share` are gone, so a saved admin edit of them is ignored; real iPhone send sheet not verifiable here (as in pass 15).
+
+**RELEASE 0.17.12: GO 0f18241**
