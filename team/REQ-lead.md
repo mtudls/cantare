@@ -53,3 +53,10 @@ His words: "kodów może nie być, ale generalnie chodzi o to, żeby to było su
   - „Wyślij zaproszenie”, the phone's own send sheet (SMS, WhatsApp, …).
 - Make this super easy: from a running kolędowanie domowe, „Zaproś” is one tap away for the leader.
 - Each participant's „Zaproś” also invites people into the same kolędowanie domowe.
+
+## „Zaproś” sheet layout (coordinator note 01:53, consistent with owner 00:34 "niech wyświetli QR kod albo wyślij zaproszenie")
+- The sheet offers two plain buttons:
+  - „Wyślij zaproszenie” (primary): the phone's send sheet.
+  - „Pokaż kod QR”: tap it to get a big QR code and the line „Zeskanuj aparatem telefonu”.
+- The QR code is shown only on request.
+- This applies to the shared kolędowanie and to kolędowanie domowe, with the same personal, unguessable, tree-rooted invites. No letter code.
