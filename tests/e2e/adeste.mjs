@@ -2,6 +2,9 @@
 // Chromium requires the test switches --use-fake-device-for-media-stream
 // and --use-fake-ui-for-media-stream. No real microphone or external site.
 import assert from 'node:assert/strict';
+import {pathToFileURL} from 'node:url';
+import {createRequire} from 'node:module';
+import {startServer} from '../helpers.js';
 import {decodeQrSvg} from '../qr-decode.js';
 
 export async function testAdeste(browser, origin){
@@ -14,7 +17,7 @@ export async function testAdeste(browser, origin){
     await p.addInitScript(()=>{
       const Native=Date;
       window.Date=class extends Native{
-        constructor(...args){ super(...(args.length?args:[2026,11,15,12])) }
+        constructor(...args){ super(...(args.length?args:(window.trialDay||[2026,11,15,12]))) }
       };
     });
     return p;
@@ -27,6 +30,25 @@ export async function testAdeste(browser, origin){
     await host.goto(origin);
     await host.goto(url);
     await host.waitForFunction(()=>document.querySelector('#offline').textContent.includes('offline.'));
+    await host.evaluate(()=>{
+      window.trialDay=[2026,11,24,16];
+      window.dispatchEvent(new Event('pageshow'));
+    });
+    assert.equal(await host.innerText('#season').then(v=>v.toLowerCase()),'wieczór wigilijny');
+    assert.equal(await host.locator('#songs button').count(),8);
+    await host.evaluate(()=>{
+      window.trialDay=[2027,1,3,12];
+      window.dispatchEvent(new Event('pageshow'));
+    });
+    assert.ok(await host.locator('#library').isHidden());
+    assert.ok(await host.locator('#memory').isVisible());
+    await host.click('#create');
+    await host.click('#manual');
+    await host.evaluate(()=>{
+      window.trialDay=[2027,11,12,12];
+      window.dispatchEvent(new Event('pageshow'));
+    });
+    assert.equal(await host.locator('#songs button').count(),8);
     await host.click('#book > summary');
     await host.click('#bookAll');
     await host.click('#bookPreview > summary');
@@ -86,6 +108,9 @@ export async function testAdeste(browser, origin){
     host.once('dialog',dialog=>dialog.accept());
     await host.click('#end');
     await guest.waitForSelector('#echo');
+    await guest.goto('about:blank');
+    await guest.goto(url+'#'+'0'.repeat(24));
+    await guest.waitForSelector('#info:has-text("wygasło")');
     await host.click('#back');
     await host.click('#memory > summary');
     await host.locator('#memory input[type=checkbox]').first().check();
@@ -121,5 +146,22 @@ export async function testAdeste(browser, origin){
     assert.deepEqual(errors,[]);
   }finally{
     await Promise.all([guest,host,route].map(p=>p.context().close()));
+  }
+}
+
+if(process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url){
+  const {chromium}=createRequire(import.meta.url)('playwright');
+  const server=await startServer();
+  let browser;
+  try{
+    browser=await chromium.launch({
+      args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream'],
+      executablePath:process.env.CHROMIUM_PATH||undefined
+    });
+    await testAdeste(browser,server.base);
+    console.log('Adeste — próba zakończona pomyślnie.');
+  }finally{
+    await browser?.close();
+    await server.stop();
   }
 }

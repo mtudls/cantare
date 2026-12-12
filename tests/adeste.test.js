@@ -116,3 +116,13 @@ test('Adeste: alternative season ends on Baptism and never changes the Polish de
   assert.equal(season(jan11,true,'baptism'),'Betlejem');
   assert.equal(season(jan11),'Polska tradycja kolędowania');
 });
+test('Adeste: a conductor can wait with the QR on screen for more than ten minutes',()=>{
+  let t=0;
+  const {handle}=meetings(()=>t);
+  const a=handle({action:'create'});
+  t+=540000;
+  assert.ok(handle({id:a.id,action:'keep'}).error);
+  assert.equal(handle({...a,action:'keep'}).until,4*3600000);
+  t+=180000;
+  assert.equal(handle({...a,action:'show',state:{song:0,verse:0}}).rev,1);
+});
