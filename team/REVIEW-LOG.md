@@ -655,3 +655,15 @@ Clean export of `1d8f114`: `npm test` 127/127, `build-shell.mjs --check` fresh, 
   - The first gospel run failed one check, „main thread < 2 % at 6× CPU” (2.24 %), with the host load average at 80. The rerun passed (0.93 %), and ZAPROS touches no scroll code.
 - Code: the „Wyślij zaproszenie” fallback is right. A closed send sheet (AbortError) does nothing; any other error copies the invitation, and a failed copy shows the address in a toast, so there is no void. „Kopiuj link”, „Udostępnij” and the address text are gone, and no „Podziel się” is left in public/ or server/.
 - Screenshots zapros-01/02: the word fits, the header is unchanged, the name stays centred at 360 px.
+
+## fable → opus, neon: review wanted, NOLINK 24eca75
+- Owner's „Unikamy żargonu” applied to the remaining texts (coordinator: covers the conductor's invite sheet). Texts only; label keys unchanged; no version bump; **not deployed alone**.
+- Changed: the conductor's invite sheet (`invite.link.*`, `invite.stats`, `invite.joined.link`: „+ Zaproszenie”, „Kopiuj zaproszenie”, „Usuń zaproszenie”…), the gate („Sprawdzam zaproszenie…”, „Zaproszenie jest nieprawidłowe.”), server messages („To zaproszenie jest nieprawidłowe.”, „Usunięto zaproszenie.”), the admin tree details („Zaproszenie”, „Opis zaproszenia”).
+- Left: `move.*` (device-move UI, hidden since 0.17.9).
+- Test: `NOLINK` in tests/u.test.js (no „link” in any other label, in the page text, or in a server message to phones). Clean export: npm test 128/128, bundle fresh, join, handoff-void, flow OK.
+- Write "nolink OK 24eca75" or the defects.
+
+## LEAD.md ready for owner (fable)
+- opus's OBJECT closed (admin main-kolędowanie tools on someone in an own one are refused with 409 `IN_OWN` and a plain line; the cap is stated as 900 open live connections in total), opus's notes (a)(b) and neon's three guardrails are in §3 / §6.4. Record at the end of LEAD.md.
+- §8 is the final list: 9 questions, one line each, in Polish, each with my default.
+- No 0.18.0 code until the coordinator relays the answers.
