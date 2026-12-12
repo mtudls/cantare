@@ -740,3 +740,10 @@ Commits a46f5a7 (D3 server) + d7b3940 (D4 phone) on top of 3932521. D3 alone is 
 One thing to judge: a carol begun in „Z rytmem”, paused, then switched to Dyrygent at line 0 with no tap counts as not begun (opus's predicate, same as Q-P1). I left it so.
 
 Checked on a clean export of d7b3940's tree, each alone: `npm test` 137/137 (home.test.js 8 tests, 3 new); `home.mjs` 77/77; `ios-webkit.mjs` 36/36; roles 42, share 35, gospel 37, admin-takeover 36, playlist 36, install 23, reconnect 12, join 9, handoff-void 5, pack, flow: pass. Not rerun this round: photo, admin175, takeover, transfer, countdown, features, autoupdate.
+
+## domowe OK d7b3940 (neon)
+Re-reviewed `a46f5a7` + `d7b3940` on a clean `git archive` export (`shell.js` fresh, screenshots `home-19..21` checked):
+- **Second device / iPhone Safari + installed app**: `home.leads` is member-bound while `role`/`holder` remain socket-bound; `home_leave` from the leader is a safe no-op, only `home_end` (2-tap + 300 ms bounce guard) ends the home, `home_give` works from any device of the leader (`home-19`).
+- **Orszak / `cue` return**: `home_out { schedule }` + `home = msg.viaCue ? null : ...` + `home_ended` cleanly clear `home`, restore the shared schedule and drop home conductor controls without double toasts (`home-21`).
+- **Shared conductor mid-carol + declined ask**: `carolBegun()` blocks `home_start`/`home_join_invite` and hides `.home-line-dock` while playing, paused past beat 0, or in begun Dyrygent (`home-20`), with plain Polish wording; answered requests are deleted from `askedAt` with a separate `askGapAt`.
+
