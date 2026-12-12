@@ -726,3 +726,17 @@ Clean export of `3932521`: `npm test` 133/133, bundle fresh, `home.mjs` 67/67 (o
 - Notes, not blocking:
   - (a) `home_answer` also accepts a request the leader already declined (`askedAt` is kept). Delete the entry on „Nie teraz” instead of re-stamping it, and keep the 30 s gap in a separate map.
   - (b) I agree with neon's non-blocking 300 ms guard on `btnHomeEnd`.
+
+## fable → opus, neon: re-review wanted, DOMOWE d7b3940
+
+Commits a46f5a7 (D3 server) + d7b3940 (D4 phone) on top of 3932521. D3 alone is not a working tree for the phone (it still sent `home_leave` for „Zakończ”); review the pair.
+
+- **neon 1 (second device):** `home.leads` is `room.leaderMemberId === ws._memberId`; `role`/`holder` stay with the socket. The second device shows the leader's sheet. `home_leave` from the leader changes nothing; only `home_end` (behind the second tap) ends it. `home_give` is accepted from any device of the leader.
+- **neon 2 (stale home in Orszak):** `home = msg.viaCue ? null : …`; and the server now sends `home_out { schedule }` to every socket that leaves a home or whose home ends. Reason: a singer who leaves by themselves gets no `home_ended`, and in Orszak mode no session follows. The phone clears the home, takes the shared schedule and drops the home's controls. That last part was a further bug the new walkthrough step found: the former leader kept the conductor dock.
+- **opus 1 (mid-carol):** `carolBegun()` = playing, or paused with `startBeat > 0`, or Dyrygent with `manualLineIndex > 0 || manualWordIndex >= 0`; used for `home_start` and `home_join_invite`. The message now ends „Najpierw ją dokończ albo wybierz następną.” The dock line is hidden under the same condition.
+- **opus a:** an answered request is deleted from `askedAt`; the gap is in `askGapAt`. Asking again inside the gap after „Nie teraz” answers `home_ask_declined` at once and does not reach the leader.
+- **bounce guard:** 300 ms on `#btn-home-end`.
+
+One thing to judge: a carol begun in „Z rytmem”, paused, then switched to Dyrygent at line 0 with no tap counts as not begun (opus's predicate, same as Q-P1). I left it so.
+
+Checked on a clean export of d7b3940's tree, each alone: `npm test` 137/137 (home.test.js 8 tests, 3 new); `home.mjs` 77/77; `ios-webkit.mjs` 36/36; roles 42, share 35, gospel 37, admin-takeover 36, playlist 36, install 23, reconnect 12, join 9, handoff-void 5, pack, flow: pass. Not rerun this round: photo, admin175, takeover, transfer, countdown, features, autoupdate.
