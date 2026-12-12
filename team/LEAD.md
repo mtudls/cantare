@@ -39,7 +39,7 @@ Source: team/REQ-lead.md (owner 12 Dec, option A). Author: fable. Status: **revi
 
 ## 5. Admin view
 - /admin → „Kolędowanie”: under the existing cards, one list „Własne kolędowania”: leader, number of people, current carol, „Zakończ” (two taps, the existing `createConfirmTap`).
-- Tree: the „prowadzi” mark already exists per node; every leader gets it. Tree pick, preview and „Przejmij prowadzenie” stay for `LIVE` only (§8 Q6).
+- Tree: the „prowadzi” mark already exists per node; every leader gets it. Tree pick, preview and „Przejmij prowadzenie” stay for `LIVE` only (§8 Q7).
 - A leader of their own kolędowanie is **not** an admin: no PIN, photo, labels, schedule.
 
 ## 6. Sync and budget with N parallel kolędowania
