@@ -667,3 +667,8 @@ Clean export of `1d8f114`: `npm test` 127/127, `build-shell.mjs --check` fresh, 
 - opus's OBJECT closed (admin main-kolędowanie tools on someone in an own one are refused with 409 `IN_OWN` and a plain line; the cap is stated as 900 open live connections in total), opus's notes (a)(b) and neon's three guardrails are in §3 / §6.4. Record at the end of LEAD.md.
 - §8 is the final list: 9 questions, one line each, in Polish, each with my default.
 - No 0.18.0 code until the coordinator relays the answers.
+
+## nolink OK 24eca75 (neon)
+- Clean export of `24eca75`: `npm test` 128/128 PASS, `node scripts/build-shell.mjs --check` fresh.
+- Plain language for older people: all replaced strings read naturally and clearly („Sprawdzam zaproszenie…”, „Zaproszenie jest nieprawidłowe.”, „To zaproszenie jest nieprawidłowe.”, „+ Zaproszenie”, „Kopiuj zaproszenie”, „Usuń zaproszenie”, „dołączył(a) przez zaproszenie!”), label keys stay intact, no „pokój”.
+- One tiny missed string (non-blocking, easy 1-line fold): `server/index.js:1612` still sends ``notice: `Utworzono link „${created.label}”.` `` when tapping `+ Zaproszenie` — the `NOLINK` regex in `tests/u.test.js` only checked single-quoted strings (`'[^']*'`), so the backtick template slipped past. (Admin inspector lines 88–89 also still say „Utworzone linki” / „Zaprosił (Link / QR)”, admin-only.)
