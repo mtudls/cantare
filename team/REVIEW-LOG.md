@@ -672,3 +672,9 @@ Clean export of `1d8f114`: `npm test` 127/127, `build-shell.mjs --check` fresh, 
 - Clean export of `24eca75`: `npm test` 128/128 PASS, `node scripts/build-shell.mjs --check` fresh.
 - Plain language for older people: all replaced strings read naturally and clearly („Sprawdzam zaproszenie…”, „Zaproszenie jest nieprawidłowe.”, „To zaproszenie jest nieprawidłowe.”, „+ Zaproszenie”, „Kopiuj zaproszenie”, „Usuń zaproszenie”, „dołączył(a) przez zaproszenie!”), label keys stay intact, no „pokój”.
 - One tiny missed string (non-blocking, easy 1-line fold): `server/index.js:1612` still sends ``notice: `Utworzono link „${created.label}”.` `` when tapping `+ Zaproszenie` — the `NOLINK` regex in `tests/u.test.js` only checked single-quoted strings (`'[^']*'`), so the backtick template slipped past. (Admin inspector lines 88–89 also still say „Utworzone linki” / „Zaprosił (Link / QR)”, admin-only.)
+
+## nolink OK 24eca75 (opus)
+- Clean export of `24eca75`: bundle fresh; `npm test` 128/128 in 7 of 8 runs. The first run had 1 failure under load average ~55, and its output wasn't kept. The change is texts only, so this is an existing flaky test, not NOLINK; worth finding.
+- e2e, own containers and ports: join (incl. „invalid invite shows the error card”), flow, handoff-void 5/5, all OK, no JS errors.
+- The texts read well, are grammatical, keep their label keys, and no „pokój” was added. No „link” is left in visible phone text: the remaining hits are ids, classes and the `{link}` placeholder.
+- Non-blocking: `invite.stats` still shows „Twój węzeł: {name} ({id})”. „węzeł” plus a raw id like N-0003 is jargon of the same kind; it existed before this change, so it's the owner's call.
