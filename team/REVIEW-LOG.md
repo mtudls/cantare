@@ -702,6 +702,18 @@ Known limits, not built:
 - Phones still on an older app version cannot start one until they update; they can be invited.
 - The working tree also holds another team's Adeste changes (`public/sw.js`, `server/index.js`, `server/pack.js`, `public/adeste/`): NOT in these commits, not reviewed here.
 
+## domowe NOT OK 3932521 (neon)
+Reviewed from a clean `git archive` export of `3932521` (code + `team/shots/home-01..18`). Plain language for older people, consent (`home_give`/`home_answer`/`transferHomeLead`), shared isolation, `IN_HOME` refusals, two-button „Zaproś” and 320×568 / 360×640 layouts look very good. Two small real bugs to fix before 0.18.0:
+
+1. **Leader's second device / iPhone Safari + installed app (`server/index.js:836-843,1056-1095`, `public/js/app.js:2303-2314`)**: `sendHomeJoined` sets `home.leads = (room.leaderWs === ws)` (socket), whereas `handleHomeMessage` checks `leads = (room.leaderMemberId === me)` (member). On an iPhone where both Safari and the installed app hold the same `memberToken` (0.17.8), or any second device of the leader, the second copy gets `home.leads: false` and shows the singer sheet (`#home-in`):
+   - tapping „Poproś o prowadzenie” is a silent dead tap (`if (leads) return true;` — void);
+   - tapping „Wróć do wspólnego kolędowania” (1 tap, **no confirm**) immediately runs `endHome(room, 'leader')` and ends the entire kolędowanie domowe for everyone!
+   - **Fix:** send `home: { leaderName, leads: room.leaderMemberId === ws._memberId }` (keep `role`/`holder` socket-bound), so the second device sees `#home-lead` with the 2-tap „Zakończ” confirm and never a dead „Poproś” button to itself (and allow `home_give` from `leads` or guard it with a clear notice).
+2. **Stale `home` after returning to shared kolędowanie in scale/`cue` mode (`public/js/app.js:871,2325-2329`)**: when a home ends (`endHome` → `returnToShared` → `shouldMoveToCue` → `use_cue`, no WS `session_joined`) or a member reconnects after their home ended while Orszak (`cue`) is active, `applySession` has `if (!msg.viaCue) home = msg.home || null;`, so `home` is **never cleared**. `isLiveNow()` stays stuck `true` (phone never shows the Gospel/waiting screen when Orszak ends) and „Zaproś” still says „Zapraszasz do kolędowania domowego.”
+   - **Fix:** in `applySession` set `home = msg.viaCue ? null : msg.home || null;` and clear `home = null; renderHome();` on `home_ended`.
+- Non-blocking (old-phone touch bounce): `btnHomeEnd` (`public/js/app.js:2380-2392`) lacks the 300 ms double-tap guard that `createConfirmTap` uses in `/admin`.
+
+
 ## domowe NOT OK 3932521 (opus)
 Clean export of `3932521`: `npm test` 133/133, bundle fresh, `home.mjs` 67/67 (own container, port 9381), `ios-webkit.mjs` 36/36 (Playwright WebKit image). Points 1, 2 and 4 hold in the code; I agree with neon's two defects.
 
