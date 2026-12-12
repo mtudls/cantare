@@ -35,7 +35,7 @@ self.addEventListener('activate', (event) => {
     caches
       .keys()
       .then((keys) =>
-        Promise.all(keys.filter((k) => k !== SHELL_CACHE && k !== DATA_CACHE).map((k) => caches.delete(k)))
+        Promise.all(keys.filter((k) => !k.startsWith('adeste-') && !k.startsWith('adesteRoute-') && k !== 'adesteLibrary' && k !== SHELL_CACHE && k !== DATA_CACHE).map((k) => caches.delete(k)))
       )
       .then(() => self.clients.claim())
   );
@@ -108,6 +108,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
   const path = url.pathname;
+  if (path.startsWith('/adeste/')) return;
   if (BYPASS.some((p) => path === p || path.startsWith(p))) return;
   if (req.referrer) {
     try {

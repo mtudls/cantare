@@ -1,0 +1,31 @@
+.instrument-choice {
+  border: 1px solid var(--edge);
+  border-radius: .75rem;
+  margin: 0;
+}
+.instrument-choice legend {color: var(--gold)}
+.instrument-choice input[type=radio] {width: auto; accent-color: var(--gold)}
+.instrument-assist small {display: block; margin-top: .5em; color: #ded9cc}
+.has-instrument {padding-bottom: calc(6rem + env(safe-area-inset-bottom))}
+.instrument-pad {
+  position: fixed;
+  inset-inline: 0;
+  bottom: calc(.5rem + env(safe-area-inset-bottom));
+  width: min(94vw, 14rem);
+  margin: auto;
+  display: grid;
+  grid-template-columns: 1fr 44px;
+  align-items: center;
+  background: #101c30;
+  border: 1px solid var(--edge);
+  border-radius: 1.1rem;
+  padding: .3rem;
+  gap: .3rem;
+}
+.instrument-pad button {touch-action: manipulation; margin: 0; user-select: none}
+.instrument-hit {min-height: 56px; padding: .5rem; border: 2px solid var(--edge)}
+.instrument-hit.ready {border-color: var(--gold); background: #ebc3801c}
+.instrument-exit {font-size: 1.3rem; padding: .2rem}
+.instrument-pad span {grid-column: 1 / -1; font-size: .85rem}
+.instrument-pad span:empty, .instrument-pad[hidden], .lite .instrument-pad {display: none}
+@media print {.instrument-pad {display: none}}

@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="pl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#111c30">
+<meta name="referrer" content="no-referrer">
+<title>Adeste · Cantare</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="book.css">
+<link rel="stylesheet" href="cards.css">
+<link rel="stylesheet" href="memory.css">
+<link rel="stylesheet" href="visits.css">
+<link rel="stylesheet" href="instruments.css">
+<link rel="manifest" href="app.webmanifest">
+<body>
+<main>
+<header><span>Cantare</span><button id="lite" aria-pressed="false">Sam śpiewnik</button></header>
+<p id="info" role="status">Otwieramy śpiewnik…</p><noscript>Włącz JavaScript, aby otworzyć śpiewnik.</noscript>
+<section id="home" hidden>
+<div class="illumination" aria-hidden="true">
+<svg viewBox="0 0 320 144" fill="none" stroke="currentColor">
+<path d="M22 135Q50 130 72 91T160 18Q220 35 248 91T298 135" opacity=".42"/>
+<path d="M160 1L162 20 184 24 162 26 160 60 158 26 136 24 158 20Z" fill="currentColor"/>
+<circle cx="127" cy="69" r="20"/><circle cx="193" cy="69" r="20"/>
+<path d="M72 134Q90 121 106 76Q119 40 142 67L133 88 122 80Q112 94 105 134M145 110Q123 95 120 86M248 134Q230 121 214 76Q201 40 178 67L187 88 198 80Q208 94 215 134M175 110Q197 95 200 86"/>
+<circle cx="160" cy="94" r="15" fill="#eac17b" fill-opacity=".25"/>
+<path d="M127 102Q160 135 193 102Q177 145 127 102ZM134 135L174 118M186 135L146 118M50 135H270"/>
+</svg></div>
+<h1>Adeste</h1>
+<p class="caps" id="season"></p>
+<p id="motto" lang="la">Venite, adoremus Dominum</p>
+<button id="resume" hidden>Wróć do prowadzenia</button>
+<button id="create" class="primary">Zaproś do wspólnego śpiewu</button>
+<p class="hint" id="explain">Pokażesz kod QR do Waszego spotkania. Bez konta i instalacji.</p>
+<button id="recommend">Poleć samą aplikację</button>
+<details id="context"><summary>Kalendarz wspólnoty</summary>
+<p>W Polsce po święcie Chrztu Pańskiego możemy śpiewać kolędy zgodnie z miejscowym zwyczajem do 2 lutego.</p>
+<label>Koniec kolędowania<select id="until"><option value="0202">2 lutego · tradycja polska</option><option value="baptism">Święto Chrztu Pańskiego</option></select></label>
+<label><input type="checkbox" id="bethlehem"> Jesteśmy w Betlejem</label>
+<p>W Betlejem można śpiewać przez cały rok. Nie sprawdzamy lokalizacji. Wybór pozostanie w adresie tej strony. Zastosowanie zmian odświeży stronę i usunie niezapisane szkice.</p>
+<button id="apply">Zastosuj i odśwież</button></details>
+</section>
+<section hidden id="invite">
+<h2>Zaśpiewajmy razem</h2>
+<p>Po zeskanowaniu kodu goście zobaczą wybraną przez Ciebie zwrotkę. Wybierz pierwszą pieśń w ciągu 10 minut. Potem możecie śpiewać przez 4 godziny od utworzenia zaproszenia.</p>
+<div id="qr"></div>
+<button id="send">Wyślij zaproszenie</button>
+<button id="ready" class="primary">Wybierz pieśń</button>
+</section>
+<section hidden id="waiting"><h2>Jesteśmy razem</h2><p>Za chwilę prowadzący wybierze pieśń.</p></section>
+<section id="library" hidden>
+<h2 id="heading">Śpiewnik</h2>
+<div id="songs"></div>
+<details id="collection"><summary>Więcej kolęd i czytania z Ewangelii</summary>
+<p>Biblioteka Cantare zawiera teksty z koledy.eu oraz fragmenty Biblii w przekładzie ks. Jakuba Wujka (1923). Pobierzesz je do tej przeglądarki.</p>
+<button id="collect">Pobierz aktualne teksty</button>
+<p id="packStatus" role="status"></p><button hidden id="forget">Usuń dodatkowe teksty z urządzenia</button>
+<div hidden id="search"><details><summary>Ewangelia</summary><div id="readings"></div></details>
+<label>Wpisz tytuł lub słowa kolędy<input type="search" id="query"></label>
+<p id="found" role="status"></p><div id="results"></div></div></details>
+<details id="warm"><summary>Rozśpiewka przy stole</summary><p>Przez pół minuty śpiewajcie na zmianę. Jedna strona stołu zaczyna „Gloria”, druga odpowiada tym samym dźwiękiem. Potem spróbujcie razem.</p></details>
+<button id="again" hidden>Pokaż kod QR</button>
+</section>
+<section id="sing" aria-labelledby="title" hidden>
+<p id="num" aria-live="polite" class="caps"></p>
+<h2 id="title"></h2>
+<article id="verse"></article>
+<details hidden id="propose"><summary>Zaproponuj zmianę zwrotki</summary>
+<label>Wasza wersja<textarea rows="7" maxlength="900" id="newVerse"></textarea></label>
+<p>Treść zobaczy prowadzący. Po zatwierdzeniu pojawi się u wszystkich do zmiany zwrotki. Nie dodawaj danych osobowych.</p>
+<button id="sendChange">Prześlij do zatwierdzenia</button><p role="status" id="changeNotice"></p></details>
+<details hidden id="incoming"><summary>Propozycja zmiany zwrotki</summary>
+<article id="suggestedText"></article>
+<button id="accept">Pokaż tę wersję wszystkim</button><button id="reject">Pozostaw obecny tekst</button><p role="status" id="reviewNotice"></p></details>
+<details id="translation"><summary>Sens słów · Translation</summary><select id="lang" aria-label="Język tłumaczenia"></select><p id="meaning"></p></details>
+<div id="timing"><label>Tempo <output id="percent">100%</output><input type="range" min="75" max="125" step="5" value="100" id="tempo"></label><button id="play">Śpiewaj w rytmie od tej zwrotki</button></div>
+<div id="controls"><div class="row"><button id="prev">Wstecz</button><button class="primary" id="next">Dalej</button></div>
+<button id="return">Wybierz inną pieśń</button></div>
+</section>
+<section hidden id="echo">
+<p id="echoName" class="caps">Echo kolędy</p><h2 id="reflection"></h2><p id="afterMeaning" hidden></p>
+<button id="back">Wróć do śpiewnika</button>
+<details id="mass"><summary>W drodze na Pasterkę</summary>
+<label>Miejscowość (opcjonalnie)<input type="text" id="town" maxlength="70" autocomplete="off"></label>
+<p>Dopiero po stuknięciu w link przekażesz Google nazwę miejscowości z zapytaniem o Pasterkę i ogłoszenia parafialne. Adeste nie zapisuje nazwy.</p>
+<a id="find" rel="noreferrer" target="_blank" hidden></a>
+<p>Sprawdź godzinę w aktualnych ogłoszeniach parafii. Wyszukiwarka otworzy się w osobnej karcie.</p>
+<a href="https://www.kiedymsza.pl/" target="_blank" rel="noreferrer">Znajdź kościół w Kiedy Msza</a>
+<label>O której zaczyna się Twoja Pasterka?<input type="time" id="massTime"></label>
+<p id="fasting" role="status"></p><p>Przed Komunią Świętą zachowaj przynajmniej godzinę postu od jedzenia i picia. Wodę i lekarstwa możesz przyjmować. Osoby starsze, chore i ich opiekunów dotyczą wyjątki (kan. 919).</p></details>
+</section>
+<button id="exitGuest" hidden>Opuść wspólny śpiew</button>
+<button id="manual" hidden>Otwórz śpiewnik offline</button>
+<details id="instruments" hidden></details>
+<button id="end" hidden>Zakończ wspólny śpiew</button>
+<div id="extras" hidden>
+<details id="book"><summary>Śpiewnik do druku</summary>
+<p>Wybierz pieśni w kolejności śpiewania. Rozwiń tytuł, żeby ułożyć zwrotki, zaznaczyć powtórki lub dopisać rodzinną wersję. Zmiany dotyczą tylko Twojego wydruku.</p>
+<label>Tytuł <input id="bookTitle" value="Kolędy naszego domu" maxlength="70"></label>
+<div class="row"><button id="bookAll" type="button">Zaznacz wszystkie</button><button id="bookNone" type="button">Odznacz</button></div>
+<div id="list"></div>
+<label class="book-size">Wielkość pisma
+<select id="bookFont"><option value="12">12 pkt</option><option value="14" selected>14 pkt</option><option value="18">18 pkt</option><option value="22">22 pkt</option></select></label>
+<label><input type="checkbox" id="mono" checked> Wydruk czarno-biały</label>
+<label><input type="checkbox" id="rememberBook"> Zachowaj układ i teksty na tym urządzeniu</label>
+<p id="bookStorage">Bez zapisu wersja robocza zniknie po zamknięciu lub odświeżeniu strony.</p>
+<p role="status" id="bookAmount"></p>
+<details id="bookPreview"><summary>Podgląd tekstu i zdobień</summary>
+<p>Podział na strony sprawdzisz w oknie drukowania. Dla czystych marginesów wyłącz nagłówki i stopki przeglądarki.</p>
+<div id="bookProof"></div></details>
+<button id="print" class="primary" type="button">Drukuj lub zapisz PDF</button></details>
+<details id="card">
+  <summary>Napisz życzenia</summary>
+  <p>Twoje słowa i zdjęcie zostają na tym urządzeniu. Zapisz kartkę przed zamknięciem strony.</p>
+  <label>Twoje słowa <textarea id="wish" rows="4" maxlength="320" autocomplete="off" aria-describedby="wishLength"></textarea></label>
+  <small id="wishLength">0 / 320</small>
+  <label>Podpis (opcjonalnie) <input id="cardSign" maxlength="70" autocomplete="off"></label>
+  <fieldset>
+    <legend>Oprawa</legend>
+    <label><input type="radio" name="palette" value="night" checked> Noc w Betlejem</label>
+    <label><input type="radio" name="palette" value="paper"> Złocona rycina</label>
+  </fieldset>
+  <label>Zdjęcie rodzinne (opcjonalnie)
+    <input type="file" id="cardPhoto" accept="image/jpeg,image/png,image/webp,image/heic,image/heif">
+  </label>
+  <button type="button" id="clearPhoto" hidden>Usuń zdjęcie</button>
+  <p role="status" id="photoNotice"></p>
+  <canvas id="cardPreview" aria-label="Podgląd kartki ze Świętą Rodziną" role="img"></canvas>
+  <p role="status" id="cardNotice"></p>
+  <button type="button" id="save" class="primary" disabled>Zapisz kartkę jako PNG</button>
+  <div id="cardShareOptions" hidden>
+    <p>Wybierzesz odbiorców w telefonie. Zanim wyślesz zdjęcie, zapytaj o zgodę osoby na nim widoczne.</p>
+    <button type="button" id="shareCard" disabled>Udostępnij kartkę</button>
+  </div>
+</details>
+<details id="visits"></details>
+<details id="event"><summary>Śpiewnik na trasę · próba</summary><p>Propozycja na Orszak Trzech Króli. Pięć kolęd, duże litery i sygnał prowadzącego Cantare.</p><a href="orszak/index.html">Otwórz wersję na trasę</a></details>
+<details id="memory"></details>
+<details id="map"><summary>Światła kolędowania</summary>
+<p>Światło i cień pokazują, gdzie teraz jest dzień i noc. Złote punkty wskazują okolice, w których ktoś zapalił światło. Przesuń palcem, żeby obrócić glob.</p>
+<div class="row"><button id="world" aria-pressed="true">Świat</button><button id="poland" aria-pressed="false">Polska</button></div>
+<canvas hidden role="img" id="plMap" width="600" height="640" aria-label="Obszary wspólnego śpiewu w Polsce"></canvas>
+<canvas role="img" id="earth" width="424" height="424" aria-label="Glob z granicą dnia i nocy"></canvas>
+<div class="row" id="turn"><button id="west" aria-label="Na zachód">←</button><button id="north" aria-label="Na północ">↑</button><button id="south" aria-label="Na południe">↓</button><button id="east" aria-label="Na wschód">→</button></div>
+<p id="lights" role="status"></p>
+<div id="pick" hidden><p>Dotknij mapy lub wybierz środek globu. Biały obrys wskazuje podgląd. W Polsce jeden obszar to około 70 na 110 km. Wyślesz numer wybranego obszaru i potwierdzenie, że prowadzisz śpiew. Obszar będzie widoczny przez godzinę lub do końca spotkania. Nie używamy GPS.</p>
+<button id="middle">Wybierz środek</button><p id="preview"></p>
+<button id="publish" disabled>Zapal światło na mapie</button><button id="remove">Zgaś nasze światło</button></div>
+</details>
+<details><summary>Co zostaje na telefonie?</summary><p>Adeste nie prowadzi analityki. Kartki i wydruki tworzysz lokalnie. Podczas spotkania serwer przechowuje w pamięci losowe klucze, numer pieśni i zwrotki oraz opcjonalne pole na mapie i zgłoszoną wersję zwrotki. Każdy z linkiem może śledzić śpiew. Zamknięcie karty prowadzącego może przerwać prowadzenie.</p><p id="offline"></p></details>
+</div>
+<footer lang="la">Adeste.art &nbsp; ✦ &nbsp; Cantare</footer>
+</main>
+<div id="paper"></div>
+<script type="module" src="app.js"></script>
+</body></html>

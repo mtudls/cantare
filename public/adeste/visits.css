@@ -1,0 +1,11 @@
+.adeste-visits fieldset { margin: .5rem 0; padding: .5rem .85rem; border: 1px solid var(--edge); border-radius: .75rem; min-width: 0 }
+.adeste-visits legend { padding-inline: .35rem; color: var(--gold) }
+.adeste-visits fieldset label { cursor: pointer; display: flex; align-items: center; gap: .75rem }
+.adeste-visits input[type=radio] { width: 1.15rem; height: 1.15rem; margin: 0; flex: none; accent-color: var(--gold) }
+.adeste-visits .visit-pair { display: flex; flex-wrap: wrap; align-items: end; gap: 0 .75rem }
+.adeste-visits .visit-pair label { flex: 1 1 12rem; min-width: 0 }
+.adeste-visits input, .adeste-visits textarea { min-width: 0; max-width: 100%; min-height: 44px }
+.adeste-visits input[type=radio] { min-height: 0 }
+.adeste-visits .visit-preview { resize: vertical; font: 1.15rem/1.5 Georgia,serif; min-height: 9rem; color: inherit; background: transparent }
+.adeste-visits .visit-sms { display: block; text-align: center; padding: .85rem 0 }
+.adeste-visits p:empty { margin: 0 }

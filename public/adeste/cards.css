@@ -1,0 +1,22 @@
+#card fieldset {
+  margin: .7rem 0;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+}
+#card legend { color: var(--gold); padding-inline: .5em }
+#card input[type=radio] { width: auto; accent-color: var(--gold) }
+#card input[type=file] { min-width: 0; font-size: .9rem }
+#card input::file-selector-button {
+  background: var(--gold);
+  border: none;
+  padding: .6rem;
+  color: #101c30;
+  border-radius: 6px;
+  margin-right: .4rem;
+}
+#card textarea { resize: vertical; display: block }
+#card label { min-height: 44px }
+#wishLength { display: block; text-align: right; margin-top: -.5rem }
+#cardPreview { box-shadow: 0 .4rem 1.4rem #0005; margin: 1rem auto; height: auto }
+#card [hidden] { display: none }
+#card [role=status]:empty { margin: 0 }

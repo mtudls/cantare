@@ -1,0 +1,110 @@
+#book .book-row {
+  display:grid;
+  align-items:start;
+  grid-template-columns: 2rem minmax(0,1fr) auto;
+  border-top:1px solid var(--edge);
+}
+#book .book-row > details {grid-area:1/2/2/-1;padding:0;border:0;min-width:0}
+#book .book-row > details > summary {
+  font:1.2rem/1.35 Georgia,serif;
+  color:inherit;
+  min-height:3.75rem;
+  padding:1rem 0;
+  overflow-wrap:anywhere;
+}
+#book .book-row > details > summary::before {
+  content:'›';display:inline-block;margin-right:.45rem;color:var(--gold)
+}
+#book .book-row > details[open] > summary::before {transform:rotate(90deg)}
+#book .book-row > input:checked + details > summary {padding-right:6.25rem}
+#book input[type=checkbox]{width:1.5rem;height:1.5rem;vertical-align:middle;padding:0}
+#book .book-row > input {grid-area:1/1;align-self:start;margin:1rem 0 0}
+#book .book-row > .book-arrows {grid-area:1/3;z-index:1}
+#book .book-part {padding:.6rem 0;border-top:1px dotted var(--edge)}
+#book .book-part-controls,#book .book-tools,#book .book-size {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:.35rem;
+  justify-content:space-between;
+}
+#book .book-tools button {width:auto;font-size:.92rem;padding:.45rem}
+#book .book-arrows button {width:44px;padding:.25rem;font-size:1.25rem}
+#book .book-arrows button+button {margin-left:.25rem}
+#book .book-part textarea {font:1.15rem/1.45 Georgia,serif;resize:vertical}
+#book input,#book textarea {box-sizing:border-box}
+#book .book-part label {min-width:0}
+#book select {font:inherit;color:inherit;background:#182338;border:1px solid var(--edge);border-radius:.5rem;padding:.6rem}
+#bookProof {background:#fffaf0;color:#171c23;padding:.75rem;line-height:1.45}
+#bookProof:empty{display:none}
+#bookProof.mono {background:white;color:black}
+#bookPreview #bookProof section+section {margin-top:2rem;padding-top:1.25rem;border-top:1px dashed #7b6754}
+
+:is(#paper,#bookProof) {
+  --rubric:#853324;
+  --gilding:#9b6a29;
+  font:var(--book-font,14pt)/1.34 Georgia,'Times New Roman',serif;
+  text-align:left;
+  overflow-wrap:anywhere;
+}
+:is(#paper,#bookProof).mono {--gilding:#252525;--rubric:#111}
+:is(#paper,#bookProof) .book-column {
+  width:max-content;
+  min-width:62%;
+  max-width:100%;
+  margin:auto;
+}
+:is(#paper,#bookProof) .book-ending {
+  width:38mm;
+  max-width:60%;
+  margin:1.6em auto .4em;
+  color:var(--gilding);
+  break-before:avoid;
+  break-inside:avoid;
+}
+:is(#paper,#bookProof) .book-ending svg {display:block}
+:is(#paper,#bookProof) .book-folio {
+  display:flex;align-items:center;gap:1em;
+  font:small-caps .87em/1.3 Georgia,serif;
+  letter-spacing:.075em;color:var(--rubric)
+}
+:is(#paper,#bookProof) .book-folio::before {
+  content:'';flex:auto;border-top:3px double var(--gilding);order:1
+}
+:is(#paper,#bookProof) .book-folio span {order:2}
+:is(#paper,#bookProof) h2 {
+  font:normal 1.65em/1.3 Georgia,serif;
+  margin:.6em 0;
+  color:var(--rubric);
+}
+:is(#paper,#bookProof) h2::first-letter,
+:is(#paper,#bookProof).mono h2::first-letter {border:0;font:inherit;color:inherit;padding:0}
+.book-initial {position:relative;display:inline-grid;width:2.1em;height:2.1em;place-items:center;vertical-align:middle;margin-right:.075em}
+.book-initial svg {position:absolute;width:100%;height:100%;color:var(--gilding)}
+.book-initial span {line-height:1;font-size:1.29em}
+:is(#paper,#bookProof) .book-stanza {
+  display:grid;
+  grid-template-columns:2em minmax(0,1fr) auto;
+  align-items:baseline;
+  break-inside:avoid;
+  margin:.9em 0 0;
+}
+:is(#paper,#bookProof) .book-stanza p {
+  margin:0;
+  font:inherit;
+  white-space:pre-line;
+  color:inherit;
+  orphans:2;widows:2;
+}
+.book-stanza strong {color:var(--rubric)}
+.book-marker,.book-repeat,.book-stanza small {font-style:italic;font-size:.85em;color:var(--rubric)}
+.book-repeat {white-space:nowrap;margin-left:.5em}
+.book-stanza small {grid-column:2}
+.book-pair {break-inside:avoid}
+@media print {
+  @page {margin:16mm}
+  #paper section {animation:none!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  #paper section+section {break-before:page}
+  #paper section {line-height:1.42}
+  #paper section:has(.book-stanza:nth-last-child(n+5)) {line-height:1.32}
+}

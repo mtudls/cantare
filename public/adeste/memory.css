@@ -1,0 +1,16 @@
+#memory .memory-track { border-top: 1px solid var(--edge); padding: 1rem 0 }
+#memory h3 { font: 1.3rem/1.35 Georgia,serif; color: var(--gold); margin: 1rem 0 }
+#memory audio { display: block; width: 100%; margin: .5rem 0 }
+#memory .memory-track a { display: block; text-align: center; padding: .8rem 0 }
+#memory .memory-create label { cursor: pointer }
+#memory .memory-create input { width: 1.2rem; height: 1.2rem; vertical-align: middle }
+#memory-bar:not([hidden]) {
+  position: fixed; bottom: 0; inset-inline: 0; z-index: 20;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+  gap: .75rem; background: #101c30; border-top: 1px solid var(--gold);
+  padding: .35rem .5rem calc(.35rem + env(safe-area-inset-bottom));
+}
+#memory-bar span { color: #ffcdaf; font: 1rem system-ui; font-variant-numeric: tabular-nums }
+#memory-bar button { width: auto; font-size: 1rem }
+body:has(#memory-bar:not([hidden])) main { padding-bottom: 10rem }
+@media print { #memory-bar:not([hidden]) { display: none } }

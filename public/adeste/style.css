@@ -1,0 +1,81 @@
+*{box-sizing:border-box}
+:root{color-scheme:dark;--gold:#edca89;--edge:#dec48b40}
+body{margin:0;color:#fff4db;background:radial-gradient(ellipse at 50% 12%,#352f42,transparent 58%),#101c30 fixed;font:17px/1.5 system-ui}
+main{width:min(100%,36rem);margin:auto;text-align:center;padding:1rem 1.25rem 3rem}
+header,.row{display:flex;gap:.6rem;justify-content:space-between;align-items:center}
+header button{width:auto;padding:.45rem 1rem}
+a,summary,#info{color:var(--gold)}
+h1,h2,article,#motto{font:normal 2rem/1.22 Georgia,serif;text-wrap:balance}
+h1{font-size:clamp(4rem,14vw,6rem);margin:-.22em 0 0;letter-spacing:-.04em}
+h2{margin:1em auto .6em}
+.illumination{color:var(--gold);max-width:18rem;margin:1.6rem auto 0;background:radial-gradient(ellipse at 50% 68%,#eaab4438,transparent 57%)}
+.caps,footer{font-size:.77rem;letter-spacing:.16em;text-transform:uppercase;color:var(--gold)}
+#motto{font-size:1.24rem;font-style:italic;margin:1rem 0 1.6rem}
+button,input,textarea,.edit{font:inherit;color:inherit;padding:.8rem;border:1px solid var(--edge);background:#ffffff06;border-radius:12px;width:100%;margin:.28rem 0}
+input[type=checkbox]{width:auto;accent-color:var(--gold)}
+button,summary{cursor:pointer;min-height:44px}
+button:active{background:#ffffff21}
+.primary{color:#202337;background:var(--gold);font-weight:600}
+.primary:active{background:#ffe5af}
+button:disabled{opacity:.45}
+.hint,details p,#info{font-size:.92rem;color:#ded9cc}
+details{text-align:left;border-top:1px solid var(--edge);padding:.5rem 0}
+summary,label{display:block;padding:.75rem 0}
+#songs button{text-align:left;font:1.32rem Georgia,serif;padding:1rem}
+#songs button:after{content:'›';float:right;color:var(--gold)}
+#library,footer,#extras{margin-top:2rem}
+#qr{margin:1rem auto;background:white;padding:13px;width:min(100%,270px)}
+#qr svg,canvas{display:block;width:100%}
+article,#paper p{white-space:pre-line;overflow-wrap:anywhere}
+article{font-size:clamp(1.35rem,5.6vw,2rem);line-height:1.5;margin:1.35em 0}
+#sing h2{color:var(--gold);font-size:1.6rem}
+#earth{max-width:424px;margin:auto}
+#paper,.lite .illumination,.lite #extras,.lite #motto{display:none}
+.lite{background:#101c30}
+@media(prefers-reduced-motion:no-preference){body:not(.lite) section{animation:appear .38s ease-out}@keyframes appear{from{opacity:.35}}}
+@media print{
+ main{display:none}
+ body{background:white;color:black}
+ #paper{display:block;font:14pt/1.45 Georgia,serif}
+ #paper h2{font-size:22pt;break-after:avoid}
+ #paper h2:first-letter{color:#8e3020;font-size:2em;border:2pt double #af843c;padding:3pt}
+ #paper.mono h2:first-letter{color:black;border-color:black}
+ #paper p{break-inside:avoid}
+ #paper section+section{break-before:page}
+}
+#earth{touch-action:pinch-zoom;cursor:grab} [hidden]{display:none!important}
+html{min-height:100%;background:#101c30}
+body{min-height:100vh;background-attachment:fixed}
+.lit{color:#ffdc81;text-shadow:0 0 16px #f7b75599;text-decoration:underline;text-underline-offset:.18em}
+#timing label{display:flex;align-items:center;gap:.5em}
+#tempo{width:45%;margin-left:auto;accent-color:var(--gold)}
+#info:empty{display:none}
+#info:not(:empty){position:sticky;top:.25rem;z-index:3;padding:1rem;background:#253249;border-radius:12px}
+#instruments{margin-top:1rem}
+.lite #instruments{display:none}
+#context{margin-top:1rem;text-align:center;border:0}
+#context summary{font-size:.92rem;color:#d9cdb9}
+#context[open]{text-align:left}
+#context select{display:block;width:100%;margin-top:.6em;font:inherit;padding:.6em}
+.advent{background-color:#17182e;--gold:#e5c998}
+#find{display:block;overflow-wrap:anywhere}
+#results{max-height:45vh;overflow-y:auto}
+#results button{text-align:left}
+#readings p{font:1.28rem/1.48 Georgia,serif}
+@media (min-width:800px){main{padding-top:2rem}.illumination{margin-top:3rem}}
+:focus-visible{outline:3px solid #fff3cc;outline-offset:4px}
+button,summary{min-height:56px}
+button:disabled{opacity:.68}
+body{min-height:100dvh}
+header span{font:1.28rem Georgia,serif;color:#efdbb4}
+.caps,footer{font-size:.875rem;letter-spacing:.11em}
+.hint,details p,#info{font-size:1rem}
+.singing header,.singing footer,.lite #context{display:none}
+.singing #num{margin-top:1rem}
+#exitGuest{font-size:1rem;border:0;background:transparent;color:#decfb9}
+#propose summary{font-size:.98rem;color:#decfb9}
+summary{display:list-item}
+#verse{font-variant-numeric:oldstyle-nums}
+@media print{body{min-height:auto}}
+#map button[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
+#lang{font:inherit;padding:.6rem;min-height:48px}#afterMeaning{font:italic 1.4rem/1.45 Georgia,serif}
