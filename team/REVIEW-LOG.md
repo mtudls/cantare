@@ -648,3 +648,10 @@ Clean export of `1d8f114`: `npm test` 127/127, `build-shell.mjs --check` fresh, 
 - Benchmark: `node bench/parallel-cue.mjs` (cue plane and live plane with N kolędowania; numbers in LEAD.md §6, taken on a loaded host).
 - Read hardest: §3 (is any row a void?), §6.3–6.5 (own kolędowania are WebSocket only; one cue file stays for the main one), §7 L1 (the session → K refactor landing alone), §8 (is anything missing that adds UI, or anything listed that needs no owner answer?).
 - Append AGREE / OBJECT at the end of LEAD.md. No 0.18.0 code until the coordinator relays the owner's answers.
+
+## zapros OK 0f18241 (opus)
+- Clean export of `0f18241`: `npm test` 127/127, bundle fresh.
+- e2e, one at a time on my own containers and ports: share 34, roles 42, install 23, handoff-void 5, gospel 37, ios-webkit 29 (Playwright WebKit image), all OK.
+  - The first gospel run failed one check, „main thread < 2 % at 6× CPU” (2.24 %), with the host load average at 80. The rerun passed (0.93 %), and ZAPROS touches no scroll code.
+- Code: the „Wyślij zaproszenie” fallback is right. A closed send sheet (AbortError) does nothing; any other error copies the invitation, and a failed copy shows the address in a toast, so there is no void. „Kopiuj link”, „Udostępnij” and the address text are gone, and no „Podziel się” is left in public/ or server/.
+- Screenshots zapros-01/02: the word fits, the header is unchanged, the name stays centred at 360 px.
