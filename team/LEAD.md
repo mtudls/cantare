@@ -1,0 +1,92 @@
+# LEAD — everyone can lead their own kolędowanie (design for 0.18.0)
+
+Source: team/REQ-lead.md (owner 12 Dec, option A). Author: fable. Status: **design, no code until the owner answers §8.**
+„Zaproś” (REQ §3) is separate and already built as 0.17.12 (ZAPROS 0f18241).
+
+## 1. What the person gets
+- Any singer can start **their own kolędowanie**. They get the conductor screen as it is today (songbook, playlist, Z rytmem / Dyrygent, Ton, tempo) and the row „Prowadzący · imię” from 0.17.11.
+- It runs beside the others. Nothing in it touches the main kolędowanie or any other one. Nobody loses controls: starting your own never changes who conducts elsewhere.
+- People get into it only through its leader's or members' „Zaproś”.
+
+## 2. Data model (server)
+- Today there is one `session` object (state, seq, playlist, holder, epoch, schedule) and many globals read it. 0.18.0 turns that into a map **`kolędowania: id → K`**, where `K` has the same shape as today's session data.
+  - `K.id`: `LIVE` for the main one (admin's; schedule, Gospel, tree pick, takeover, cue mode — all unchanged), or 8 random characters for an own one.
+  - `K.leaderMemberId`, `K.state`, `K.seq`, `K.playlist {rev, items}`, `K.holder*` / `K.conductorEpoch` (so „Przekaż” works inside it as today), `K.lastActionAt`.
+- **`memberAt: memberId → K.id`.** A member is in exactly one kolędowanie at a time; missing = `LIVE`.
+- Persistence: `LIVE` stays in `session.json`. Own ones and `memberAt` go to `data/own.json` (same debounced writer), so a deploy does not end them. Only member ids and song state: **zero PII**.
+- Global and shared by all: the carol pack and active verses, labels, the invite tree, admin login.
+- The old `rooms` map and `broadcastToRoom(room, …)` are still in `server/index.js`; own kolędowania reuse that plumbing (one `Set` of sockets per K), so a conductor action is written only to its own people.
+
+## 3. Starting, inviting, joining, ending — no voids
+| Moment | What happens |
+|---|---|
+| **Start** | Two taps on the entry (§8 Q1). Server creates K, sets `memberAt[me] = K.id`, sends `session_joined` with `holder:'you'`. The screen fades to the conductor controls. The current conductor of any kolędowanie does not get the entry (they hand over first), so nobody abandons a group by accident. |
+| **Invite** | „Zaproś” is unchanged: the personal, tree-rooted `/q/<qrToken>`. **No new address form.** The rule: an invite leads to the kolędowanie its owner is in **at the moment of scanning**. |
+| **New person scans** | Name form as today → joins the tree under the inviter → lands in the inviter's kolędowanie. |
+| **Member of another kolędowanie scans** | Nothing switches by itself. A sheet asks: „Adam zaprasza Cię do swojego kolędowania.” → „Dołącz” / „Zostań tutaj”. Their place in the tree does not change. If they lead their own with people in it, the sheet says theirs will end. |
+| **Leader's phone drops** | As today inside one kolędowanie: the song keeps running on the clock, the leader returns on reconnect (member token). |
+| **Leader ends it** | „Zakończ kolędowanie”, two taps. Everyone in it gets `session_joined` for `LIVE` and fades to whatever the main one shows (carol, or the Gospel / waiting screen) with one toast: „Adam zakończył swoje kolędowanie.” |
+| **Leader gone** | No leader connection for 15 min, or no action for 4 h (`ROOM_TTL_MS`, already in the code): the server ends it the same way. |
+| **Admin stops it** | Same path as „Leader ends it”. |
+| **Old shell (0.17.x, not yet updated)** | Understands every message it gets (same protocol, K chosen by the server). It can follow an own kolędowanie; it cannot start one. |
+
+## 4. Protocol changes (small)
+- `session_joined` gains `k: { id, own: boolean, leaderName }`. Everything else is per-K but has the same fields.
+- New client messages: `own_start`, `own_end`, `own_join {qrToken}` (answer to the sheet), `own_leave` (§8 Q5).
+- Admin: `admin_session` stays `LIVE`; a new `admin_own` list `[{ id, leaderName, people, songTitle, playing }]`.
+- Playlist endpoints and `playlist` message: per K; the admin card keeps editing `LIVE`.
+
+## 5. Admin view
+- /admin → „Kolędowanie”: under the existing cards, one list „Własne kolędowania”: leader, number of people, current carol, „Zakończ” (two taps, the existing `createConfirmTap`).
+- Tree: the „prowadzi” mark already exists per node; every leader gets it. Tree pick, preview and „Przejmij prowadzenie” stay for `LIVE` only (§8 Q6).
+- A leader of their own kolędowanie is **not** an admin: no PIN, photo, labels, schedule.
+
+## 6. Sync and budget with N parallel kolędowania
+Measured with `node bench/parallel-cue.mjs` (new; server in its own process, real cue encoder; srv001 while its load average was ~55, so read the CPU column, the latencies include the busy load generator).
+
+**Cue plane** — one `/cue/<id>.bin` per kolędowanie, 5 edge locations each asking once a second:
+| kolędowania | origin req/s | server CPU (one core) |
+|---|---|---|
+| 1 | 5 | 1 % |
+| 100 | 500 | 4 % |
+| 1000 | 5000 | 20 % |
+| 5000 | 25000 | 102 % (saturated, seconds of delay) |
+
+**Live plane** — 2000 sockets split over N kolędowania, 2 conductor actions a second in each:
+| kolędowania | people each | messages/s | delivery p99 | server CPU |
+|---|---|---|---|---|
+| 1 | 2000 | 4000 | 41 ms | 6.5 % |
+| 10 | 200 | 4000 | 7 ms | 7 % |
+| 100 | 20 | 4000 | 1 ms | 7.5 % |
+| 500 | 4 | 4000 | 2 ms | 8.5 % |
+
+Conclusions:
+1. Live fan-out follows the **total number of people**, not the number of kolędowania. Splitting people into groups makes delivery faster, not slower.
+2. A per-K cue is affordable up to about 1000 kolędowania, but it buys nothing for a small group: the edge only helps when many phones ask for the same file within a second. A group of 20 would hit the origin almost directly.
+3. **Decision: own kolędowania are live (WebSocket) only in 0.18.0. `/cue.bin` stays one file, for `LIVE`.** No CDN change, no new cache rule.
+4. The real limit is sockets: Cloud Run allows 1000 concurrent requests per instance, and `WS_MAX` (300) already caps singer sockets in „Mieszany”. Own kolędowania count against the same cap. When it is reached, „start” answers calmly („Teraz nie można zacząć własnego kolędowania. Spróbuj za chwilę.”) and nothing else changes for that person.
+5. In „Orszak” / „Mieszany” (scale mode) the main singers poll and hold no socket; members of own kolędowania would each need one. Default proposed: starting your own is not offered while scale mode is on (§8 Q4).
+6. Timing budgets inside a kolędowanie are unchanged (same scheduler, same `leadMs`, 3-2-1). The e2e will assert ±30 ms word onsets in two kolędowania running at once, and that an action in one sends **zero** bytes to the other.
+
+## 7. Build plan (after owner answers; granular commits, each green)
+- **L1** server: `session` → `K` map, every global that reads the session takes a K. No behaviour change; all 127 unit tests and all walkthroughs must pass untouched. This is the risky step, so it lands alone.
+- **L2** server: start / end / join / leave / TTL, `own.json`, socket cap, `admin_own`. Unit tests incl. two K isolated, restart keeps them, stale epoch.
+- **L3** client: entry + two-tap start, invited sheet, end, return toast. Shell size checked at build (budget ~80 KB).
+- **L4** /admin list + stop.
+- **L5** e2e `lead.mjs` (360×640, lite tier / old phone, laptop), ios-webkit (invite scanned in Safari and in the installed app), bench rerun on a quiet host. Screenshots `team/shots/lead-*.png`.
+- Review: opus + neon in REVIEW-LOG; gate in GATE.md.
+
+## 8. OPEN QUESTIONS FOR THE OWNER (each would add UI he did not ask for, or is his call)
+1. **Where is the entry „Poprowadź własne kolędowanie”?** The singing screen must stay free of buttons. Proposal: one line of text on the waiting / Gospel screen and on the singing screen **only between songs** (never while a carol runs), two taps to confirm. Alternatives: inside the „Zaproś” sheet; or behind a tap on the person's name.
+2. **How does a leader build their own playlist?** Today only the admin edits the playlist. Proposal: the own kolędowanie starts with a **copy of the main playlist** and the leader may pick any carol from the songbook as today. Adding „dodaj do playlisty” to the conductor's songbook is new UI: yes or no?
+3. **May the leader's name be shown to the people in it** (invite sheet „Adam zaprasza Cię…”, end toast, and one quiet line so a person knows whose kolędowanie they are in)? It is the name the person typed, already shown in the admin tree.
+4. **During an Orszak (scale mode): no own kolędowania at all?** That is my default (§6.5). The other option is an admin switch, which is new UI.
+5. **Can a follower leave an own kolędowanie by themselves** and return to the main one? Without it they are held until the leader ends it. Proposal: yes, the same quiet line as in Q1 reads „Wróć do wspólnego kolędowania” for them.
+6. **Admin and other people's kolędowania:** list + „Zakończ” only (proposal), or also preview / take over as for the main one?
+7. **Abandoned kolędowanie:** ends after the leader has been away 15 minutes; everyone returns to the main one. Is 15 minutes right?
+8. **Limit:** is a cap acceptable (own kolędowania share the 300-socket budget), with the calm „Spróbuj za chwilę” when full?
+
+## 9. Not in this design (ask first if wanted)
+Naming a kolędowanie; a public list of running ones to choose from; co-leaders; a per-K schedule or Gospel screen; per-K cue for a very large own kolędowanie; moving the admin's tree pick to other kolędowania.
+
+## Reviews (append: AGREE / OBJECT, with reasons)

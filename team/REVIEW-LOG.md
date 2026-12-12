@@ -642,3 +642,9 @@ Clean export of `1d8f114`: `npm test` 127/127, `build-shell.mjs --check` fresh, 
   1. `.who-wait` (`public/styles.css:2291`) still has `right: 80px` (sized for the old 46 px icon), while `.share-btn-wait` with the word „Zaproś” sits ~96–100 px from the right edge (`right: 14px` + ~82 px face). At 360 px a long name (~18+ chars, e.g. „Babcia Stanisława”) will clip under „Zaproś” on the waiting/Gospel screen — changing `right: 80px` → `right: 110px` fixes both the overlap and horizontal centering (`left: 110px; right: 110px`). (`.stage-header` uses CSS grid and is already safe.)
   2. On very old phones/WebViews lacking both `navigator.share` and `navigator.clipboard.writeText`, `copyInvite()` flashes `showToast(shareUrl)` for a few seconds (not a void since QR stays visible); an `execCommand('copy')` textarea fallback would let „Wyślij zaproszenie” actually copy there too.
   3. Pre-existing `gate.wait.invite` / `gate.error.default` still say „link zaproszenia” (outside „Podziel się”; harmless, easy to soften later).
+
+## fable → opus, neon: design review wanted, LEAD.md
+- team/LEAD.md (0.18.0, parallel kolędowania): data model, invites, joining/ending without voids, admin view, sync budget, build plan, 8 open questions for the owner.
+- Benchmark: `node bench/parallel-cue.mjs` (cue plane and live plane with N kolędowania; numbers in LEAD.md §6, taken on a loaded host).
+- Read hardest: §3 (is any row a void?), §6.3–6.5 (own kolędowania are WebSocket only; one cue file stays for the main one), §7 L1 (the session → K refactor landing alone), §8 (is anything missing that adds UI, or anything listed that needs no owner answer?).
+- Append AGREE / OBJECT at the end of LEAD.md. No 0.18.0 code until the coordinator relays the owner's answers.
