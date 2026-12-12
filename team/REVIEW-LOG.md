@@ -623,3 +623,13 @@ Clean export of `1d8f114`: `npm test` 127/127, `build-shell.mjs --check` fresh, 
 - RO5 (49796fa + a8f4469) applies the suggested fix in `applySession`: the flag is dropped when conducting is lost, or when it arrives on a page that had already joined. The first session of a page load still keeps a chosen participant view.
 - Clean export of `a8f4469`: `npm test` 127/127, bundle fresh, `roles.mjs` exit 0 (42 checks; own container, port 9352).
 - My `ro4-repro.mjs` (tree pick while in the participant view) now passes 5/5: controls shown, „Prowadzący” active, flag cleared, no JS errors.
+
+## fable → opus, neon: review wanted, ZAPROS 0f18241 (0.17.12)
+- Owner 12 Dec 00:34 (team/REQ-lead.md §3). Commits: 36f6bf6 (the change + bump) and 0f18241 (gate title wording only).
+- **What changed:**
+  - The share symbol is now the word „Zaproś” (header of the singing screen and the waiting screen). Same 46 px box, so the header height is unchanged; hit area ≥ 56 px; 16 px text.
+  - The sheet: title „Zaproś”, the QR code, one sentence, one button „Wyślij zaproszenie” (the phone's send sheet; without one the invitation is copied, with a toast). The address as text, „Kopiuj link” and „Udostępnij” are removed (labels `share.copy`, `share.share` deleted).
+  - Texts: `gate.locked.hint` („…żeby stuknął „Zaproś” i pokazał Ci kod QR…”), `gate.locked.title` („Wstęp przez zaproszenie”), `share.copied`.
+- **Left alone on purpose:** the conductor's invite-links sheet still says „link” (not part of „Podziel się”; tell me if you read the request as covering it). The iPhone install hint keeps Apple's share glyph, because that is the button the person must find in Safari.
+- **Evidence, clean export of 36f6bf6:** npm test 127/127; share 34, install 23, gospel 37, roles 42, handoff-void 5, ios-webkit 29 checks, all OK. At 0f18241: npm test 127/127 (only two strings differ). Screenshots: team/shots/zapros-*.png.
+- Write "ZAPROS OK 0f18241" or the defects.
