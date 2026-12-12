@@ -1,5 +1,5 @@
-// U23 „Podziel się” (owner 14:24/14:25): every singer has a share symbol top-right; it opens a sheet with the personal
-// invite QR, the link, „Kopiuj link” and „Udostępnij”. The song must keep running underneath: word onsets ±30 ms and no
+// U23 „Zaproś” (owner 14:24; plain word since 0.17.12, owner 12 Dec): every singer has the word „Zaproś” top-right; it opens
+// a sheet with the personal invite QR and „Wyślij zaproszenie”. The song must keep running underneath: word onsets ±30 ms and no
 // layout shift. Also the UX walkthrough at 360×640: SHOTS=team/shots node tests/e2e/share.mjs  (exit 0 = pass)
 import { startServer } from '../helpers.js';
 import { execSync, spawn } from 'node:child_process';
@@ -86,12 +86,13 @@ try {
   check('setup: Kasia conducts', await A.leader());
   const S = await page('singer'); await join(S, 'Ola');
 
-  // 1. the symbol: top-right, visible, a 56 px hit area, an aria-label
+  // 1. the word: top-right, visible, a 56 px hit area
   for (let i = 0; i < 40 && !(await vis(S, STAGE_BTN)); i++) await sleep(200); // a new singer fades in from the waiting screen
-  check('singer: share symbol visible on the singing screen', await vis(S, STAGE_BTN));
+  check('singer: „Zaproś” visible on the singing screen', await vis(S, STAGE_BTN));
   const b = await box(S, STAGE_BTN); const badge = await box(S, '#stage-view .room-badge');
   check('top-right corner, level with the people count', b.r > 330 && b.y < 70 && Math.abs((b.y + b.h / 2) - (badge.y + badge.h / 2)) < 2, `x ${Math.round(b.x)}–${Math.round(b.r)}, y ${Math.round(b.y)}`);
-  check('aria-label „Podziel się”', (await S.ev(`document.querySelector(${JSON.stringify(STAGE_BTN)}).getAttribute('aria-label')`)) === 'Podziel się');
+  const face = JSON.parse(await S.ev(`JSON.stringify((()=>{const e=document.querySelector(${JSON.stringify(STAGE_BTN)}); const f=e.querySelector('.share-face'); return {text:e.textContent.trim(), svg:!!e.querySelector('svg'), px:parseFloat(getComputedStyle(f).fontSize), cut:f.scrollWidth>f.clientWidth}})())`));
+  check('it is the plain word „Zaproś” (no symbol), 16 px, not cut off', face.text === 'Zaproś' && !face.svg && face.px >= 16 && !face.cut, JSON.stringify(face));
   const cx = b.x + b.w / 2; const cy = b.y + b.h / 2;
   const hit = await S.ev(`[[-27,0],[0,-27],[0,27],[12,0]].every(([dx,dy])=>{const e=document.elementFromPoint(${cx}+dx, ${cy}+dy); return !!e && !!e.closest('[data-share-open]')})`);
   check('hit area at least 56 px (taps 27 px from the centre land on it)', hit === true);
@@ -117,9 +118,11 @@ try {
   await sleep(700);
   check('tap opens the sheet', await vis(S, '#share-modal'));
   const svg = await S.ev(`document.querySelector('#share-qr-box svg')?.outerHTML || ''`);
-  const link = await txt(S, '#share-link');
+  const link = await S.ev(`document.getElementById('share-qr-box').dataset.url`);
+  const sheetText = await S.ev(`document.querySelector('#share-modal .modal-sheet').innerText`);
+  check('sheet: „Zaproś”, one sentence, „Wyślij zaproszenie”; no address, no jargon', /^Zaproś/.test(sheetText.trim()) && /Pokaż ten kod drugiej osobie/.test(sheetText) && /Wyślij zaproszenie/.test(sheetText) && !/https?:|\/q\/|link|Podziel|Udostępnij|Kopiuj/i.test(sheetText), sheetText.replace(/\s+/g, ' '));
   let decoded = ''; try { decoded = decodeQrSvg(svg); } catch (e) { decoded = 'ERR ' + e.message; }
-  check('QR decodes (independent reader) to the personal /q/ link shown as text', decoded === link && new RegExp('^' + srv.base + '/q/[\\w-]{8,}$').test(decoded), decoded.replace(/\/q\/.*/, '/q/…'));
+  check('QR decodes (independent reader) to the personal /q/ invite', decoded === link && new RegExp('^' + srv.base + '/q/[\\w-]{8,}$').test(decoded), decoded.replace(/\/q\/.*/, '/q/…'));
   check('it is Ola’s own invite, not the one she joined with', decoded !== srv.base + '/q/' + rootProfile.qrToken);
   const qr = await box(S, '#share-qr-box');
   const qrStyle = JSON.parse(await S.ev(`JSON.stringify((()=>{const s=document.querySelector('#share-qr-box svg'); return {bg:getComputedStyle(document.getElementById('share-qr-box')).backgroundColor, rect:s.querySelector('rect').getAttribute('fill'), fg:s.querySelector('path').getAttribute('fill')}})())`));
@@ -136,14 +139,16 @@ try {
   check('singer sent nothing to the room', (await S.ev('window.__sent')).length === 0);
 
   // 3. copy, share, close
-  const cp = await box(S, '#btn-share-copy'); const sh = await box(S, '#btn-share-native');
-  check('„Kopiuj link” and „Udostępnij” under the QR, 56 px high', (await txt(S, '#btn-share-copy')) === 'Kopiuj link' && (await txt(S, '#btn-share-native')) === 'Udostępnij' && cp.h >= 56 && sh.h >= 56 && cp.y > qr.b, `${Math.round(cp.h)} / ${Math.round(sh.h)} px`);
-  await tap(S, '#btn-share-copy'); await sleep(400);
-  const toast = await S.ev(`(document.querySelector('.toast:not([hidden])')||{}).textContent||''`);
-  check('copy gives feedback at once', toast === 'Skopiowano link zaproszenia.' || toast === link, toast.replace(/\/q\/.*/, '/q/…'));
-  await tap(S, '#btn-share-native'); await sleep(200);
+  const sd = await box(S, '#btn-share-send');
+  check('one button „Wyślij zaproszenie” under the QR, 56 px high', (await txt(S, '#btn-share-send')) === 'Wyślij zaproszenie' && sd.h >= 56 && sd.y > qr.b && (await S.ev(`document.querySelectorAll('#share-modal .share-row button').length`)) === 1, `${Math.round(sd.h)} px`);
+  await tap(S, '#btn-share-send'); await sleep(200);
   const shared = await S.ev('window.__shared');
-  check('share hands the link to the phone’s share sheet', shared.length === 1 && shared[0].url === link);
+  check('it hands the invite to the phone’s own send sheet', shared.length === 1 && shared[0].url === link);
+  // a device without a send sheet (a laptop): the invitation is copied, with feedback at once
+  await S.ev(`Object.defineProperty(navigator, 'share', { value: undefined, configurable: true })`);
+  await tap(S, '#btn-share-send'); await sleep(400);
+  const toast = await S.ev(`(document.querySelector('.toast:not([hidden])')||{}).textContent||''`);
+  check('no send sheet: copied, with feedback at once', toast === 'Zaproszenie skopiowane. Wklej je w wiadomości.' || toast === link, toast.replace(/\/q\/.*/, '/q/…'));
   const x = await box(S, '#btn-close-share');
   await mouse(S, x.x + x.w / 2, x.y + x.h / 2); await sleep(300);
   check('✕ closes', !(await vis(S, '#share-modal')));
@@ -160,7 +165,7 @@ try {
   await shot(X, 'scanned-link-gate');
 
   // 5. the conductor has it too; the device-move link is still separate
-  check('conductor: share symbol next to the conductor buttons', (await vis(A, STAGE_BTN)) && (await vis(A, '#btn-audio-toggle')));
+  check('conductor: „Zaproś” next to the conductor buttons', (await vis(A, STAGE_BTN)) && (await vis(A, '#btn-audio-toggle')));
   await tap(A, STAGE_BTN); await sleep(600);
   check('conductor: sheet opens, song still playing', (await vis(A, '#share-modal')) && (await session()).state.isPlaying);
   await shot(A, 'conductor-sheet');
@@ -170,7 +175,7 @@ try {
   // 6. desktop singer
   const D = await page('desktop', { width: 1280, height: 800, mobile: false }); await join(D, 'Marek');
   for (let i = 0; i < 30 && !(await vis(D, STAGE_BTN)); i++) await sleep(200); // a new singer fades in from the waiting screen
-  check('desktop: symbol visible top-right', (await vis(D, STAGE_BTN)) && (await box(D, STAGE_BTN)).r > 1200);
+  check('desktop: „Zaproś” visible top-right', (await vis(D, STAGE_BTN)) && (await box(D, STAGE_BTN)).r > 1200);
   await tap(D, STAGE_BTN); await sleep(600);
   check('desktop: sheet with a QR', (await vis(D, '#share-modal')) && (await D.ev(`!!document.querySelector('#share-qr-box svg')`)));
   await shot(D, 'desktop-sheet');
@@ -181,7 +186,7 @@ try {
   await fetch(srv.base + '/api/admin/session', { method: 'POST', headers: { ...H, 'Content-Type': 'application/json' }, body: JSON.stringify({ startAt: future, endAt: new Date(Date.now() + 7200e3).toISOString() }) });
   await sleep(2500);
   check('waiting screen shown', await vis(S, '#wait-view'));
-  check('waiting screen: share symbol top-right', (await vis(S, WAIT_BTN)) && (await box(S, WAIT_BTN)).r > 330 && (await box(S, WAIT_BTN)).y < 70);
+  check('waiting screen: „Zaproś” top-right', (await vis(S, WAIT_BTN)) && (await box(S, WAIT_BTN)).r > 330 && (await box(S, WAIT_BTN)).y < 70);
   check('waiting screen: the device-move link is not shown (owner 16:18)', !(await vis(S, '#wait-view [data-move-app]')));
   await shot(S, 'waiting-screen');
   await tap(S, WAIT_BTN); await sleep(600);

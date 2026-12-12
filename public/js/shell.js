@@ -1419,7 +1419,7 @@ const DEFAULT_LABELS = {
   'brand.sub': 'śpiewniki na żywo',
 
   'gate.locked.title': 'Wstęp przez link zaproszenia',
-  'gate.locked.hint': 'Poproś kogoś z grupy, żeby pokazał Ci swój kod QR „Podziel się”, i zeskanuj go aparatem telefonu.',
+  'gate.locked.hint': 'Poproś kogoś z grupy, żeby stuknął „Zaproś” i pokazał Ci kod QR. Zeskanuj go aparatem telefonu.',
   'gate.locked.ios': 'Masz już Cantare w Safari? Otwórz je tam, stuknij Udostępnij i wybierz „Do ekranu początkowego” jeszcze raz.',
   'gate.name.title': 'Wejdź do śpiewnika',
   'gate.name.hint': 'Podaj swoje imię albo wejdź anonimowo.',
@@ -1493,11 +1493,11 @@ const DEFAULT_LABELS = {
   'stage.audio.off': 'Podkład wyciszony',
   'stage.kamerton.toast': '♪ Ton początkowy: {key}',
 
-  'share.open': 'Podziel się',
-  'share.title': 'Podziel się',
-  'share.copy': 'Kopiuj link',
-  'share.share': 'Udostępnij',
-  'share.copied': 'Skopiowano link zaproszenia.',
+  'share.open': 'Zaproś',
+  'share.title': 'Zaproś',
+  'share.hint': 'Pokaż ten kod drugiej osobie. Niech zeskanuje go aparatem telefonu.',
+  'share.send': 'Wyślij zaproszenie',
+  'share.copied': 'Zaproszenie skopiowane. Wklej je w wiadomości.',
 
   'roles.admin': 'Admin',
   'roles.conductor': 'Prowadzący',
@@ -2598,7 +2598,6 @@ const inviteModal = $('invite-modal');
 const shareModal = $('share-modal');
 const gateLockedIos = $('gate-locked-ios');
 const shareQrBox = $('share-qr-box');
-const shareLink = $('share-link');
 const shareOpenBtns = document.querySelectorAll('[data-share-open]');
 const btnCloseInvite = $('btn-close-invite');
 const inviteStatsLine = $('invite-stats-line');
@@ -4533,7 +4532,8 @@ const SHARE_QR_COLORS = { fg: '#000', bg: '#fff' };
 function openShare() {
   if (!memberProfile?.qrToken) return;
   const url = `${window.location.origin}/q/${memberProfile.qrToken}`;
-  shareLink.textContent = url;
+  shareUrl = url;
+  shareQrBox.dataset.url = url;
   shareModal.hidden = false;
   const draw = (m) => {
     shareQrBox.innerHTML = m.renderQrSvg(url, { ...SHARE_QR_COLORS, label: t('wait.qr.aria') });
@@ -4548,19 +4548,18 @@ function openShare() {
       .catch(() => {});
 }
 for (const b of shareOpenBtns) b.addEventListener('click', openShare);
-const btnShareNative = $('btn-share-native');
-btnShareNative.hidden = typeof navigator.share !== 'function';
-$('btn-share-copy').addEventListener('click', async () => {
-  const url = shareLink.textContent;
+let shareUrl = '';
+async function copyInvite() {
   try {
-    await navigator.clipboard.writeText(url);
+    await navigator.clipboard.writeText(shareUrl);
     showToast(t('share.copied'));
   } catch {
-    showToast(url);
+    showToast(shareUrl);
   }
-});
-btnShareNative.addEventListener('click', () => {
-  navigator.share({ title: t('brand.name'), url: shareLink.textContent }).catch(() => {});
+}
+$('btn-share-send').addEventListener('click', () => {
+  if (typeof navigator.share !== 'function') return copyInvite();
+  return navigator.share({ title: t('brand.name'), url: shareUrl }).catch((e) => (e?.name === 'AbortError' ? null : copyInvite()));
 });
 $('btn-close-share').addEventListener('click', () => {
   shareModal.hidden = true;

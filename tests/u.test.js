@@ -69,38 +69,45 @@ test('U2: v1 shell has no codes, no lobby, and no singer controls', () => {
     .replace(/<footer id="leader-dock"[\s\S]*?<\/footer>/, '');
   for (const m of hiddenBlocks.matchAll(/<(button|input|a)\b[^>]*>/g)) assert(/\bhidden\b/.test(m[0]), `visible control: ${m[0]}`);
   assert(!/color_check/.test(app), 'the client never sends color_check');
-  // Owner 14:24: the one singer control is „Podziel się” (U23); it too starts hidden, until the member has a QR token.
+  // Owner 14:24: the one singer control is „Zaproś” (U23; „Podziel się” before 0.17.12); it too starts hidden, until the member has a QR token.
   const singerButtons = [...hiddenBlocks.matchAll(/<button\b[^>]*>/g)].map((m) => m[0]).filter((b) => !b.includes('btn-open-songbook'));
   assert.equal(singerButtons.length, 1, singerButtons.join(' '));
-  assert.match(singerButtons[0], /data-share-open hidden data-l-aria="share\.open"/);
+  assert.match(singerButtons[0], /data-share-open hidden>/);
 });
 
-test('U23: „Podziel się” for every singer — top-right, 56 px hit area, sheet with QR, link, copy and share; song untouched', () => {
+test('U23: „Zaproś” for every singer — the plain word top-right, 56 px hit area, sheet with the QR code and „Wyślij zaproszenie”; song untouched', () => {
   const css = read('styles.css');
-  assert.equal(DEFAULT_LABELS['share.open'], 'Podziel się');
-  for (const k of ['share.title', 'share.copy', 'share.share', 'share.copied']) assert.ok(DEFAULT_LABELS[k], k);
+  // owner 12 Dec: the plain word, not the symbol; „wyświetl QR kod albo wyślij zaproszenie”; no jargon
+  assert.equal(DEFAULT_LABELS['share.open'], 'Zaproś');
+  assert.equal(DEFAULT_LABELS['share.title'], 'Zaproś');
+  assert.equal(DEFAULT_LABELS['share.send'], 'Wyślij zaproszenie');
+  for (const k of ['share.copy', 'share.share']) assert.equal(DEFAULT_LABELS[k], undefined, k);
+  for (const k of ['share.open', 'share.title', 'share.hint', 'share.send', 'share.copied', 'gate.locked.hint']) assert.doesNotMatch(DEFAULT_LABELS[k], /link|Podziel|Udostępnij|sesj|pok[oó]j/i, k);
+  assert.ok(!html.includes('share-icon') && !html.includes('Podziel się'), 'no share symbol, no old wording');
+  assert.equal((html.match(/<span class="icon-btn share-face" data-l="share\.open">Zaproś<\/span>/g) || []).length, 2);
   // on the stage (inside .header-right, outside the conductor-only block) and on the waiting screen
   const right = /<div class="header-right">[\s\S]*?<\/div>\s*<\/header>/.exec(html)[0];
   assert.match(right.replace(/<span class="header-right-conductor"[\s\S]*?<\/span>/, ''), /class="share-btn" data-share-open hidden/);
   assert.match(/<main id="wait-view"[\s\S]*?<\/main>/.exec(html)[0], /class="share-btn share-btn-wait" data-share-open hidden/);
   assert.equal((html.match(/data-share-open/g) || []).length, 2);
-  // 46 px box (header height unchanged) with a 56 px hit area
-  assert.match(css, /\.share-btn \{[^}]*width: 56px;\s*height: 56px;\s*margin: -13px -5px;/);
-  assert.match(css, /\.share-face \{\s*width: 46px;/);
+  // 46 px high box (header height unchanged) with a hit area at least 56 px each way
+  assert.match(css, /\.share-btn \{[^}]*min-width: 56px;\s*height: 56px;\s*margin: -13px -5px;/);
+  assert.match(css, /\.share-face \{[^}]*font-size: 1rem;/);
   assert.match(css, /\.share-backdrop \{\s*backdrop-filter: none;/, 'no blur over the running lyrics');
   assert.match(css, /\.qr-box-lg \{[^}]*background: #fff;/);
-  // the sheet: QR, link as text, copy, share (hidden where the phone has no share), ✕
+  // the sheet: the QR code, one sentence, one button, ✕ (no address as text)
   const sheet = /<div id="share-modal"[\s\S]*?<\/div>\s*<\/div>\s*<\/div>/.exec(html)[0];
-  for (const id of ['share-qr-box', 'share-link', 'btn-share-copy', 'btn-share-native', 'btn-close-share']) assert(sheet.includes(`id="${id}"`), id);
-  assert.match(sheet, /id="btn-share-native"[^>]*hidden/);
-  assert.equal((sheet.match(/<button\b/g) || []).length, 3);
+  for (const id of ['share-qr-box', 'btn-share-send', 'btn-close-share']) assert(sheet.includes(`id="${id}"`), id);
+  assert.equal((sheet.match(/<button\b/g) || []).length, 2);
+  assert.match(css, /\.share-row \.btn \{\s*min-height: 56px;/);
   // the personal /q/ link, black on white; opening never sends anything or touches the room state
   const open = /function openShare\(\) \{[\s\S]*?\n\}/.exec(app)[0];
   assert.match(open, /\/q\/\$\{memberProfile\.qrToken\}/);
   assert.doesNotMatch(open, /dispatchLeaderAction|sync\.|roomState|fetch\(/);
   assert.match(app, /SHARE_QR_COLORS = \{ fg: '#000', bg: '#fff' \}/);
   assert.match(app, /for \(const b of shareOpenBtns\) b\.hidden = !profile\.qrToken;/);
-  assert.match(app, /btnShareNative\.hidden = typeof navigator\.share !== 'function';/);
+  // „Wyślij zaproszenie”: the phone's send sheet, else the invitation is copied
+  assert.match(app, /if \(typeof navigator\.share !== 'function'\) return copyInvite\(\);/);
 });
 
 test('U5: service worker — content-stamped version, shell list exists on disk, live & admin paths bypassed', () => {

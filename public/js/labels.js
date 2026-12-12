@@ -6,7 +6,7 @@ export const DEFAULT_LABELS = {
   'brand.sub': 'śpiewniki na żywo',
 
   'gate.locked.title': 'Wstęp przez link zaproszenia',
-  'gate.locked.hint': 'Poproś kogoś z grupy, żeby pokazał Ci swój kod QR „Podziel się”, i zeskanuj go aparatem telefonu.',
+  'gate.locked.hint': 'Poproś kogoś z grupy, żeby stuknął „Zaproś” i pokazał Ci kod QR. Zeskanuj go aparatem telefonu.',
   'gate.locked.ios': 'Masz już Cantare w Safari? Otwórz je tam, stuknij Udostępnij i wybierz „Do ekranu początkowego” jeszcze raz.',
   'gate.name.title': 'Wejdź do śpiewnika',
   'gate.name.hint': 'Podaj swoje imię albo wejdź anonimowo.',
@@ -80,11 +80,11 @@ export const DEFAULT_LABELS = {
   'stage.audio.off': 'Podkład wyciszony',
   'stage.kamerton.toast': '♪ Ton początkowy: {key}',
 
-  'share.open': 'Podziel się',
-  'share.title': 'Podziel się',
-  'share.copy': 'Kopiuj link',
-  'share.share': 'Udostępnij',
-  'share.copied': 'Skopiowano link zaproszenia.',
+  'share.open': 'Zaproś',
+  'share.title': 'Zaproś',
+  'share.hint': 'Pokaż ten kod drugiej osobie. Niech zeskanuje go aparatem telefonu.',
+  'share.send': 'Wyślij zaproszenie',
+  'share.copied': 'Zaproszenie skopiowane. Wklej je w wiadomości.',
 
   'roles.admin': 'Admin',
   'roles.conductor': 'Prowadzący',

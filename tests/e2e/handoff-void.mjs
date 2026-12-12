@@ -68,7 +68,7 @@ try {
   await A.go(ot.path, 3500);
   const gates = await seen(A);
   const err = await A.ev(`document.getElementById('gate-error-text').textContent + ' | ' + document.querySelector('#gate-error .lobby-hint').textContent`);
-  check('used /c/ code: calm message at once, with how to join', gates.includes('gate-error') && /przekazania/.test(err) && /Podziel się/.test(err), err);
+  check('used /c/ code: calm message at once, with how to join', gates.includes('gate-error') && /przekazania/.test(err) && /„Zaproś”/.test(err), err);
   check('used /c/ code: the name form never appears', !gates.includes('gate-name'), JSON.stringify(gates));
   await A.shot('void-3b-used-code');
 

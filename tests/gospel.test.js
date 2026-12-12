@@ -165,7 +165,7 @@ test('gospel screen (client): no controls, CSS-only motion, clock-timed crossfad
   assert.match(fn, /const on = gospelPassages\.length > 0 && !waitView\.hidden && sessionJoined;/);
   // hidden on that screen: install, invite card, member name (and the device-move link is hidden everywhere)
   for (const sel of ['[data-install-btn]', '[data-install-ios]', '#wait-invite', '#wait-member']) assert.ok(css.includes(`#wait-view.gospel-on ${sel}`), sel);
-  assert.ok(!css.includes('#wait-view.gospel-on [data-share-open]'), '„Podziel się” stays');
+  assert.ok(!css.includes('#wait-view.gospel-on [data-share-open]'), '„Zaproś” stays');
   // the switch: a timer on the next schedule boundary, 300 ms out + 300 ms in, opacity only
   assert.match(app, /function armSwitchTimer\(\) \{[\s\S]*?\[schedule\.startAt, schedule\.endAt\]\.filter\(\(x\) => x && x > now\)/);
   assert.match(css, /#wait-view,\s*\.stage-view \{\s*transition: opacity 300ms linear;/);

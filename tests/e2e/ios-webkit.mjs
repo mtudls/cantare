@@ -54,7 +54,7 @@ try {
   // ---- 1. a visitor at the generic address: told in one sentence how to join ----
   const V = await ctx();
   await V.goto(srv.base + '/'); await sleep(1200);
-  check('generic address: the gate says how to join', (await vis(V, '#gate-locked')) && /Poproś kogoś z grupy, żeby pokazał Ci swój kod QR „Podziel się”/.test(await txt(V, '#gate-locked')), (await txt(V, '#gate-locked .lobby-hint')).trim());
+  check('generic address: the gate says how to join', (await vis(V, '#gate-locked')) && /Poproś kogoś z grupy, żeby stuknął „Zaproś” i pokazał Ci kod QR/.test(await txt(V, '#gate-locked')), (await txt(V, '#gate-locked .lobby-hint')).trim());
   check('generic address in Safari: no home-screen sentence', !(await vis(V, '#gate-locked-ios')));
   await shot(V, 'generic-visitor-gate');
 
@@ -78,11 +78,11 @@ try {
 
   // ---- 3. everything shared from Safari is personal ----
   await S.click('#stage-view [data-share-open]'); await sleep(600);
-  const link = await txt(S, '#share-link');
-  check('„Podziel się”: the link under the QR is her personal invite, without the claim', link === `${srv.base}/q/${olaQr}`, link.replace(/\/q\/.*/, '/q/…'));
-  await S.click('#btn-share-native'); await sleep(200);
+  const link = await S.evaluate(() => document.getElementById('share-qr-box').dataset.url);
+  check('„Zaproś”: the QR carries her personal invite, without the claim', link === `${srv.base}/q/${olaQr}`, link.replace(/\/q\/.*/, '/q/…'));
+  await S.click('#btn-share-send'); await sleep(200);
   const shared = await S.evaluate(() => window.__shared);
-  check('„Udostępnij” hands iOS exactly that link (not the page address, not the root)', shared.length === 1 && shared[0].url === link, JSON.stringify(shared).replace(/\/q\/[\w-]+/g, '/q/…'));
+  check('„Wyślij zaproszenie” hands iOS exactly that link (not the page address, not the root)', shared.length === 1 && shared[0].url === link, JSON.stringify(shared).replace(/\/q\/[\w-]+/g, '/q/…'));
   await shot(S, 'safari-share-sheet');
   await S.click('#btn-close-share');
   check('Safari’s own share sheet would share the page address: personal, never the root', /^\/q\//.test(await addr(S)));

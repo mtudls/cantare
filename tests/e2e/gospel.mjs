@@ -146,9 +146,9 @@ try {
   const steps = []; for (let i = 0; i < 12; i++) { steps.push(Math.round(await ty(S3))); await sleep(400); }
   const distinct = [...new Set(steps)];
   check('reduced motion / lite: it moves in steps of a line, not continuously', (await S3.ev(`document.getElementById('gospel-track').classList.contains('stepped')`)) && distinct.length >= 2 && distinct.length <= 4, distinct.join(' → '));
-  check('no buttons but „Podziel się”', (await visibleControls(S1)) === 'Podziel się', await visibleControls(S1));
+  check('no buttons but „Zaproś”', (await visibleControls(S1)) === 'Zaproś', await visibleControls(S1));
   await S1.ev(`(()=>{const e=new Event('beforeinstallprompt',{cancelable:true}); e.prompt=()=>{}; e.userChoice=Promise.resolve({}); window.dispatchEvent(e);})()`); await sleep(300);
-  check('„Zainstaluj” stays hidden here even when the browser offers it; no move link', (await visibleControls(S1)) === 'Podziel się', await visibleControls(S1));
+  check('„Zainstaluj” stays hidden here even when the browser offers it; no move link', (await visibleControls(S1)) === 'Zaproś', await visibleControls(S1));
   check('connection dot and people count stay', (await vis(S1, '#gospel-badge [data-hb-dot]')) && (await txt(S1, '#gospel-badge [data-people]')) === (await txt(S1, '#participant-count')) && Number(await txt(S1, '#gospel-badge [data-people]')) >= 4, await txt(S1, '#gospel-badge [data-people]'));
   check('one status line on top (today’s text)', (await txt(S1, '#wait-when')) === 'Kolędowanie zakończone. Dziękujemy za wspólny śpiew!' && (await vis(S1, '#wait-when')), await txt(S1, '#wait-when'));
   check('nothing wider than the screen', (await S1.ev('document.documentElement.scrollWidth')) <= 360);
@@ -163,9 +163,9 @@ try {
   await send('Emulation.setCPUThrottlingRate', { rate: 1 }, S1.sessionId);
   check('main thread under 2 % at 6× CPU while it scrolls', busy < 0.02, `${(busy * 100).toFixed(2)} %`);
 
-  // „Podziel się” still works over it
+  // „Zaproś” still works over it
   await tap(S1, '#wait-view [data-share-open]'); await sleep(600);
-  check('„Podziel się” opens the QR over the Gospel', (await vis(S1, '#share-modal')) && (await S1.ev(`!!document.querySelector('#share-qr-box svg')`)));
+  check('„Zaproś” opens the QR over the Gospel', (await vis(S1, '#share-modal')) && (await S1.ev(`!!document.querySelector('#share-qr-box svg')`)));
   await shot(S1, 'singer-gospel-share');
   await tap(S1, '#btn-close-share');
 

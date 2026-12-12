@@ -58,7 +58,7 @@
         <!-- Locked state -->
         <section id="gate-locked" class="lobby-card">
           <h2 data-l="gate.locked.title">Wstęp przez link zaproszenia</h2>
-          <p class="lobby-hint" data-l="gate.locked.hint">Poproś kogoś z grupy, żeby pokazał Ci swój kod QR „Podziel się”, i zeskanuj go aparatem telefonu.</p>
+          <p class="lobby-hint" data-l="gate.locked.hint">Poproś kogoś z grupy, żeby stuknął „Zaproś” i pokazał Ci kod QR. Zeskanuj go aparatem telefonu.</p>
           <p class="lobby-hint" id="gate-locked-ios" hidden data-l="gate.locked.ios">Masz już Cantare w Safari? Otwórz je tam, stuknij Udostępnij i wybierz „Do ekranu początkowego” jeszcze raz.</p>
         </section>
 
@@ -101,7 +101,7 @@
         <section id="gate-error" class="lobby-card" hidden>
           <h2 data-l="gate.error.title">Nie udało się wejść</h2>
           <p id="gate-error-text" class="lobby-error"></p>
-          <p class="lobby-hint" data-l="gate.locked.hint">Poproś kogoś z grupy, żeby pokazał Ci swój kod QR „Podziel się”, i zeskanuj go aparatem telefonu.</p>
+          <p class="lobby-hint" data-l="gate.locked.hint">Poproś kogoś z grupy, żeby stuknął „Zaproś” i pokazał Ci kod QR. Zeskanuj go aparatem telefonu.</p>
           <button type="button" id="btn-gate-home" class="btn btn-ghost" style="margin-top: 16px;" data-l="gate.error.back">Wróć</button>
         </section>
 
@@ -123,7 +123,7 @@
         <span class="hb-dot" data-hb-dot aria-hidden="true"></span>
         <span class="participant-pill" data-people>1</span>
       </div>
-      <button type="button" class="share-btn share-btn-wait" data-share-open hidden data-l-aria="share.open"><span class="icon-btn share-face"><svg class="share-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"/></svg></span></button>
+      <button type="button" class="share-btn share-btn-wait" data-share-open hidden><span class="icon-btn share-face" data-l="share.open">Zaproś</span></button>
       <div class="lobby-inner">
         <div class="announcement-banner" data-announcement-banner hidden role="status" aria-live="polite">
           <span class="announcement-star" aria-hidden="true">✦</span>
@@ -208,8 +208,8 @@
               <span id="audio-icon">🔇</span>
             </button>
           </span>
-          <!-- Everyone (U23, owner 14:24): „Podziel się” opens the personal invite QR; the song keeps running -->
-          <button type="button" class="share-btn" data-share-open hidden data-l-aria="share.open"><span class="icon-btn share-face"><svg class="share-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"/></svg></span></button>
+          <!-- Everyone (U23, owner 14:24; word „Zaproś” since 0.17.12): „Zaproś” opens the personal invite QR; the song keeps running -->
+          <button type="button" class="share-btn" data-share-open hidden><span class="icon-btn share-face" data-l="share.open">Zaproś</span></button>
         </div>
       </header>
 
@@ -422,18 +422,17 @@
       </div>
     </div>
 
-    <!-- ==================== SHARE SHEET (U23, every singer): personal invite QR + the link as text ==================== -->
+    <!-- ==================== „ZAPROŚ” SHEET (every singer): the personal invite as a QR code, or sent as a message ==================== -->
     <div id="share-modal" class="modal-backdrop share-backdrop" hidden>
       <div class="modal-sheet modal-center" role="dialog" aria-modal="true" aria-labelledby="share-heading">
         <div class="modal-header">
-          <h3 id="share-heading" data-l="share.title">Podziel się</h3>
+          <h3 id="share-heading" data-l="share.title">Zaproś</h3>
           <button type="button" id="btn-close-share" class="icon-btn share-close" data-l-aria="common.close">✕</button>
         </div>
         <div class="qr-box qr-box-lg" id="share-qr-box"></div>
-        <p class="share-link" id="share-link"></p>
+        <p class="share-sub" data-l="share.hint">Pokaż ten kod drugiej osobie. Niech zeskanuje go aparatem telefonu.</p>
         <div class="create-link-row share-row">
-          <button type="button" id="btn-share-copy" class="btn btn-primary btn-compact" data-l="share.copy">Kopiuj link</button>
-          <button type="button" id="btn-share-native" class="btn btn-ghost btn-compact" hidden data-l="share.share">Udostępnij</button>
+          <button type="button" id="btn-share-send" class="btn btn-primary" data-l="share.send">Wyślij zaproszenie</button>
         </div>
       </div>
     </div>
