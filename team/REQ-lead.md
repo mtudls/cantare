@@ -18,3 +18,11 @@ Anything the owner did not ask for: list it in the design as a question for the 
 ## Team
 GPT (wJ:p5) is NOT part of this task. opus, fable, neon only.
 Process: fable writes team/LEAD.md (short design, ≤120 lines, incl. open questions for the owner); opus and neon review it (append to LEAD.md: AGREE / OBJECT); coordinator relays owner questions; fable builds; opus + neon review in REVIEW-LOG; fable gates in GATE.md. Release 0.17.12 only with owner OK.
+
+## Coordinator note (not the owner's words; use as design guidance, flag anything that adds UI)
+- Split releases: **„Zaproś” alone as 0.17.12** (independent, small, ship first); **parallel kolędowania as 0.18.0**.
+- Admin still sees all kolędowania and can stop any. A leader of their own kolędowanie does NOT become admin (no PIN, OCR, label editing).
+- Singer lyric screen stays free of buttons except one discreet entry to "lead my own".
+- Followers of a kolędowanie = people the leader invites (personal, tree-rooted invite).
+- Sync budgets must still hold with several kolędowania at once, incl. the CDN cue per kolędowanie: benchmark it (bench/), do not argue.
+- Tests: e2e incl. old-phone and iPhone (ios-webkit) checks. Granular commits.
