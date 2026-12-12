@@ -343,3 +343,17 @@ test('U24: install pill — waiting screen and between songs only, out of the la
   assert.match(app, /localStorage\.setItem\(IOS_HINT_KEY, '1'\)/);
   assert.match(app, /ev\.prompt\(\);/);
 });
+
+test('DOMOWE review of 3932521: a polled session is never a home; home_ended clears it; „Zakończ” has the bounce guard and its own message', () => {
+  const app = read('js/app.js');
+  const server = fs.readFileSync(new URL('../server/index.js', import.meta.url), 'utf8');
+  assert.match(app, /home = msg\.viaCue \? null : msg\.home \|\| null;/);
+  assert.match(app, /msg\.type === 'home_ended'\) \{\s*home = null;\s*renderHome\(\);/);
+  assert.match(app, /msg\.type === 'home_out'\) \{[^}]*home = null;\s*if \(msg\.schedule\) schedule = \{ \.\.\.schedule, \.\.\.msg\.schedule \};/);
+  assert.match(app, /if \(holding\) \{\s*holding = false;\s*homeOutAt = Date\.now\(\);\s*forgetViewAsSinger\(\);/, 'the home’s controls go with it');
+  assert.match(app, /if \(homeEndArmed && Date\.now\(\) - homeEndArmed < 300\) return;/);
+  assert.match(app, /sync\.home\('home_end'\);/);
+  assert.equal((app.match(/sync\.home\('home_leave'\)/g) || []).length, 1, 'only the singer’s „Wróć” leaves');
+  assert.match(server, /leads: room\.leaderMemberId === ws\._memberId/);
+  assert.match(server, /sockets\.has\(liveRoom\.leaderWs\) && carolBegun\(liveRoom\.state\)/);
+});

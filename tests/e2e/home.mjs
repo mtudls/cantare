@@ -13,7 +13,7 @@ const KEY = 'smoke-key';
 const H = { 'x-admin-key': KEY };
 const JSONH = { ...H, 'Content-Type': 'application/json' };
 const PIN = '7310-smoke'; // a test value for this throwaway server only
-const srv = await startServer({ ADMIN_KEY: KEY, ADMIN_PIN: PIN, HOME_ASK_GAP_MS: '1' });
+const srv = await startServer({ ADMIN_KEY: KEY, ADMIN_PIN: PIN, HOME_ASK_GAP_MS: '1', CANTARE_ENABLE_CUE: '1' });
 const NAME = 'cantare-home-e2e';
 try { execSync(`docker rm -f ${NAME} 2>/dev/null`); } catch {}
 spawn('docker', ['run', '--rm', '--name', NAME, '--network', 'host', 'chromedp/headless-shell:stable', '--remote-debugging-port=9342'], { stdio: 'ignore' });
@@ -311,6 +311,49 @@ try {
   await tap(D, LINE); await sleep(300);
   check('laptop: the line and the sheet work', (await vis(D, '#btn-home-start')) && (await box(D, '#home-modal .modal-sheet')).b <= 800);
   await shot(D, 'laptop-sheet');
+
+  await tap(D, '#btn-close-home');
+
+  // ---- 15. review of 3932521 ----
+  // (neon 1) the leader's second device: the leader's sheet, never „Poproś” or a one-tap „Wróć” that ends it for all
+  const [janId, janTok] = [await J.ev(`localStorage.getItem('cantare_member_id_v1')`), await J.ev(`localStorage.getItem('carmen_member_token_v1')`)];
+  const J2 = await page('jan2');
+  await J2.go('/', 600);
+  await J2.ev(`localStorage.setItem('cantare_member_id_v1', ${JSON.stringify(janId)}); localStorage.setItem('carmen_member_token_v1', ${JSON.stringify(janTok)})`);
+  await J2.reload(3000);
+  await until(() => lineText(J2).then((x) => /prowadzisz/.test(x || '')));
+  check('Jan’s second device: no controls here, the line says he leads', (await follower(J2)) && (await lineText(J2)) === 'Kolędowanie domowe · prowadzisz' && (await J.leader()));
+  await tap(J2, LINE); await sleep(600);
+  check('its sheet is the leader’s: no „Poproś o prowadzenie”, no one-tap „Wróć”; „Zakończ” is there', (await vis(J2, '#btn-home-end')) && !(await vis(J2, '#btn-home-ask')) && !(await vis(J2, '#btn-home-leave')) && !(await vis(J2, '#btn-home-start')), await sheetText(J2, 'home-modal'));
+  await shot(J2, 'second-device-sheet');
+  // (note) a bounced touch is not the second tap: two clicks in the same instant only arm the button
+  await J2.ev(`(()=>{const b=document.getElementById('btn-home-end'); b.click(); b.click();})()`); await sleep(600);
+  check('two taps within 300 ms do not end it; the button asks once more', (await homes()).length === 1 && (await txt(J2, '#btn-home-end')) === 'Na pewno? Stuknij jeszcze raz' && (await J.leader()));
+  await tap(J2, '#btn-close-home');
+
+  // (opus 1) the shared conductor: the dock line is offered between carols only (a pause mid-song is mid-carol)
+  const lapId = await D.ev(`localStorage.getItem('cantare_member_id_v1')`);
+  await fetch(srv.base + '/api/admin/assign-conductor', { method: 'POST', headers: JSONH, body: JSON.stringify({ memberId: lapId }) });
+  check('the laptop conducts the shared kolędowanie', await until(() => D.leader(), 6000));
+  const DOCK = '#leader-dock [data-home-open]';
+  check('between carols its dock offers „Kolędowanie domowe”', await until(() => lineText(D, DOCK).then((x) => x === 'Kolędowanie domowe'), 4000));
+  await tap(D, '#btn-play-pause'); await sleep(9000);
+  check('while the carol plays: not offered', (await lineText(D, DOCK)) === null);
+  await tap(D, '#btn-play-pause'); await sleep(800);
+  const paused = (await live()).state;
+  check('paused mid-song: still not offered', !paused.isPlaying && paused.startBeat > 0 && (await lineText(D, DOCK)) === null, JSON.stringify([paused.isPlaying, paused.startBeat]));
+  await shot(D, 'shared-conductor-mid-carol');
+
+  // (neon 2) the shared kolędowanie switches to Orszak, then the kolędowanie domowe ends: nothing of it stays behind
+  await fetch(srv.base + '/api/admin/session', { method: 'POST', headers: JSONH, body: JSON.stringify({ syncMode: 'cue', leadMs: 3500 }) }); await sleep(1500);
+  check('Orszak for the shared one: Jan’s kolędowanie domowe goes on', (await live()).schedule.syncMode === 'cue' && (await J.leader()) && (await homes()).length === 1, JSON.stringify((await live()).schedule));
+  await fetch(srv.base + '/api/admin/home/end', { method: 'POST', headers: JSONH, body: JSON.stringify({ code: (await homes())[0].code }) }); await sleep(4000);
+  check('ended: Jan is a singer of the shared one, no leftover line', (await homes()).length === 0 && (await follower(J)) && (await lineText(J)) === null && (await bar(J)) === null, JSON.stringify([(await homes()).length, await follower(J), await lineText(J), await bar(J), await J.leader(), await toast(J), await vis(J, '#wait-view')]));
+  await tap(J, '#stage-view [data-share-open]'); await sleep(400);
+  st = await sheetText(J, 'share-modal');
+  check('his „Zaproś” no longer says „kolędowania domowego”', /Wyślij zaproszenie/.test(st) && !/domowego/.test(st), st);
+  await tap(J, '#btn-close-share');
+  await shot(J, 'after-end-in-orszak');
 
   check('no JS errors', errors.length === 0, errors.join(' | '));
 } catch (e) {

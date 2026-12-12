@@ -121,6 +121,7 @@ const handoffExpires = $('handoff-expires');
 const inviteModal = $('invite-modal');
 const shareModal = $('share-modal');
 const homeModal = $('home-modal');
+const homeLines = document.querySelectorAll('[data-home-open]'); // up here: renderInstall() reads it early
 const gateLockedIos = $('gate-locked-ios');
 const shareQrBox = $('share-qr-box');
 const shareOpenBtns = document.querySelectorAll('[data-share-open]');
@@ -219,6 +220,7 @@ try {
 }
 // Kolędowanie domowe (0.18.0): set while this member is in one ({ leaderName, leads }); null in the shared kolędowanie.
 let home = null;
+let homeOutAt = 0; // when this phone gave up a home's controls on leaving it
 let pendingHomeInvite = null; // a member opened someone's invite: after sign-in, land in that person's kolędowanie domowe
 const conducting = () => holding && !viewAsSinger;
 const ownerView = () => isOwner && !viewAsSinger;
@@ -868,7 +870,8 @@ function applySession(msg) {
   // first. Not on the first session of a page load: a holder who chose the participant view keeps it.
   if (wasHolding !== holding && (wasJoined || !holding)) forgetViewAsSinger();
   if (msg.schedule) schedule = { ...schedule, ...msg.schedule };
-  if (!msg.viaCue) home = msg.home || null;
+  // A session that arrives by polling (Orszak) is always the shared one: a kolędowanie domowe lives on the socket only.
+  home = msg.viaCue ? null : msg.home || null;
   if (!home || !home.leads) hideHomeAsk();
   if (typeof msg.participantCount === 'number') participantCount = msg.participantCount;
   leaderConnected = msg.leaderConnected !== false;
@@ -975,7 +978,9 @@ const sync = new SyncClient({
     if (!msg.viaCue && !joinPending) sync.stopCuePolling?.(); // the socket carries the state from here (not in cue mode: no WS session arrives there)
     const wasHome = home;
     const wasHolding = applySession(msg);
-    if (holding && !wasHolding) showToast(t(home ? (wasHome ? 'handoff.gotIt' : 'home.started') : 'handoff.gotIt'));
+    // a shared conductor back from their own kolędowanie domowe: the „…zakończone” line stays, no second toast over it
+    const backFromHome = !home && Date.now() - homeOutAt < 2000;
+    if (holding && !wasHolding && !backFromHome) showToast(t(home ? (wasHome ? 'handoff.gotIt' : 'home.started') : 'handoff.gotIt'));
     else if (!holding && wasHolding && home && wasHome) showToast(t('home.given'));
     if (!homeModal.hidden) renderHomeSheet();
   },
@@ -2277,7 +2282,6 @@ $('btn-close-share').addEventListener('click', () => {
 // offers follows the person's place: start one, or (in one) ask to lead / return to the shared kolędowanie, or
 // (leading one) hand the lead to a person here / end it. Joining is only through „Zaproś”. Nothing here touches
 // the song: the line floats above the dock between carols and is never in the layout. ----
-const homeLines = document.querySelectorAll('[data-home-open]');
 const homeOut = $('home-out');
 const homeIn = $('home-in');
 const homeLead = $('home-lead');
@@ -2296,7 +2300,7 @@ function renderHome() {
   for (const b of homeLines) {
     const own = b.classList.contains('home-line-dock') ? t('home.line') : text; // the conductor's dock: just the name
     if (b.textContent !== own) b.textContent = own;
-    setHidden(b, !shown);
+    if (!b.classList.contains('home-line-dock')) setHidden(b, !shown); // the dock's one: renderInstall (follows the carol)
   }
   renderInstall();
 }
@@ -2322,7 +2326,26 @@ function hideHomeAsk() {
   if (homeAskBar) homeAskBar.hidden = true;
 }
 function onHomeMessage(msg) {
-  if (msg.type === 'home_ended') {
+  if (msg.type === 'home_out') {
+    // Out of a kolędowanie domowe (it ended, or this person left): the shared schedule is back. In Orszak mode no
+    // session follows on the socket, so this is the only word the phone gets.
+    home = null;
+    if (msg.schedule) schedule = { ...schedule, ...msg.schedule };
+    // The home's controls go with it. Whoever conducts the shared kolędowanie gets them back from the session that
+    // follows on the socket; in Orszak mode none follows and this person is a singer.
+    if (holding) {
+      holding = false;
+      homeOutAt = Date.now();
+      forgetViewAsSinger();
+      setPlaylist(undefined);
+    }
+    hideHomeAsk();
+    renderHome();
+    if (!stageView.hidden) renderRoleChrome();
+    refreshView();
+  } else if (msg.type === 'home_ended') {
+    home = null;
+    renderHome();
     homeModal.hidden = true;
     hideHomeAsk();
     // ended by somebody else (the admin, or the leader stayed away): nobody is told „you ended it”
@@ -2379,6 +2402,7 @@ $('btn-home-leave').addEventListener('click', () => {
 });
 btnHomeEnd.addEventListener('click', () => {
   // Ending sends everyone back to the shared kolędowanie: a second tap within 3 s confirms.
+  if (homeEndArmed && Date.now() - homeEndArmed < 300) return; // a bounced touch on an old phone is not the second tap
   if (Date.now() - homeEndArmed > 3000) {
     homeEndArmed = Date.now();
     btnHomeEnd.textContent = t('home.end.confirm');
@@ -2387,7 +2411,7 @@ btnHomeEnd.addEventListener('click', () => {
     }, 3050);
     return;
   }
-  sync.home('home_leave');
+  sync.home('home_end');
   homeModal.hidden = true;
 });
 const answerHomeAsk = (yes) => {
@@ -2554,6 +2578,10 @@ function renderInstall() {
   // Between songs only: nothing playing or counting in, and in Dyrygent mode the carol not yet begun.
   const begun = roomState.mode === 'conductor' && (roomState.manualLineIndex > 0 || roomState.manualWordIndex >= 0);
   const between = !stageView.hidden && !isMidSong() && !begun;
+  // The conductor's dock line: not once the carol is begun (a pause mid-song and Dyrygent mode are mid-carol too;
+  // the server refuses the shared conductor then, so the line is not offered).
+  const pausedMid = !roomState.isPlaying && roomState.mode !== 'conductor' && roomState.startBeat > 0;
+  for (const b of homeLines) if (b.classList.contains('home-line-dock')) setHidden(b, !(between && !pausedMid && homeLineShown()));
   const pill = (canPrompt || iosHint) && !conducting();
   // The same floating box holds the „Kolędowanie domowe” line: between carols only, never in the layout.
   for (const el of stageInstallEls) setHidden(el, !(between && (pill || homeLineShown())));
