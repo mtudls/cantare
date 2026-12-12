@@ -557,6 +557,7 @@ export function createPackStore({ dataDir, seedFile = DEFAULT_SEED_FILE, gospelF
       onChanged?.(meta);
       return meta;
     },
+    publicSong(id) { return lastById.get(id); },
     listForAdmin,
     upsertCarol,
     deleteOrHideCarol,

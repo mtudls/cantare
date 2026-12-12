@@ -1,4 +1,5 @@
 import './env.js';
+import { adeste } from './adeste.js';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -1261,6 +1262,7 @@ const server = http.createServer((req, res) => {
   const urlObj = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
   const pathname = decodeURIComponent(urlObj.pathname);
 
+  if (pathname === '/api/adeste') return adeste(req, res, readJsonBody, packStore.publicSong);
   if (adminAuth.handle(req, res, urlObj)) return;
   if (packStore.handle(req, res, urlObj)) return;
 
@@ -1783,6 +1785,18 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  if (pathname === '/adeste/sw.js' || pathname === '/adeste/orszak/sw.js') {
+    const info = buildTracker.getInfo();
+    return serveStatic(req, res, path.join(PUBLIC_DIR, pathname), {
+      contentType: MIME_TYPES['.js'], cacheControl: 'no-cache', stamp: info.build,
+      transform: src => src.replace('__BUILD_STAMP__', info.stamp),
+    });
+  }
+  const adesteHome = pathname === '/' && ['adeste.art', 'www.adeste.art'].includes(urlObj.hostname);
+  if (adesteHome || pathname === '/adeste/' || pathname === '/adeste') {
+    res.writeHead(302, { Location: '/adeste/index.html', 'Cache-Control': 'no-store' });
+    return res.end();
+  }
   if (pathname === '/' || pathname === '/index.html') return serveIndex(req, res, urlObj);
 
   // Static file resolution with traversal protection
