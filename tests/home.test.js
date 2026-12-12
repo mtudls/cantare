@@ -133,7 +133,7 @@ test('home: start, isolation from the shared kolędowanie, invites lead into it,
     assert.equal(back.role, 'singer');
 
     // the leader ends it: everyone in it gets one notice and the shared kolędowanie
-    send(ala.ws, { type: 'home_leave' });
+    send(ala.ws, { type: 'home_end' });
     const ended = await ewa.ws.nextMsg((m) => m.type === 'home_ended');
     assert.deepEqual({ leaderName: ended.leaderName, why: ended.why, you: ended.you }, { leaderName: 'Ala', why: 'leader', you: false });
     assert.equal((await joined(ewa.ws)).home, undefined);
@@ -245,7 +245,7 @@ test('home: consent gives the lead; shared-kolędowanie tools refuse a person wh
     await jan.ws.nextMsg((m) => m.type === 'session_joined' && m.home);
     send(ola.ws, { type: 'home_join_invite', token: jan.qr });
     assert.equal((await ola.ws.nextMsg((m) => m.type === 'error')).code, 'HOME_LEADING');
-    send(jan.ws, { type: 'home_leave' });
+    send(jan.ws, { type: 'home_end' });
     await jan.ws.nextMsg((m) => m.type === 'home_ended');
 
     // a deploy: the kolędowanie domowe, its leader, its people and its song survive
@@ -309,12 +309,163 @@ test('home: the shared conductor can start one between carols and gets the share
     assert.ok(await quiet(ala.ws, (m) => m.type === 'baton'), 'no shared-kolędowanie baton message reaches the home');
     let live = await (await fetch(`${srv.base}/api/admin/session`, { headers: H })).json();
     assert.equal(live.holderConnected, false);
-    send(ala.ws, { type: 'home_leave' });
+    send(ala.ws, { type: 'home_end' });
     await ala.ws.nextMsg((m) => m.type === 'home_ended');
     const back = await ala.ws.nextMsg((m) => m.type === 'session_joined' && !m.home);
     assert.deepEqual([back.role, back.holder], ['owner', 'you']);
     live = await (await fetch(`${srv.base}/api/admin/session`, { headers: H })).json();
     assert.equal(live.holderConnected, true);
+  } finally {
+    await srv.stop();
+  }
+});
+
+// Review of 3932521 (neon 1, opus a): `leads` belongs to the person; only „Zakończ” (home_end) ends it; a declined
+// request is gone.
+test('home: the leader’s second device gets the leader’s sheet and cannot end it by leaving; a declined request cannot be accepted', async () => {
+  const srv = await startServer({ ADMIN_KEY: KEY, HOME_ASK_GAP_MS: '1' });
+  try {
+    const qr0 = await rootQr(srv);
+    const ala = await member(srv, qr0, 'Ala');
+    send(ala.ws, { type: 'home_start' });
+    assert.deepEqual((await ala.ws.nextMsg((m) => m.type === 'session_joined' && m.home)).home, { leaderName: 'Ala', leads: true });
+    const ola = await member(srv, ala.qr, 'Ola');
+    assert.deepEqual(ola.first.home, { leaderName: 'Ala', leads: false });
+
+    // the same person on a second device (an iPhone: Safari beside the installed app)
+    const ala2 = await srv.openWs();
+    send(ala2, { type: 'auth_member', memberToken: ala.memberToken });
+    const second = await ala2.nextMsg((m) => m.type === 'session_joined');
+    assert.deepEqual(second.home, { leaderName: 'Ala', leads: true }, 'it is told its person leads');
+    assert.deepEqual([second.role, second.holder], ['singer', 'other'], 'the controls stay on the first device');
+    send(ala2, { type: 'home_ask' });
+    assert.ok(await quiet(ala.ws, (m) => m.type === 'home_asked'), 'the leader does not ask themselves');
+    send(ala2, { type: 'home_leave' }); // what the singer's one-tap „Wróć” sends
+    assert.deepEqual((await ala2.nextMsg((m) => m.type === 'session_joined')).home, { leaderName: 'Ala', leads: true });
+    assert.ok(await quiet(ola.ws, (m) => m.type === 'home_ended'), 'leaving from the leader’s device ends nothing');
+    assert.equal((await adminHomes(srv)).length, 1);
+    send(ola.ws, { type: 'home_end' });
+    assert.ok(await quiet(ala.ws, (m) => m.type === 'home_ended'), 'a singer cannot end it');
+    assert.deepEqual((await ola.ws.nextMsg((m) => m.type === 'session_joined')).home, { leaderName: 'Ala', leads: false }, 'she is shown where she is');
+
+    // a declined request is closed: a later „Przekaż” for it does nothing
+    send(ola.ws, { type: 'home_ask' });
+    await ala.ws.nextMsg((m) => m.type === 'home_asked');
+    send(ala.ws, { type: 'home_answer', memberId: ola.id, yes: false });
+    await ola.ws.nextMsg((m) => m.type === 'home_ask_declined');
+    send(ala.ws, { type: 'home_answer', memberId: ola.id, yes: true });
+    assert.ok(await quiet(ola.ws, (m) => m.type === 'session_joined'), 'no hand-over from a declined request');
+    assert.equal((await adminHomes(srv))[0].leaderName, 'Ala');
+    // …and asking again right after „Nie teraz” within the gap is answered at once, without nagging the leader
+    const srvGap = await startServer({ ADMIN_KEY: KEY });
+    try {
+      const q = await rootQr(srvGap);
+      const a = await member(srvGap, q, 'Ala');
+      send(a.ws, { type: 'home_start' });
+      await a.ws.nextMsg((m) => m.type === 'session_joined' && m.home);
+      const o = await member(srvGap, a.qr, 'Ola');
+      send(o.ws, { type: 'home_ask' });
+      await a.ws.nextMsg((m) => m.type === 'home_asked');
+      send(a.ws, { type: 'home_answer', memberId: o.id, yes: false });
+      await o.ws.nextMsg((m) => m.type === 'home_ask_declined');
+      send(o.ws, { type: 'home_ask' });
+      await o.ws.nextMsg((m) => m.type === 'home_ask_declined');
+      assert.ok(await quiet(a.ws, (m) => m.type === 'home_asked'));
+    } finally {
+      await srvGap.stop();
+    }
+
+    // the second device hands over (the same person's consent), then the new leader ends it with home_end
+    send(ala2, { type: 'home_people' });
+    assert.deepEqual((await ala2.nextMsg((m) => m.type === 'home_people')).people.map((x) => x.name), ['Ola']);
+    send(ala2, { type: 'home_give', memberId: ola.id });
+    assert.deepEqual((await ola.ws.nextMsg((m) => m.type === 'session_joined' && m.holder === 'you')).home, { leaderName: 'Ola', leads: true });
+    assert.deepEqual((await ala2.nextMsg((m) => m.type === 'session_joined' && m.home && m.home.leaderName === 'Ola')).home, { leaderName: 'Ola', leads: false });
+    send(ola.ws, { type: 'home_end' });
+    assert.equal((await ala.ws.nextMsg((m) => m.type === 'home_ended')).why, 'leader');
+    assert.equal((await adminHomes(srv)).length, 0);
+  } finally {
+    await srv.stop();
+  }
+});
+
+// Review of 3932521 (opus 1): „mid-carol” is a begun carol, not only a playing one.
+test('home: the shared conductor is refused mid-carol in Dyrygent mode and when paused mid-song; the next carol frees them', async () => {
+  const srv = await startServer({ ADMIN_KEY: KEY });
+  try {
+    const qr0 = await rootQr(srv);
+    const ala = await member(srv, qr0, 'Ala');
+    const ola = await member(srv, qr0, 'Ola');
+    const pick = await fetch(`${srv.base}/api/admin/assign-conductor`, { method: 'POST', headers: { ...H, 'Content-Type': 'application/json' }, body: JSON.stringify({ memberId: ala.id }) });
+    assert.equal(pick.status, 200);
+    await ala.ws.nextMsg((m) => m.type === 'session_joined' && m.holder === 'you' && m.ownerToken);
+    await sleep(200);
+    const live = async () => (await fetch(`${srv.base}/api/admin/session`, { headers: H })).json();
+    const refused = async (why) => {
+      send(ala.ws, { type: 'home_start' });
+      const e = await ala.ws.nextMsg((m) => m.type === 'error');
+      assert.equal(e.code, 'HOME_BUSY', why);
+      assert.match(e.message, /dokończ albo wybierz następną/);
+      assert.equal((await live()).holderConnected, true, `${why}: the shared singers keep their conductor`);
+      assert.ok(!(await adminHomes(srv)).some((h) => h.leaderName === 'Ala'), `${why}: no kolędowanie domowe was started`);
+    };
+    // Dyrygent at line 3: never „playing”
+    send(ala.ws, { type: 'leader_action', action: 'conductor_step', lineIndex: 3, wordIndex: 1 });
+    await ola.ws.nextMsg((m) => m.type === 'state_sync' && m.state.manualLineIndex === 3);
+    assert.equal((await live()).state.isPlaying, false);
+    await refused('Dyrygent mid-carol');
+    // an invite into somebody's home is refused the same way
+    send(ola.ws, { type: 'home_start' });
+    await ola.ws.nextMsg((m) => m.type === 'session_joined' && m.home);
+    send(ala.ws, { type: 'home_join_invite', token: ola.qr });
+    assert.equal((await ala.ws.nextMsg((m) => m.type === 'error')).code, 'HOME_BUSY');
+    // „Z rytmem”, paused past the start
+    send(ala.ws, { type: 'leader_action', action: 'select_song', songId: 'lulajze-jezuniu' });
+    send(ala.ws, { type: 'leader_action', action: 'set_mode', mode: 'auto' });
+    send(ala.ws, { type: 'leader_action', action: 'seek', beat: 12 });
+    await sleep(300);
+    let st = (await live()).state;
+    assert.deepEqual([st.mode, st.isPlaying, st.startBeat], ['auto', false, 12]);
+    await refused('paused mid-song');
+    // the next carol, not begun: between carols
+    send(ala.ws, { type: 'leader_action', action: 'select_song', songId: 'cicha-noc' });
+    await sleep(300);
+    st = (await live()).state;
+    assert.deepEqual([st.isPlaying, st.startBeat, st.manualLineIndex, st.manualWordIndex], [false, 0, 0, -1]);
+    send(ala.ws, { type: 'home_start' });
+    assert.equal((await ala.ws.nextMsg((m) => m.type === 'session_joined' && m.home)).holder, 'you');
+  } finally {
+    await srv.stop();
+  }
+});
+
+// Review of 3932521 (neon 2): in Orszak mode nothing but `use_cue` follows, so leaving or ending must say so itself.
+test('home: out of a home while the shared kolędowanie is in Orszak mode — the phone is told, with the shared schedule', async () => {
+  const srv = await startServer({ ADMIN_KEY: KEY, CANTARE_ENABLE_CUE: '1' });
+  try {
+    const qr0 = await rootQr(srv);
+    const ala = await member(srv, qr0, 'Ala');
+    send(ala.ws, { type: 'home_start' });
+    const inHome = await ala.ws.nextMsg((m) => m.type === 'session_joined' && m.home);
+    assert.equal(inHome.schedule.syncMode, 'ws');
+    const ola = await member(srv, ala.qr, 'Ola');
+    const jan = await member(srv, ala.qr, 'Jan');
+    const sc = await fetch(`${srv.base}/api/admin/session`, { method: 'POST', headers: { ...H, 'Content-Type': 'application/json' }, body: JSON.stringify({ syncMode: 'cue', leadMs: 3500 }) });
+    assert.equal(sc.status, 200);
+    await sleep(200);
+    // a singer leaves by herself
+    send(ola.ws, { type: 'home_leave' });
+    const out = await ola.ws.nextMsg((m) => m.type === 'home_out');
+    assert.equal(out.schedule.syncMode, 'cue');
+    await ola.ws.nextMsg((m) => m.type === 'use_cue');
+    // the leader ends it: the other singer hears both
+    send(ala.ws, { type: 'home_end' });
+    await jan.ws.nextMsg((m) => m.type === 'home_ended');
+    assert.equal((await jan.ws.nextMsg((m) => m.type === 'home_out')).schedule.syncMode, 'cue');
+    await jan.ws.nextMsg((m) => m.type === 'use_cue');
+    // and a new one cannot be started there: said in plain words
+    send(jan.ws, { type: 'home_start' });
+    assert.equal((await jan.ws.nextMsg((m) => m.type === 'error')).code, 'HOME_OFF');
   } finally {
     await srv.stop();
   }

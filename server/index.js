@@ -417,6 +417,12 @@ rebuildCarolNumbers();
 // past its start, or Dyrygent begun): a pause is still mid-song. The change goes out at the next start from the top
 // (the beat back at or before 0, countdown included) or when another carol is chosen (packStore.release() after each
 // state change).
+/** A carol is begun: playing (count-in included), paused past its start, or Dyrygent past the first tap. */
+function carolBegun(s) {
+  if (!s) return false;
+  if (s.mode === 'conductor') return s.manualLineIndex > 0 || s.manualWordIndex >= 0;
+  return s.isPlaying || s.startBeat > 0;
+}
 packStore.setHold((id) => {
   const s = liveRoom.state;
   if (!s || s.songId !== id) return false;
@@ -833,14 +839,16 @@ const memberName = (id) => graph.findById(id)?.name || 'Anonim';
 const homeSockets = (room) => [room.leaderWs, ...room.followers].filter((w) => w && w.readyState === WS_OPEN);
 
 function sendHomeJoined(ws, room) {
-  const leads = room.leaderWs === ws;
+  const leads = room.leaderWs === ws; // the controls: one device
   const leaderOpen = Boolean(room.leaderWs && room.leaderWs.readyState === WS_OPEN);
   sendJson(ws, {
     type: 'session_joined',
     role: leads ? 'conductor' : 'singer',
     holder: leads ? 'you' : leaderOpen ? 'other' : 'none',
     ownerCanReclaim: false,
-    home: { leaderName: memberName(room.leaderMemberId), leads },
+    // `leads` is the person's, not the device's: the leader's other device (an iPhone's Safari beside the installed
+    // app) gets the leader's sheet, never „Poproś o prowadzenie” or a one-tap „Wróć” that would end it for everyone
+    home: { leaderName: memberName(room.leaderMemberId), leads: room.leaderMemberId === ws._memberId },
     state: room.state,
     seq: room.seq,
     playlist: leads ? playlistForConductor() : undefined, // Q3: the shared playlist; any carol from the songbook as well
@@ -881,6 +889,9 @@ function attachToHome(ws, room) {
 
 /** Back in the shared kolędowanie. An owner (or borrower) whose seat stayed empty meanwhile sits in it again. */
 function returnToShared(ws) {
+  // Said first, with the shared schedule: in Orszak mode no session follows on the socket (the phone is told to poll),
+  // so without this it would keep the home and the home's „always active, live connection” schedule.
+  sendJson(ws, { type: 'home_out', schedule: session.schedule() });
   const d = session.data;
   const mine = (ws._isOwner && d.holder === 'owner') || (d.holder === 'borrower' && d.holderMemberId === ws._memberId && !ws._isOwner);
   if (mine && !holderOpen() && !shouldMoveToCue(ws)) {
@@ -952,8 +963,9 @@ function homeRefusal(ws) {
   if (!ws._memberId) return { code: 'NOT_ADMITTED', message: 'Najpierw wejdź do kolędowania.' };
   if (session.isScaleMode()) return { code: 'HOME_OFF', message: 'Podczas Orszaku kolędowanie domowe jest wyłączone.' };
   const sockets = memberSockets.get(ws._memberId) || new Set();
-  if (liveRoom.leaderWs && sockets.has(liveRoom.leaderWs) && liveRoom.state.isPlaying) {
-    return { code: 'HOME_BUSY', message: 'Prowadzisz teraz kolędę we wspólnym kolędowaniu. Najpierw ją zatrzymaj.' };
+  // The shared conductor leaves only between carols: a pause mid-song and Dyrygent mode (never „playing”) are mid-carol.
+  if (liveRoom.leaderWs && sockets.has(liveRoom.leaderWs) && carolBegun(liveRoom.state)) {
+    return { code: 'HOME_BUSY', message: 'Prowadzisz teraz kolędę we wspólnym kolędowaniu. Najpierw ją dokończ albo wybierz następną.' };
   }
   const mine = homeOf(ws._memberId);
   if (mine && mine.leaderMemberId === ws._memberId && homeSockets(mine).some((w) => w._memberId !== ws._memberId)) {
@@ -1056,8 +1068,15 @@ function handleHomeMessage(ws, msg, now) {
   const leads = room.leaderMemberId === me;
 
   if (msg.type === 'home_leave') {
-    if (leads) endHome(room, 'leader');
+    // Only a singer leaves this way. The leader ends it with „Zakończ” (home_end, behind the second-tap confirm);
+    // a stray home_leave from any device of theirs changes nothing and shows that device where it is.
+    if (leads) sendHomeJoined(ws, room);
     else leaveHome(me, room);
+    return true;
+  }
+  if (msg.type === 'home_end') {
+    if (leads) endHome(room, 'leader');
+    else sendHomeJoined(ws, room);
     return true;
   }
   if (msg.type === 'home_people') {
@@ -1074,7 +1093,8 @@ function handleHomeMessage(ws, msg, now) {
     return true;
   }
   if (msg.type === 'home_give') {
-    if (!leads || room.leaderWs !== ws) return fail({ code: 'NOT_LEADER', message: 'Tylko prowadzący może przekazać prowadzenie.' }), true;
+    // any device of the leader may hand over: it is the same person's consent
+    if (!leads) return fail({ code: 'NOT_LEADER', message: 'Tylko prowadzący może przekazać prowadzenie.' }), true;
     if (typeof msg.memberId !== 'string' || msg.memberId === me || !transferHomeLead(room, msg.memberId)) {
       fail({ code: 'HOME_GONE', message: 'Tej osoby nie ma już w kolędowaniu domowym.' });
     }
@@ -1084,21 +1104,25 @@ function handleHomeMessage(ws, msg, now) {
     if (leads) return true;
     const leaderWs = room.leaderWs && room.leaderWs.readyState === WS_OPEN ? room.leaderWs : null;
     if (!leaderWs) return fail({ code: 'HOME_NO_LEADER', message: 'Prowadzący jest teraz niedostępny. Spróbuj za chwilę.' }), true;
-    if (now - (room.askedAt.get(me) || 0) < HOME_ASK_GAP) {
-      sendJson(ws, { type: 'home_ask_sent' }); // already asked: the leader has it on screen
+    const gaps = (room.askGapAt ||= new Map());
+    if (now - (gaps.get(me) || 0) < HOME_ASK_GAP) {
+      // asked a moment ago: still on the leader's screen, or just declined
+      sendJson(ws, { type: room.askedAt.has(me) ? 'home_ask_sent' : 'home_ask_declined' });
       return true;
     }
-    room.askedAt.set(me, now);
+    gaps.set(me, now);
+    room.askedAt.set(me, now); // open requests only: home_answer accepts nothing else
     sendJson(leaderWs, { type: 'home_asked', memberId: me, name: memberName(me) });
     sendJson(ws, { type: 'home_ask_sent' });
     return true;
   }
   if (msg.type === 'home_answer') {
     if (!leads || room.leaderWs !== ws || typeof msg.memberId !== 'string' || !room.askedAt.has(msg.memberId)) return true;
+    room.askedAt.delete(msg.memberId); // answered once: a declined request cannot be accepted later
     if (msg.yes === true) {
       if (!transferHomeLead(room, msg.memberId)) fail({ code: 'HOME_GONE', message: 'Tej osoby nie ma już w kolędowaniu domowym.' });
     } else {
-      room.askedAt.set(msg.memberId, now); // the gap starts again from the answer
+      (room.askGapAt ||= new Map()).set(msg.memberId, now); // the gap starts again from the answer
       sendToMember(msg.memberId, { type: 'home_ask_declined' });
     }
     return true;
