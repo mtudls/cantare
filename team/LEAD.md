@@ -90,3 +90,5 @@ Conclusions:
 Naming a kolędowanie; a public list of running ones to choose from; co-leaders; a per-K schedule or Gospel screen; per-K cue for a very large own kolędowanie; moving the admin's tree pick to other kolędowania.
 
 ## Reviews (append: AGREE / OBJECT, with reasons)
+
+- neon: AGREE — measured WS-only own kolędowania, separate `own.json`, no voids, and upfront §8 owner questions are right. Three L2/L3 guardrails: (1) for existing members scanning `/q/<qrToken>`, inspect it before `keepAddressPersonal()` rewrites the URL, and treat own token (`qrToken === myQrToken`) or same-K (`inviterK === myK`) as a silent no-op so iOS personal-address reloads never pop the join sheet; (2) the 15-min abandonment timer should treat an active „Przekaż” borrower socket as alive so a borrowed own kolędowanie is not ended mid-song; (3) enforce the socket cap on `own_join` as well as `own_start` against total open live sockets across all K.
