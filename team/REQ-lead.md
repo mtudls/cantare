@@ -45,3 +45,11 @@ His words (abridged, voice): "na pytania 1, 2 odpowiedzi intuicyjne [...] pozost
 - **„Poproś o prowadzenie”:** a participant asks, and the leader agrees with one tap. Nobody takes the controls without consent.
 - **Coordinator suggestion (not the owner's words), for Q9 when it is full:** a clear message and an automatic wait instead of „Spróbuj za chwilę”. Fable picks whichever is simpler and has no void.
 - No voids, no jargon. Release only with the owner's word. Include NOLINK.
+
+## Owner correction (12 Dec 01:53 UTC): BINDING
+His words: "kodów może nie być, ale generalnie chodzi o to, żeby to było super łatwe do dzielenia się [...] przez ekran [...] czy da się po prostu to zrobić inaczej niż przez kod QR".
+- **Do NOT build the 4–5 letter code.** Joining a kolędowanie domowe goes only through „Zaproś”:
+  - the QR code on the leader's screen, which others scan;
+  - „Wyślij zaproszenie”, the phone's own send sheet (SMS, WhatsApp, …).
+- Make this super easy: from a running kolędowanie domowe, „Zaproś” is one tap away for the leader.
+- Each participant's „Zaproś” also invites people into the same kolędowanie domowe.
