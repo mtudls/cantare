@@ -105,8 +105,12 @@ export function openWs(url) {
       new Promise((res, rej) => {
         const qIdx = queue.findIndex((m) => !pred || pred(m));
         if (qIdx >= 0) return res(queue.splice(qIdx, 1)[0]);
-        const t = setTimeout(() => rej(new Error('WS message timeout')), ms);
-        waiters.push({ pred, res, t });
+        const w = { pred, res, t: 0 };
+        w.t = setTimeout(() => {
+          waiters.splice(waiters.indexOf(w), 1); // a timed-out waiter must not swallow a later message
+          rej(new Error(`WS message timeout: ${String(pred).slice(0, 140)}`));
+        }, ms);
+        waiters.push(w);
       });
     ws.sendJson = (o) => ws.send(JSON.stringify(o));
     ws.addEventListener('open', () => resolve(ws));

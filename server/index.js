@@ -16,6 +16,7 @@ import { serveStatic } from './static.js';
 import { encodeCue } from './cue.js';
 import * as shed from './shed.js';
 import * as presence from './presence.js';
+import { createHomeStore, newHomeId, HOME_LEADER_AWAY_MS, HOME_IDLE_MS, HOME_ASK_GAP_MS } from './home.js';
 import { createMoveTickets, createInstallClaims, MOVE_TOKEN_RE } from './move.js';
 import {
   createBuildStampTracker,
@@ -303,6 +304,7 @@ function handleJoin(res, body) {
   const method = body.method === 'qr' ? 'qr' : 'link';
   const child = graph.admitChild(resolved.inviter.id, method, cleanName, isAnon, resolved.link, memberToken);
   if (!child) return sendHttpJson(res, 404, { ok: false, error: 'INVITE_INVALID' });
+  admitToInvitersHome(child.id, resolved.inviter.id);
 
   const inviter = graph.findById(resolved.inviter.id);
   sendToMember(resolved.inviter.id, {
@@ -595,7 +597,7 @@ function revokeAllConducting() {
   for (const w of exOwners) {
     if (w === prev || w.readyState !== WS_OPEN) continue;
     sendSessionJoined(w);
-    sendJson(w, { type: 'baton', ...batonView(w) });
+    if (!homeRoomOf(w)) sendJson(w, { type: 'baton', ...batonView(w) });
   }
 }
 
@@ -684,6 +686,7 @@ function applyBatonCredentials(ws, msg) {
   if (d.ownerToken && typeof msg.ownerToken === 'string' && msg.ownerToken === d.ownerToken) {
     ws._isOwner = true;
   }
+  if (ws._memberId && homeOf(ws._memberId)) return; // in a kolędowanie domowe: the shared seat waits (returnToShared)
   if (d.holder === 'borrower' && d.batonToken && msg.batonToken === d.batonToken) {
     if (!holderOpen()) takeBatonSeat(ws);
     return;
@@ -719,6 +722,8 @@ function adminSessionView() {
 }
 
 function sendSessionJoined(ws, extra = {}) {
+  const home = homeRoomOf(ws);
+  if (home) return sendHomeJoined(ws, home); // in a kolędowanie domowe: never the shared one's state
   sendJson(ws, {
     type: 'session_joined',
     ...extra,
@@ -758,6 +763,8 @@ function shouldMoveToCue(ws) {
 
 /** Admitted members land in the single kolędowanie automatically (no codes, D11). */
 function attachToSession(ws) {
+  const home = ws._memberId ? homeOf(ws._memberId) : null;
+  if (home) return attachToHome(ws, home); // reconnect, resync, another device of the same member
   if (shouldMoveToCue(ws)) {
     sendJson(ws, { type: 'use_cue', syncMode: session.data.syncMode, cue: '/cue.bin', hb: '/api/hb', serverTime: Date.now() });
     setTimeout(() => ws.close(1013), 50); // 1013 = try again later (on the poll path)
@@ -776,6 +783,326 @@ function attachToSession(ws) {
   // Presence goes to everyone only when the count changed: a resync (join_session on every
   // visibility return) must not fan out O(N) messages per phone.
   if (joined) broadcastPresence(liveRoom);
+}
+
+// ==================== KOLĘDOWANIE DOMOWE (0.18.0, team/LEAD.md; owner 12 Dec) ====================
+// Any member can lead their own kolędowanie beside the shared one. It is a room of its own in `rooms` (the per-room
+// plumbing: leader_action, broadcastToRoom, presence), so nothing in it reaches the shared kolędowanie or another
+// domowe. A member is in at most one (`memberHome`); every device of that member follows. People get in only
+// through „Zaproś”: an invite leads to the kolędowanie domowe its owner is in at that moment. No codes.
+/** @type {Map<string, string>} memberId -> room code */
+const memberHome = new Map();
+const homeRooms = () => [...rooms.values()].filter((r) => r.home);
+const homeStore = createHomeStore({ dataDir: DATA_DIR, list: homeRooms });
+const HOME_AWAY_MS = Number(process.env.HOME_LEADER_AWAY_MS) || HOME_LEADER_AWAY_MS;
+for (const h of homeStore.load()) {
+  if (!graph.findById(h.leaderMemberId) || rooms.has(h.code)) continue;
+  const room = {
+    code: h.code,
+    home: true,
+    leaderMemberId: h.leaderMemberId,
+    members: new Set(h.members.filter((id) => typeof id === 'string' && graph.findById(id))),
+    state: { ...createInitialState(), ...h.state },
+    seq: Number(h.seq) || 0,
+    createdAt: Number(h.createdAt) || Date.now(),
+    lastActivity: Date.now(), // a deploy must not end it: both clocks start again
+    leaderGoneAt: Date.now(),
+    leaderWs: null,
+    followers: new Set(),
+    askedAt: new Map(),
+  };
+  room.members.add(room.leaderMemberId);
+  rooms.set(room.code, room);
+  for (const id of room.members) memberHome.set(id, room.code);
+}
+
+function homeOf(memberId) {
+  const code = memberHome.get(memberId);
+  if (!code) return null;
+  const room = rooms.get(code);
+  if (room && room.home) return room;
+  memberHome.delete(memberId);
+  return null;
+}
+function homeRoomOf(ws) {
+  const room = ws._roomCode ? rooms.get(ws._roomCode) : null;
+  return room && room.home ? room : null;
+}
+const memberName = (id) => graph.findById(id)?.name || 'Anonim';
+const homeSockets = (room) => [room.leaderWs, ...room.followers].filter((w) => w && w.readyState === WS_OPEN);
+
+function sendHomeJoined(ws, room) {
+  const leads = room.leaderWs === ws;
+  const leaderOpen = Boolean(room.leaderWs && room.leaderWs.readyState === WS_OPEN);
+  sendJson(ws, {
+    type: 'session_joined',
+    role: leads ? 'conductor' : 'singer',
+    holder: leads ? 'you' : leaderOpen ? 'other' : 'none',
+    ownerCanReclaim: false,
+    home: { leaderName: memberName(room.leaderMemberId), leads },
+    state: room.state,
+    seq: room.seq,
+    playlist: leads ? playlistForConductor() : undefined, // Q3: the shared playlist; any carol from the songbook as well
+    // A kolędowanie domowe does not follow the shared schedule: it is active for as long as it exists.
+    schedule: { ...session.schedule(), startAt: null, endAt: null, live: true, syncMode: 'ws', effectiveLeadMs: session.data.leadMs },
+    participantCount: getParticipantCount(room),
+    leaderConnected: leaderOpen,
+    serverTime: Date.now(),
+  });
+}
+
+/** Put this socket in the member's kolędowanie domowe (idempotent: a resync sends the state and nothing else). */
+function attachToHome(ws, room) {
+  let changed = false;
+  if (ws._roomCode !== room.code) {
+    const heldShared = liveRoom.leaderWs === ws;
+    detachClientFromRoom(ws);
+    if (heldShared) broadcastAdminSession(); // the shared seat is empty until this person returns
+    ws._roomCode = room.code;
+    ws._role = 'follower';
+    room.followers.add(ws);
+    changed = true;
+  }
+  // The leader's device takes the seat when it is free (as in the shared kolędowanie: a second device sings along).
+  if (room.leaderMemberId === ws._memberId && room.leaderWs !== ws && !(room.leaderWs && room.leaderWs.readyState === WS_OPEN)) {
+    room.followers.delete(ws);
+    room.leaderWs = ws;
+    ws._role = 'leader';
+    room.leaderGoneAt = null;
+    changed = true;
+  }
+  sendHomeJoined(ws, room);
+  if (changed) {
+    broadcastPresence(room);
+    pushAdminHomes();
+  }
+}
+
+/** Back in the shared kolędowanie. An owner (or borrower) whose seat stayed empty meanwhile sits in it again. */
+function returnToShared(ws) {
+  const d = session.data;
+  const mine = (ws._isOwner && d.holder === 'owner') || (d.holder === 'borrower' && d.holderMemberId === ws._memberId && !ws._isOwner);
+  if (mine && !holderOpen() && !shouldMoveToCue(ws)) {
+    takeBatonSeat(ws);
+    sendSessionJoined(ws);
+    sendJson(ws, { type: 'baton', ...batonView(ws) });
+    broadcastPresence(liveRoom);
+    return;
+  }
+  attachToSession(ws);
+}
+
+function joinHome(memberId, room, already = null) {
+  memberHome.set(memberId, room.code);
+  room.members.add(memberId);
+  for (const w of [...(memberSockets.get(memberId) || [])]) if (w !== already && w.readyState === WS_OPEN) attachToHome(w, room);
+  homeStore.changed();
+  pushAdminHomes();
+}
+
+function leaveHome(memberId, room) {
+  room.members.delete(memberId);
+  room.askedAt.delete(memberId);
+  memberHome.delete(memberId);
+  for (const w of [...(memberSockets.get(memberId) || [])]) if (w.readyState === WS_OPEN) returnToShared(w);
+  homeStore.changed();
+  pushAdminHomes();
+}
+
+/** The leader ended it, the admin stopped it, or it was abandoned: everyone returns to the shared kolędowanie. */
+function endHome(room, why) {
+  const sockets = homeSockets(room);
+  const leaderName = memberName(room.leaderMemberId);
+  for (const id of room.members) memberHome.delete(id);
+  rooms.delete(room.code);
+  for (const w of sockets) {
+    sendJson(w, { type: 'home_ended', leaderName, why, you: w._memberId === room.leaderMemberId });
+    returnToShared(w);
+  }
+  homeStore.changed();
+  pushAdminHomes();
+}
+
+/** Leading moves to another person in the same kolędowanie domowe. The song, beat and seq stay. */
+function transferHomeLead(room, targetId) {
+  const next = [...room.followers].find((w) => w._memberId === targetId && w.readyState === WS_OPEN);
+  if (!next) return false;
+  const prev = room.leaderWs;
+  if (prev && prev !== next) {
+    room.followers.add(prev);
+    prev._role = 'follower';
+  }
+  room.followers.delete(next);
+  room.leaderWs = next;
+  next._role = 'leader';
+  room.leaderMemberId = targetId;
+  room.leaderGoneAt = null;
+  room.askedAt.clear();
+  room.lastActivity = Date.now();
+  for (const w of homeSockets(room)) sendHomeJoined(w, room); // everyone learns who leads now
+  broadcastPresence(room);
+  homeStore.changed();
+  pushAdminHomes();
+  return true;
+}
+
+/** Why this member cannot start or join a kolędowanie domowe right now (null = can). */
+function homeRefusal(ws) {
+  if (!ws._memberId) return { code: 'NOT_ADMITTED', message: 'Najpierw wejdź do kolędowania.' };
+  if (session.isScaleMode()) return { code: 'HOME_OFF', message: 'Podczas Orszaku kolędowanie domowe jest wyłączone.' };
+  const sockets = memberSockets.get(ws._memberId) || new Set();
+  if (liveRoom.leaderWs && sockets.has(liveRoom.leaderWs) && liveRoom.state.isPlaying) {
+    return { code: 'HOME_BUSY', message: 'Prowadzisz teraz kolędę we wspólnym kolędowaniu. Najpierw ją zatrzymaj.' };
+  }
+  const mine = homeOf(ws._memberId);
+  if (mine && mine.leaderMemberId === ws._memberId && homeSockets(mine).some((w) => w._memberId !== ws._memberId)) {
+    return { code: 'HOME_LEADING', message: 'Prowadzisz kolędowanie domowe. Najpierw je zakończ albo przekaż prowadzenie.' };
+  }
+  return null;
+}
+
+/** Leave whatever kolędowanie domowe the member is in (ending one they lead alone), before entering another. */
+function leaveCurrentHome(memberId) {
+  const cur = homeOf(memberId);
+  if (!cur) return;
+  if (cur.leaderMemberId === memberId) endHome(cur, 'left');
+  else leaveHome(memberId, cur);
+}
+
+/** A newcomer invited by someone who is in a kolędowanie domowe starts in it (the socket attaches right after). */
+function admitToInvitersHome(childId, inviterId) {
+  const room = homeOf(inviterId);
+  if (!room || session.isScaleMode()) return;
+  memberHome.set(childId, room.code);
+  room.members.add(childId);
+  homeStore.changed();
+}
+
+function adminHomesView() {
+  return homeRooms().map((r) => ({
+    code: r.code,
+    leaderName: memberName(r.leaderMemberId),
+    people: getParticipantCount(r),
+    songTitle: carolInfoById.get(r.state.songId)?.title || '',
+    playing: Boolean(r.state.isPlaying),
+  }));
+}
+function pushAdminHomes() {
+  if (!adminSockets.size) return;
+  const payload = { type: 'admin_homes', homes: adminHomesView() };
+  for (const w of adminSockets) sendJson(w, payload);
+}
+
+/** WS messages of kolędowanie domowe. @returns {boolean} handled */
+function handleHomeMessage(ws, msg, now) {
+  if (typeof msg.type !== 'string' || !msg.type.startsWith('home_')) return false;
+  const fail = (e) => sendJson(ws, { type: 'error', ...e });
+  if (!ws._memberId) {
+    fail({ code: 'NOT_ADMITTED', message: 'Najpierw wejdź do kolędowania.' });
+    return true;
+  }
+  const me = ws._memberId;
+  const room = homeOf(me);
+
+  if (msg.type === 'home_start') {
+    if (room && room.leaderMemberId === me) {
+      attachToHome(ws, room); // a second tap, a reload
+      return true;
+    }
+    const no = homeRefusal(ws);
+    if (no) return fail(no), true;
+    leaveCurrentHome(me);
+    const created = {
+      code: newHomeId((id) => rooms.has(id)),
+      home: true,
+      leaderMemberId: me,
+      members: new Set(),
+      state: createInitialState(),
+      seq: 0,
+      createdAt: now,
+      lastActivity: now,
+      leaderGoneAt: null,
+      leaderWs: null,
+      followers: new Set(),
+      askedAt: new Map(),
+    };
+    rooms.set(created.code, created);
+    memberHome.set(me, created.code);
+    created.members.add(me);
+    attachToHome(ws, created); // this device leads; the member's other devices follow
+    joinHome(me, created, ws);
+    return true;
+  }
+
+  // An existing member opened someone's invite: land in the kolędowanie domowe that person is in. Their own invite,
+  // an inviter who is in none, or the one they are already in: nothing happens (an iPhone reloads its own address).
+  if (msg.type === 'home_join_invite') {
+    const inviter = typeof msg.token === 'string' ? graph.resolveInviteToken(msg.token)?.inviter : null;
+    const target = inviter && inviter.id !== me ? homeOf(inviter.id) : null;
+    if (!target || target === room) return true;
+    const no = homeRefusal(ws);
+    if (no) return fail(no), true;
+    leaveCurrentHome(me);
+    joinHome(me, target);
+    sendJson(ws, { type: 'home_joined', leaderName: memberName(target.leaderMemberId) });
+    return true;
+  }
+
+  if (!room) {
+    attachToSession(ws); // it ended meanwhile: show where the person is now
+    return true;
+  }
+  const leads = room.leaderMemberId === me;
+
+  if (msg.type === 'home_leave') {
+    if (leads) endHome(room, 'leader');
+    else leaveHome(me, room);
+    return true;
+  }
+  if (msg.type === 'home_people') {
+    // For „Przekaż prowadzenie”: the people here now, by the name they entered. Only the leader gets it.
+    if (!leads) return true;
+    const seen = new Set([me]);
+    const people = [];
+    for (const w of homeSockets(room)) {
+      if (!w._memberId || seen.has(w._memberId)) continue;
+      seen.add(w._memberId);
+      people.push({ id: w._memberId, name: memberName(w._memberId) });
+    }
+    sendJson(ws, { type: 'home_people', people });
+    return true;
+  }
+  if (msg.type === 'home_give') {
+    if (!leads || room.leaderWs !== ws) return fail({ code: 'NOT_LEADER', message: 'Tylko prowadzący może przekazać prowadzenie.' }), true;
+    if (typeof msg.memberId !== 'string' || msg.memberId === me || !transferHomeLead(room, msg.memberId)) {
+      fail({ code: 'HOME_GONE', message: 'Tej osoby nie ma już w kolędowaniu domowym.' });
+    }
+    return true;
+  }
+  if (msg.type === 'home_ask') {
+    if (leads) return true;
+    const leaderWs = room.leaderWs && room.leaderWs.readyState === WS_OPEN ? room.leaderWs : null;
+    if (!leaderWs) return fail({ code: 'HOME_NO_LEADER', message: 'Prowadzący jest teraz niedostępny. Spróbuj za chwilę.' }), true;
+    if (now - (room.askedAt.get(me) || 0) < HOME_ASK_GAP_MS) {
+      sendJson(ws, { type: 'home_ask_sent' }); // already asked: the leader has it on screen
+      return true;
+    }
+    room.askedAt.set(me, now);
+    sendJson(leaderWs, { type: 'home_asked', memberId: me, name: memberName(me) });
+    sendJson(ws, { type: 'home_ask_sent' });
+    return true;
+  }
+  if (msg.type === 'home_answer') {
+    if (!leads || room.leaderWs !== ws || typeof msg.memberId !== 'string' || !room.askedAt.has(msg.memberId)) return true;
+    if (msg.yes === true) {
+      if (!transferHomeLead(room, msg.memberId)) fail({ code: 'HOME_GONE', message: 'Tej osoby nie ma już w kolędowaniu domowym.' });
+    } else {
+      room.askedAt.set(msg.memberId, now); // the gap starts again from the answer
+      sendToMember(msg.memberId, { type: 'home_ask_declined' });
+    }
+    return true;
+  }
+  return true;
 }
 
 const ICON_SIZES = [48, 72, 96, 128, 144, 180, 192, 256, 384, 512];
@@ -1149,6 +1476,18 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  if (pathname === '/api/admin/home/end' && req.method === 'POST') {
+    if (!isAdminAuthorized(req, urlObj)) return sendHttpJson(res, 401, { ok: false, error: 'UNAUTHORIZED' });
+    readJsonBody(req, 1024)
+      .catch(() => null)
+      .then((body) => {
+        const room = typeof body?.code === 'string' ? rooms.get(body.code) : null;
+        if (room && room.home) endHome(room, 'admin');
+        sendHttpJson(res, 200, { ok: true, homes: adminHomesView() }); // already gone = done
+      });
+    return;
+  }
+
   if (pathname === '/api/admin/owner-ticket' && req.method === 'POST') {
     if (!isAdminAuthorized(req, urlObj)) return sendHttpJson(res, 401, { ok: false, error: 'UNAUTHORIZED' });
     const root = graph.getRoot();
@@ -1207,6 +1546,9 @@ const server = http.createServer((req, res) => {
         if (!memberId || !graph.findById(memberId)) return sendHttpJson(res, 404, { ok: false, error: 'UNKNOWN_MEMBER' });
         const target = liveSocketOf(memberId);
         if (!target) return sendHttpJson(res, 409, { ok: false, error: 'OFFLINE' });
+        if (homeOf(memberId)) {
+          return sendHttpJson(res, 409, { ok: false, error: 'IN_HOME', message: `${memberName(memberId)} jest teraz w kolędowaniu domowym.` });
+        }
         revokeAllConducting();
         giveOwnership(target);
         sendHttpJson(res, 200, { ok: true, ...adminSessionView() });
@@ -1574,6 +1916,7 @@ wss.on('connection', (ws) => {
       });
       sendJson(ws, { type: 'admin_session', ...adminSessionView() }); // G8: the tree marks who conducts from the first frame
       sendJson(ws, { type: 'admin_playlist', ...playlistForAdmin() });
+      sendJson(ws, { type: 'admin_homes', homes: adminHomesView() });
       return;
     }
 
@@ -1670,6 +2013,7 @@ wss.on('connection', (ws) => {
       const method = msg.method === 'qr' ? 'qr' : 'link';
       const child = graph.admitChild(resolved.inviter.id, method, cleanName, isAnon, resolved.link);
       bindMemberSocket(ws, child.id);
+      admitToInvitersHome(child.id, resolved.inviter.id);
 
       const activeRoomCode = SESSION_CODE;
       sendJson(ws, {
@@ -1695,6 +2039,8 @@ wss.on('connection', (ws) => {
     }
 
     // ==================== CAROL ROOM SYNC ====================
+    if (handleHomeMessage(ws, msg, now)) return;
+
     if (msg.type === 'handoff_create') {
       if (!ws._isOwner || !ws._memberId) {
         sendJson(ws, { type: 'error', code: 'NOT_OWNER', message: 'Tylko prowadzący może przekazać prowadzenie.' });
@@ -1708,6 +2054,11 @@ wss.on('connection', (ws) => {
     if (msg.type === 'handoff_claim') {
       if (!ws._memberId) {
         sendJson(ws, { type: 'error', code: 'NOT_ADMITTED', message: 'Najpierw wejdź do kolędowania.' });
+        return;
+      }
+      if (homeOf(ws._memberId)) {
+        // LEAD §3: never told „you conduct” without the controls. The code stays valid; the person stays where they are.
+        sendJson(ws, { type: 'error', code: 'IN_HOME', message: 'Jesteś w kolędowaniu domowym. Najpierw wróć do wspólnego kolędowania.' });
         return;
       }
       const t = tickets.consume(msg.ticket);
@@ -1875,7 +2226,7 @@ wss.on('connection', (ws) => {
       const s = room.state;
       const action = msg.action;
       // Schedule-ahead (D2): the session uses the admin lead time for play, kamerton and colour check.
-      const sessionLeadMs = room.isSession ? effectiveLeadMs() : 0;
+      const sessionLeadMs = room.isSession ? effectiveLeadMs() : room.home ? session.data.leadMs : 0;
       // Live Dyrygent taps are push-only, for small groups: in full cue mode the conductor schedules.
       if (room.isSession && session.data.syncMode === 'cue' && (action === 'conductor_step' || (action === 'set_mode' && msg.mode === 'conductor'))) {
         sendJson(ws, {
@@ -1909,7 +2260,7 @@ wss.on('connection', (ws) => {
           s.startBeat = fromBeat;
           // Countdown (owner 09 Dec 12:41): a start from the top puts the first word exactly one lead after the
           // press, so the count-in beats sit inside the lead and the 3-2-1 (whole seconds) fits a lead >= 3 s.
-          const countInMs = room.isSession && fromBeat < 0 ? (-fromBeat * 60000) / (s.bpm * s.tempoScale) : 0;
+          const countInMs = (room.isSession || room.home) && fromBeat < 0 ? (-fromBeat * 60000) / (s.bpm * s.tempoScale) : 0;
           s.startedAtServerMs = Math.round(now + Math.max(leadInMs, sessionLeadMs) - countInMs);
           break;
         }
@@ -1989,7 +2340,11 @@ wss.on('connection', (ws) => {
           return;
       }
 
-      const seq = room.isSession ? session.changed() : undefined;
+      const seq = room.isSession ? session.changed() : room.home ? (room.seq = (room.seq + 1) >>> 0) : undefined;
+      if (room.home) {
+        homeStore.changed();
+        if (action === 'select_song' || action === 'play' || action === 'pause') pushAdminHomes();
+      }
       broadcastToRoom(room, {
         type: 'state_sync',
         state: s,
@@ -2003,7 +2358,16 @@ wss.on('connection', (ws) => {
 
   ws.on('close', () => {
     const wasHolder = liveRoom.leaderWs === ws;
+    const home = homeRoomOf(ws);
+    const ledHome = Boolean(home && home.leaderWs === ws);
     detachClientFromRoom(ws);
+    if (ledHome) {
+      // Another device of the leader that is here takes the seat; otherwise the 15-minute clock starts.
+      const other = [...home.followers].find((w) => w._memberId === home.leaderMemberId && w.readyState === WS_OPEN);
+      if (other) attachToHome(other, home);
+      else home.leaderGoneAt = Date.now();
+    }
+    if (home) pushAdminHomes();
     if (wasHolder) {
       for (const w of sessionSockets()) if (w._isOwner) sendJson(w, { type: 'baton', ...batonView(w) });
       broadcastAdminSession();
@@ -2032,11 +2396,16 @@ const heartbeatInterval = setInterval(() => {
 
   const now = Date.now();
   for (const [code, room] of rooms.entries()) {
+    if (room.home) {
+      // Abandoned (the leader's phone gone 15 min) or idle for hours: everyone returns to the shared kolędowanie.
+      if ((room.leaderGoneAt && now - room.leaderGoneAt > HOME_AWAY_MS) || now - room.lastActivity > HOME_IDLE_MS) endHome(room, 'away');
+      continue;
+    }
     if (!room.isSession && getParticipantCount(room) === 0 && now - room.lastActivity > ROOM_TTL_MS) {
       rooms.delete(code);
     }
   }
-}, 25000);
+}, Number(process.env.HEARTBEAT_MS) || 25000);
 
 wss.on('close', () => {
   clearInterval(heartbeatInterval);
@@ -2045,6 +2414,7 @@ wss.on('close', () => {
 for (const sig of ['SIGTERM', 'SIGINT']) {
   process.on(sig, () => {
     session.saveSync();
+    homeStore.saveSync();
     graph.shutdown();
     process.exit(0);
   });
