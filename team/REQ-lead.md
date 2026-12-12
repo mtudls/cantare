@@ -26,3 +26,22 @@ Process: fable writes team/LEAD.md (short design, ≤120 lines, incl. open quest
 - Followers of a kolędowanie = people the leader invites (personal, tree-rooted invite).
 - Sync budgets must still hold with several kolędowania at once, incl. the CDN cue per kolędowanie: benchmark it (bench/), do not argue.
 - Tests: e2e incl. old-phone and iPhone (ios-webkit) checks. Granular commits.
+
+## Owner answers (12 Dec 01:50 UTC): BINDING, these replace LEAD.md §8 where they differ
+His words (abridged, voice): "na pytania 1, 2 odpowiedzi intuicyjne [...] pozostałe to już chyba są jakieś takie bardziej skomplikowane case'y. [...] chcemy, żeby już teraz dzisiaj można było zacząć z tego korzystać [...] żeby to było proste [...] żeby jakaś obca osoba z zewnątrz [...] nieproszona, żeby łatwo tego nie mogła zrobić [...] przekazanie przez cztero- czy pięcioliterowy kod to jest wystarczające. Albo przez wysłanie uczestnikom zaproszenia [...] niech to nie oznacza instalowanie aplikacji od nowa, tylko znalezienie się na tym samym kolędowaniu. [...] możliwość przekazania w dwóch kliknięciach prowadzenia komuś innemu i możliwość poproszenia o przekazanie prowadzenia na takim kolędowaniu domowym. Niech to się nazywa kolędowanie domowe."
+
+- **Name:** „kolędowanie domowe”, everywhere in the UI.
+- **Q1, Q2:** use the proposed defaults:
+  - one line of text on the waiting and Gospel screens and between carols;
+  - it can be started before the shared kolędowanie.
+- **Goal: usable TODAY by people who already installed the app. Simple first.**
+  - Q3–Q9: take the simplest safe proposed default.
+  - Build nothing beyond what the owner listed, and add no extra screens.
+- **Joining, two ways:**
+  - (a) A short code of 4–5 letters that the leader shows and others type in. It is valid only while that kolędowanie domowe runs. Avoid letters that are easy to confuse. Rate-limit wrong guesses so an uninvited stranger can't easily get in. This code applies to kolędowanie domowe only; it replaces the old "no session codes" rule there and nowhere else.
+  - (b) „Zaproś” / „Wyślij zaproszenie” (the existing invite flow).
+  - Joining never means reinstalling: an installed app lands in the same kolędowanie domowe.
+- **Handing over leading** to another person in the same kolędowanie domowe takes two taps.
+- **„Poproś o prowadzenie”:** a participant asks, and the leader agrees with one tap. Nobody takes the controls without consent.
+- **Coordinator suggestion (not the owner's words), for Q9 when it is full:** a clear message and an automatic wait instead of „Spróbuj za chwilę”. Fable picks whichever is simpler and has no void.
+- No voids, no jargon. Release only with the owner's word. Include NOLINK.
