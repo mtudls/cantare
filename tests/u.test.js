@@ -82,7 +82,7 @@ test('U23: „Zaproś” for every singer — the plain word top-right, 56 px hi
   assert.equal(DEFAULT_LABELS['share.title'], 'Zaproś');
   assert.equal(DEFAULT_LABELS['share.send'], 'Wyślij zaproszenie');
   for (const k of ['share.copy', 'share.share']) assert.equal(DEFAULT_LABELS[k], undefined, k);
-  for (const k of ['share.open', 'share.title', 'share.hint', 'share.send', 'share.copied', 'gate.locked.hint']) assert.doesNotMatch(DEFAULT_LABELS[k], /link|Podziel|Udostępnij|sesj|pok[oó]j/i, k);
+  for (const k of ['share.open', 'share.title', 'share.hint', 'share.send', 'share.copied', 'gate.locked.title', 'gate.locked.hint']) assert.doesNotMatch(DEFAULT_LABELS[k], /link|Podziel|Udostępnij|sesj|pok[oó]j/i, k);
   assert.ok(!html.includes('share-icon') && !html.includes('Podziel się'), 'no share symbol, no old wording');
   assert.equal((html.match(/<span class="icon-btn share-face" data-l="share\.open">Zaproś<\/span>/g) || []).length, 2);
   // on the stage (inside .header-right, outside the conductor-only block) and on the waiting screen

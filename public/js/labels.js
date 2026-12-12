@@ -5,7 +5,7 @@ export const DEFAULT_LABELS = {
   'brand.name': 'Cantare',
   'brand.sub': 'śpiewniki na żywo',
 
-  'gate.locked.title': 'Wstęp przez link zaproszenia',
+  'gate.locked.title': 'Wstęp przez zaproszenie',
   'gate.locked.hint': 'Poproś kogoś z grupy, żeby stuknął „Zaproś” i pokazał Ci kod QR. Zeskanuj go aparatem telefonu.',
   'gate.locked.ios': 'Masz już Cantare w Safari? Otwórz je tam, stuknij Udostępnij i wybierz „Do ekranu początkowego” jeszcze raz.',
   'gate.name.title': 'Wejdź do śpiewnika',
