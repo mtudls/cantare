@@ -701,3 +701,16 @@ Known limits, not built:
 - Off in Orszak / Mieszany (`HOME_OFF`); the line is hidden there.
 - Phones still on an older app version cannot start one until they update; they can be invited.
 - The working tree also holds another team's Adeste changes (`public/sw.js`, `server/index.js`, `server/pack.js`, `public/adeste/`): NOT in these commits, not reviewed here.
+
+## domowe NOT OK 3932521 (opus)
+Clean export of `3932521`: `npm test` 133/133, bundle fresh, `home.mjs` 67/67 (own container, port 9381), `ios-webkit.mjs` 36/36 (Playwright WebKit image). Points 1, 2 and 4 hold in the code; I agree with neon's two defects.
+
+1. **Point 3 broken: the shared conductor can leave mid-carol.**
+   - `homeRefusal()` refuses (`HOME_BUSY`) only while `liveRoom.state.isPlaying`.
+   - Dyrygent mode always has `isPlaying = false` (`conductor_step`), and so does a pause mid-song. The conductor's dock shows the „Kolędowanie domowe” line whenever `homeLineShown()`, i.e. also mid-carol.
+   - **Reproduced** (unit probe on the clean export): the shared conductor in Dyrygent at line 3 sends `home_start`, a home starts, and `/api/admin/session` shows `holderConnected: false` with `manualLineIndex: 3`. The shared singers are stuck mid-carol with no conductor.
+   - That contradicts LEAD §0 („mid-carol it is refused”). `home.test.js` also treats „paused” as „between carols”.
+   - **Fix:** refuse when the carol is begun, using the predicate of the Q-P1 hold: playing; or paused with `startBeat > 0`; or `mode === 'conductor'` with `manualLineIndex > 0 || manualWordIndex >= 0`. On the client, hide the dock line under the same condition (`isMidSong() || begun`). Add Dyrygent and paused-mid-song cases to `home.test.js`.
+- Notes, not blocking:
+  - (a) `home_answer` also accepts a request the leader already declined (`askedAt` is kept). Delete the entry on „Nie teraz” instead of re-stamping it, and keep the 30 s gap in a separate map.
+  - (b) I agree with neon's non-blocking 300 ms guard on `btnHomeEnd`.
