@@ -479,3 +479,23 @@ Owner 16:34: „Niech na każdym ekranie będzie (w intuicyjnym miejscu) imię k
 - Known, not blocking: the conductor's invite-links sheet still says „link” (not part of this request); labels `share.copy` / `share.share` are gone, so a saved admin edit of them is ignored; real iPhone send sheet not verifiable here (as in pass 15).
 
 **RELEASE 0.17.12: GO 0f18241**
+
+## Pass 24 — 0.18.0 „kolędowanie domowe” (2026-12-12)
+- 0.18.0 = 0.17.12 + NOLINK (24eca75) + DOMOWE D1–D4 (5574ebd, 3932521, a46f5a7, d7b3940). Owner's binding text: last sections of `team/REQ-lead.md`; what was built: `team/LEAD.md` §0.
+- Against the request: name „kolędowanie domowe”; no code of any kind; joining only through „Zaproś” („Wyślij zaproszenie” first, „Pokaż kod QR” on request, in the shared kolędowanie too); hand-over in two taps; „Poproś o prowadzenie” with the leader's one-tap consent; one line of text on the waiting / Gospel screen and between carols, no new screen. Nothing unrequested found. The /admin list with „Zakończ” is the Q3–Q9 default.
+- Reviews: first round NOT OK from both (second device could end it with one tap; stale home in Orszak mode; shared conductor could leave mid-carol). Fixed in D3/D4. "domowe OK d7b3940" from neon and from opus; opus probed Dyrygent and paused mid-song itself.
+- My verification, clean export identical to `git archive d7b3940`, each run alone (host load 60–75):
+  - `npm test` 137/137, bundle fresh.
+  - `home.mjs` 77/77 (360×640, slow 320×568, laptop, /admin on a phone, second device, Orszak end); `ios-webkit.mjs` 36/36 in Playwright WebKit.
+  - roles 42, share 35, gospel 37, admin-takeover 36, admin175 43, playlist 36, photo 28, install 23, takeover 21, transfer 18, features 16, reconnect 12, countdown 11, join 9, handoff-void 5, pack, flow, autoupdate: all pass.
+  - Earlier, in an 8-way parallel run of 3932521, pack, transfer and reconnect failed and passed alone; not explained beyond load.
+- Screenshots looked at: `home-01…21` (all), plus Safari `ios-10`, `ios-11` from the 3932521 run.
+- Reconnect: `reconnect.mjs` passes; a kolędowanie domowe survives a server restart and the leader's reconnect in `tests/home.test.js`. No browser walkthrough restarts the server while people are in one.
+- Known limits, not blocking:
+  - Real iPhone not checked. The camera opens Safari; joining keeps the account only if Safari still holds it, otherwise the name form makes a new person.
+  - Off in Orszak / Mieszany; phones on an older app version cannot start one until they update.
+  - A carol paused in „Z rytmem” and switched to Dyrygent at line 0 with no tap counts as not begun (opus agrees).
+  - `invite.stats` still says „węzeł” with a raw id (owner's call, from NOLINK).
+- NOT part of this GO: the Adeste changes in the working tree (`public/sw.js`, `server/index.js`, `server/pack.js`, `public/adeste/`, `server/adeste.js`, its tests). They are uncommitted and unreviewed here. Deploy from the commit, not from the working tree.
+
+**RELEASE 0.18.0: GO d7b3940**
