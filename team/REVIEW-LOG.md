@@ -747,3 +747,17 @@ Re-reviewed `a46f5a7` + `d7b3940` on a clean `git archive` export (`shell.js` fr
 - **Orszak / `cue` return**: `home_out { schedule }` + `home = msg.viaCue ? null : ...` + `home_ended` cleanly clear `home`, restore the shared schedule and drop home conductor controls without double toasts (`home-21`).
 - **Shared conductor mid-carol + declined ask**: `carolBegun()` blocks `home_start`/`home_join_invite` and hides `.home-line-dock` while playing, paused past beat 0, or in begun Dyrygent (`home-20`), with plain Polish wording; answered requests are deleted from `askedAt` with a separate `askGapAt`.
 
+
+## domowe OK d7b3940 (opus)
+- Clean export of `d7b3940` (D3 a46f5a7 + D4): `npm test` 137/137, bundle fresh, `home.mjs` 77/77 (own container, port 9381), `ios-webkit.mjs` 36/36 (Playwright WebKit image).
+- **opus 1 fixed:** `carolBegun()` is the Q-P1 predicate, used by `homeRefusal` for both `home_start` and `home_join_invite`. My probes on the clean export:
+  - Dyrygent at line 3: `HOME_BUSY`;
+  - paused mid-song (startBeat 3.7): `HOME_BUSY`;
+  - in both, the shared conductor stays connected.
+  - The dock line is hidden under the same condition (shot home-20).
+- **opus a fixed:** `home_answer` deletes the request, so a declined one cannot be accepted later; the gap lives in `askGapAt`.
+- **neon 1 and 2:**
+  - `home.leads` is per person, so the second device gets the leader's sheet (shot home-19). `home_leave` from the leader changes nothing; only `home_end`, behind the second tap, ends it.
+  - `home_out { schedule }` clears the home and its controls also in Orszak (shot home-21).
+  - The 300 ms bounce guard is in.
+- On fable's open question (paused in „Z rytmem”, then Dyrygent at line 0 with no tap counts as not begun): I agree to leave it. The singers see the carol's first line, the same as between carols, and it is the same rule as Q-P1.
