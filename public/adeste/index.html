@@ -42,7 +42,7 @@
 </section>
 <section hidden id="invite">
 <h2>Zaśpiewajmy razem</h2>
-<p>Po zeskanowaniu kodu goście zobaczą wybraną przez Ciebie zwrotkę. Wybierz pierwszą pieśń w ciągu 10 minut. Potem możecie śpiewać przez 4 godziny od utworzenia zaproszenia.</p>
+<p>Po zeskanowaniu kodu goście zobaczą wybraną przez Ciebie zwrotkę. Przed pierwszą pieśnią pozostaw tę kartę otwartą. Po 10 minutach nieobecności prowadzącego zaproszenie wygaśnie. Spotkanie trwa do 4 godzin.</p>
 <div id="qr"></div>
 <button id="send">Wyślij zaproszenie</button>
 <button id="ready" class="primary">Wybierz pieśń</button>
@@ -90,7 +90,7 @@
 <p id="fasting" role="status"></p><p>Przed Komunią Świętą zachowaj przynajmniej godzinę postu od jedzenia i picia. Wodę i lekarstwa możesz przyjmować. Osoby starsze, chore i ich opiekunów dotyczą wyjątki (kan. 919).</p></details>
 </section>
 <button id="exitGuest" hidden>Opuść wspólny śpiew</button>
-<button id="manual" hidden>Otwórz śpiewnik offline</button>
+<button id="manual" hidden>Opuść spotkanie i otwórz zapisane teksty</button>
 <details id="instruments" hidden></details>
 <button id="end" hidden>Zakończ wspólny śpiew</button>
 <div id="extras" hidden>
@@ -143,8 +143,13 @@
 <canvas role="img" id="earth" width="424" height="424" aria-label="Glob z granicą dnia i nocy"></canvas>
 <div class="row" id="turn"><button id="west" aria-label="Na zachód">←</button><button id="north" aria-label="Na północ">↑</button><button id="south" aria-label="Na południe">↓</button><button id="east" aria-label="Na wschód">→</button></div>
 <p id="lights" role="status"></p>
+<details id="areas" hidden><summary>Lista oświetlonych obszarów</summary><ul id="areaList"></ul></details>
 <div id="pick" hidden><p>Dotknij mapy lub wybierz środek globu. Biały obrys wskazuje podgląd. W Polsce jeden obszar to około 70 na 110 km. Wyślesz numer wybranego obszaru i potwierdzenie, że prowadzisz śpiew. Obszar będzie widoczny przez godzinę lub do końca spotkania. Nie używamy GPS.</p>
-<button id="middle">Wybierz środek</button><p id="preview"></p>
+<button id="middle">Wybierz środek</button><div class="row"><label>Szerokość geograficzna
+<select id="latitude"></select></label><label>Długość geograficzna
+<select id="longitude"></select></label></div>
+<button id="coords">Pokaż wybrane pole</button>
+<p id="preview" role="status"></p>
 <button id="publish" disabled>Zapal światło na mapie</button><button id="remove">Zgaś nasze światło</button></div>
 </details>
 <details><summary>Co zostaje na telefonie?</summary><p>Adeste nie prowadzi analityki. Kartki i wydruki tworzysz lokalnie. Podczas spotkania serwer przechowuje w pamięci losowe klucze, numer pieśni i zwrotki oraz opcjonalne pole na mapie i zgłoszoną wersję zwrotki. Każdy z linkiem może śledzić śpiew. Zamknięcie karty prowadzącego może przerwać prowadzenie.</p><p id="offline"></p></details>
@@ -152,5 +157,14 @@
 <footer lang="la">Adeste.art &nbsp; ✦ &nbsp; Cantare</footer>
 </main>
 <div id="paper"></div>
-<script type="module" src="app.js"></script>
+<script type="module">
+import('./app.js').catch(()=>{
+  const info=document.getElementById('info');
+  info.textContent='Nie udało się otworzyć śpiewnika. Sprawdź połączenie. ';
+  const retry=document.createElement('button');
+  retry.textContent='Spróbuj ponownie';
+  retry.onclick=()=>location.reload();
+  info.append(retry);
+});
+</script>
 </body></html>

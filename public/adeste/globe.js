@@ -16,7 +16,7 @@ function mask(){
 export function globe(canvas,onPick,canSelect){
   const texture=mask(), ctx=canvas.getContext('2d');
   const r=canvas.width/2;
-  let lng=19,lat=49,lights=[],picked=null;
+  let lng=19.5,lat=51.5,lights=[],picked=null;
   function inverse(x,y){
     if(x*x+y*y>1) return null;
     const z=sqrt(Math.max(0,1-x*x-y*y)), a=lat*rad;
@@ -90,6 +90,11 @@ export function globe(canvas,onPick,canSelect){
   };
   return {
     pick,
+    focus(id){
+      [lng,lat]=center(id);
+      pick(id);
+    },
+    position(){return cell(lng,lat)},
     move,
     clear(){picked=null;draw()},
     select(){pick(cell(lng,lat))},

@@ -6,20 +6,25 @@
 }
 #book .book-row > details {grid-area:1/2/2/-1;padding:0;border:0;min-width:0}
 #book .book-row > details > summary {
+  display:block;
+  list-style:none;
   font:1.2rem/1.35 Georgia,serif;
   color:inherit;
   min-height:3.75rem;
   padding:1rem 0;
   overflow-wrap:anywhere;
 }
+#book .book-row > details > summary::-webkit-details-marker {display:none}
 #book .book-row > details > summary::before {
   content:'›';display:inline-block;margin-right:.45rem;color:var(--gold)
 }
 #book .book-row > details[open] > summary::before {transform:rotate(90deg)}
-#book .book-row > input:checked + details > summary {padding-right:6.25rem}
+#book .book-row > input:checked + details > summary {padding-right:calc(88px + .75rem)}
 #book input[type=checkbox]{width:1.5rem;height:1.5rem;vertical-align:middle;padding:0}
 #book .book-row > input {grid-area:1/1;align-self:start;margin:1rem 0 0}
 #book .book-row > .book-arrows {grid-area:1/3;z-index:1}
+#book .book-arrows {white-space:nowrap}
+#book button {min-width:0;overflow-wrap:anywhere}
 #book .book-part {padding:.6rem 0;border-top:1px dotted var(--edge)}
 #book .book-part-controls,#book .book-tools,#book .book-size {
   display:flex;
@@ -103,6 +108,8 @@
 .book-pair {break-inside:avoid}
 @media print {
   @page {margin:16mm}
+  /* The Advent and light-mode themes also apply when printing with backgrounds. */
+  html,body,body.advent,body.lite {background:white;color:black}
   #paper section {animation:none!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}
   #paper section+section {break-before:page}
   #paper section {line-height:1.42}

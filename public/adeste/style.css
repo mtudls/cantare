@@ -79,3 +79,13 @@ summary{display:list-item}
 @media print{body{min-height:auto}}
 #map button[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
 #lang{font:inherit;padding:.6rem;min-height:48px}#afterMeaning{font:italic 1.4rem/1.45 Georgia,serif}
+#pick .row{flex-wrap:wrap}
+#pick label{flex:1;min-width:9rem}
+#pick select{width:100%;min-height:48px;font:inherit}
+#map button[aria-pressed=true]:before{content:'✓ '}
+#areaList{max-height:14rem;overflow:auto}
+h1:focus,h2:focus{outline:none}
+@media (forced-colors:active){
+ #map button[aria-pressed=true]{border:3px solid SelectedItem}
+ .lit{color:HighlightText;background:Highlight}
+}

@@ -14,13 +14,19 @@ export function setupVariants({send,meeting,accept}) {
   $('sendChange').onclick=async()=>{
     const version=snapshot;
     const text=$('newVerse').value.trim();
-    if(!text || pending)return;
+    if(pending)return;
+    if(!text || text.length>900 || text.split('\n').length>24){
+      $('changeNotice').textContent='Wpisz tekst do 900 znaków i 24 wierszy.';
+      return;
+    }
     pending=true;
     try{
       await send('suggest',{id:meeting().id,rev:version,text});
       if(version===snapshot)$('changeNotice').textContent='Przekazano prowadzącemu.';
-    }catch{
-      if(version===snapshot)$('changeNotice').textContent='Nie wysłano. Sprawdź połączenie lub zaczekaj na rozpatrzenie wcześniejszej propozycji.';
+    }catch(error){
+      if(version===snapshot)$('changeNotice').textContent=error.message==='stale'
+        ? 'Zmieniła się zwrotka albo ktoś już przesłał propozycję. Sprawdź tekst za chwilę.'
+        : 'Nie wysłano. Sprawdź połączenie.';
     }finally{pending=false}
   };
   async function decide(approve){

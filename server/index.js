@@ -1792,6 +1792,10 @@ const server = http.createServer((req, res) => {
       transform: src => src.replace('__BUILD_STAMP__', info.stamp),
     });
   }
+  if (pathname === '/adeste/orszak' || pathname === '/adeste/orszak/') {
+    res.writeHead(302, { Location: '/adeste/orszak/index.html', 'Cache-Control': 'no-store' });
+    return res.end();
+  }
   const adesteHome = pathname === '/' && ['adeste.art', 'www.adeste.art'].includes(urlObj.hostname);
   if (adesteHome || pathname === '/adeste/' || pathname === '/adeste') {
     res.writeHead(302, { Location: '/adeste/index.html', 'Cache-Control': 'no-store' });

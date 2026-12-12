@@ -49,7 +49,7 @@ function trackCard(item) {
   card.className = 'memory-track';
   card.innerHTML = `
     <h3></h3>
-    <audio controls preload="none"></audio>
+    <audio controls preload="none" disableremoteplayback controlslist="noremoteplayback"></audio>
     <p class="memory-problem" role="status"></p>
     <a download>Pobierz plik</a>
     <button class="memory-share" hidden>Udostępnij bliskim</button>
@@ -69,7 +69,8 @@ function trackCard(item) {
   download.textContent += ' (.' + ext + ')';
   const share = card.querySelector('.memory-share');
   if (navigator.share && navigator.canShare) {
-    const file = new File([audio], name, { type: audio.type.split(';')[0] });
+    // Keep the timestamp in the family archive and out of shared filenames.
+    const file = new File([audio], 'Adeste.' + ext, { type: audio.type.split(';')[0] });
     const data = { files: [file] };
     if (navigator.canShare(data)) {
       share.hidden = false;
@@ -103,9 +104,9 @@ export function setupMemory(container) {
       <label><input type="checkbox" autocomplete="off"> Wszyscy obecni zgadzają się na nagranie, w tym opiekunowie dzieci.</label>
       <button class="primary" disabled>Nagraj nasze głosy</button>
     </div>
-    <p class="memory-state" role="status"></p>
+    <p class="memory-state" role="status" tabindex="-1"></p>
     <div class="memory-take"></div>
-    <h3>Na tym urządzeniu</h3>
+    <h3 tabindex="-1">Na tym urządzeniu</h3>
     <p>Kopie w przeglądarce mogą zniknąć po wyczyszczeniu danych, zamknięciu trybu prywatnego lub przy braku miejsca. Ważne nagrania pobierz do plików.</p>
     <p class="memory-archive-state" role="status"></p>
     <div class="memory-list"></div>`;
@@ -132,6 +133,7 @@ export function setupMemory(container) {
           try {
             await archive(store => store.delete(item.id));
             await load();
+            container.querySelector('h3[tabindex]').focus();
           } catch {
             archiveState.textContent = 'Nie udało się usunąć kopii. Spróbuj ponownie.';
           }
@@ -144,9 +146,14 @@ export function setupMemory(container) {
       archiveState.textContent = 'Przeglądarka nie udostępnia archiwum. Możesz pobrać nowe nagranie bezpośrednio do plików.';
     }
   }
+  function pausePlayback() {
+    for (const player of container.querySelectorAll('audio')) player.pause();
+  }
   container.addEventListener('toggle', () => {
     if (container.open && !loaded) load();
+    if (!container.open) pausePlayback();
   });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pausePlayback(); });
   if (container.open) load();
 
   if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
@@ -154,7 +161,12 @@ export function setupMemory(container) {
       'Aby użyć mikrofonu, otwórz Adeste przez HTTPS.';
     return;
   }
+  function clearConsent() {
+    consent.checked = false;
+    start.disabled = true;
+  }
   consent.onchange = () => { start.disabled = !consent.checked; };
+  container.addEventListener('toggle', () => { if (!container.open) clearConsent(); });
 
   // Keep the stop control reachable when the song replaces the home screen.
   const bar = document.createElement('div');
@@ -176,6 +188,7 @@ export function setupMemory(container) {
     create.hidden = false;
     state.textContent = message;
     clearCards(take);
+    if (container.open && !document.hidden) state.focus();
   }
 
   function review(item, interrupted) {
@@ -212,6 +225,7 @@ export function setupMemory(container) {
     reset('Anulowano prośbę o dostęp do mikrofonu.');
   }
   function background() {
+    clearConsent();
     if (pending) cancelRequest();
     active?.();
   }
@@ -220,8 +234,8 @@ export function setupMemory(container) {
 
   start.onclick = async () => {
     if (!consent.checked || active || pending) return;
-    consent.checked = false;
-    start.disabled = true;
+    clearConsent();
+    pausePlayback();
     create.hidden = true;
     state.textContent = 'Oczekiwanie na zgodę na użycie mikrofonu…';
     bar.hidden = false;
@@ -230,11 +244,16 @@ export function setupMemory(container) {
     const request = {};
     pending = request;
     stop.onclick = cancelRequest;
+    stop.focus({preventScroll: true});
     let stream;
     const release = () => stream?.getTracks().forEach(track => track.stop());
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       if (pending !== request) return release();
+      if (document.hidden) {
+        release();
+        return cancelRequest();
+      }
       const recorder = new MediaRecorder(stream);
       const parts = [];
       let interrupted = false;

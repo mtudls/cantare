@@ -44,14 +44,14 @@ function composer(form, visit) {
         <label><span class="visit-size">Liczba gości</span><input name="people" type="number" inputmode="numeric" min="1" max="99" required></label>
         <label>Liczba kolęd<input name="songs" type="number" inputmode="numeric" min="1" max="99" required></label>
       </div>` : ''}
-    <label>Twoje słowa (opcjonalnie)<textarea name="note" rows="2" maxlength="400" placeholder="Adres ustalcie osobno."></textarea></label>
-    <p class="visit-check"></p>
+    <label>Twoje słowa (opcjonalnie)<textarea name="note" rows="2" maxlength="400" spellcheck="false" placeholder="Adres ustalcie osobno."></textarea></label>
+    <p class="visit-check" role="status"></p>
     <div class="visit-result" hidden>
       <label>Treść do przekazania<textarea class="visit-preview" readonly></textarea></label>
-      <p>Adeste przekazuje wyłącznie powyższy tekst. Wybierz odbiorców i zatwierdź wysyłkę w swojej aplikacji. Odpowiedź wróci tym samym kanałem.</p>
-      <button type="button" class="visit-share primary">Udostępnij prywatnie</button>
+      <p>Adeste przekazuje wyłącznie powyższy tekst. Wybierz prywatną rozmowę i sprawdź odbiorców przed wysłaniem. Odpowiedź otrzymasz w wybranej aplikacji.</p>
+      <button type="button" class="visit-share primary">Wybierz aplikację</button>
       <a class="visit-sms">Otwórz wiadomość SMS</a>
-      <button type="button" class="visit-copy">Skopiuj tekst</button>
+      <button type="button" class="visit-copy">Skopiuj tekst do schowka</button>
     </div>
     <p role="status"></p>
     <button type="reset">Wyczyść pola</button>`;
@@ -64,6 +64,9 @@ function composer(form, visit) {
   const share = form.querySelector('.visit-share');
   share.hidden = !navigator.share;
   form.onsubmit = event => event.preventDefault();
+  function hint(text) {
+    if (check.textContent !== text) check.textContent = text;
+  }
 
   function refresh() {
     feedback.textContent = '';
@@ -73,16 +76,16 @@ function composer(form, visit) {
     if (visit) form.querySelector('.visit-size').textContent =
       f.role.value === 'guest' ? 'Liczba kolędników' : 'Liczba gości';
     if (!form.checkValidity()) {
-      check.textContent = 'Uzupełnij pola, żeby zobaczyć pełną treść wiadomości.' +
-        (visit ? ' Podaj liczby od 1 do 99.' : '');
+      hint('Uzupełnij pola, żeby zobaczyć pełną treść wiadomości.' +
+        (visit ? ' Podaj liczby od 1 do 99.' : ''));
       return;
     }
     const proposed = new Date(f.day.value + 'T' + f.time.value);
     if (!(proposed > new Date())) {
-      check.textContent = 'Wybierz dzień i godzinę nadchodzącego spotkania.';
+      hint('Wybierz dzień i godzinę nadchodzącego spotkania.');
       return;
     }
-    check.textContent = '';
+    hint('Sprawdź wiadomość przed wysłaniem.');
     preview.value = message(f, proposed);
     box.hidden = false;
     preview.style.height = 'auto';
@@ -91,7 +94,10 @@ function composer(form, visit) {
   }
 
   form.addEventListener('input', refresh);
-  form.addEventListener('reset', () => queueMicrotask(refresh));
+  form.addEventListener('reset', () => queueMicrotask(() => {
+    refresh();
+    form.querySelector('input').focus();
+  }));
   share.onclick = async () => {
     try {
       await navigator.share({ text: preview.value });

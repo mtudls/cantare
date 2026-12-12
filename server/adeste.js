@@ -62,6 +62,10 @@ export function meetings(now = Date.now) {
     }
     if (action !== 'read') {
       if (key !== group.key || group.done) return unavailable;
+      if(action==='keep'){
+        group.until=Math.min(group.limit,Math.max(group.until,time+hour/6));
+        return {until:group.limit};
+      }
       if(action==='review')return manual?{proposal:group.proposal}:null;
       if(action==='decide'){
         if(!manual || !group.proposal || group.proposal.ref!==body.ref)return null;
@@ -103,7 +107,12 @@ export async function adeste(req,res,read,lookup) {
   res.setHeader('Content-Type','application/json');
   if (req.method==='POST' && /^application\/json(?:;|$)/i.test(req.headers['content-type']||'')) {
     try {
-      const result=live.handle(await read(req,8192),lookup);
+      const body=await read(req,8192);
+      const result=live.handle(body,lookup);
+      if(!result && ['suggest','review','decide'].includes(body?.action)){
+        res.writeHead(409);
+        return res.end('{"error":"stale"}');
+      }
       if (result) {
         res.statusCode=result===full?429:result===unavailable?410:200;
         return res.end(JSON.stringify(result));

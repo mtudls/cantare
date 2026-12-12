@@ -1,11 +1,16 @@
 import {season} from './season.js';
 const $=id=>document.getElementById(id);
+export function calendarDay(){
+  const q=new URL(location.href).searchParams;
+  return season(new Date(),q.get('place')==='bethlehem',q.get('until'));
+}
+
 export function calendar(){
   const url=new URL(location.href);
   const bethlehem=url.searchParams.get('place')==='bethlehem';
   const end=url.searchParams.get('until') || '0202';
-  const day=season(new Date(),bethlehem,end);
-  if(day==='Adwent') document.body.classList.add('advent');
+  const day=calendarDay();
+
   if(bethlehem) $('bethlehem').checked=true;
   $('until').value=end==='baptism'?'baptism':'0202';
   $('apply').onclick=()=>{
