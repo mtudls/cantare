@@ -110,6 +110,17 @@ test('U23: „Zaproś” for every singer — the plain word top-right, 56 px hi
   assert.match(app, /if \(typeof navigator\.share !== 'function'\) return copyInvite\(\);/);
 });
 
+test('NOLINK: no „link” in any text a singer or conductor can see (owner 12 Dec: „Unikamy żargonu”)', () => {
+  // move.* belongs to the device-move UI, hidden since 0.17.9 (MOVE_UI_SHOWN = false)
+  const jargon = Object.entries(DEFAULT_LABELS).filter(([k, v]) => !k.startsWith('move.') && /\blink/i.test(String(v).replace(/\{\w+\}/g, '')));
+  assert.deepEqual(jargon, []);
+  assert.doesNotMatch(html.replace(/<link\b[^>]*>/g, '').replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]+>/g, ' '), /\blink/i, 'no „link” in the page text');
+  const server = fs.readFileSync(new URL('../server/index.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(server, /(message|notice): '[^']*\blink/i, 'no „link” in messages the server sends to phones');
+  assert.equal(DEFAULT_LABELS['invite.link.add'], '+ Zaproszenie');
+  assert.equal(DEFAULT_LABELS['invite.link.copy'], 'Kopiuj zaproszenie');
+});
+
 test('U5: service worker — content-stamped version, shell list exists on disk, live & admin paths bypassed', () => {
   const sw = read('sw.js');
   assert.match(sw, /const VERSION = '__BUILD_STAMP__';/, 'sw.js uses content-generated build stamp placeholder');

@@ -78,7 +78,7 @@ function renderInspector(node) {
   inspTitle.textContent = `${node.name || 'Anonim'} (${node.id})`;
 
   const methodLabel =
-    node.method === 'root' ? 'Założyciel (Root)' : node.method === 'link' ? 'Link zaproszenia' : 'Kod QR';
+    node.method === 'root' ? 'Założyciel (Root)' : node.method === 'link' ? 'Zaproszenie' : 'Kod QR';
 
   const rows = [
     ['Imię / Pseudonim', node.anonymous ? 'Anonim (wejście anonimowe)' : node.name || '—'],
@@ -86,7 +86,7 @@ function renderInspector(node) {
     ['Pokolenie (głębokość)', String(node.depth)],
     ['Wpuszczony przez', node.parentId || '—'],
     ['Metoda wejścia', methodLabel],
-    ['Opis linku', node.linkLabel || '—'],
+    ['Opis zaproszenia', node.linkLabel || '—'],
     ['Dołączył', fmtTime(node.joinedAt)],
     ['Utworzone linki', String(node.linksCount || 0)],
     ['Zaprosił (Link / QR)', `${node.stats?.invitedViaLink || 0} / ${node.stats?.invitedViaQr || 0}`],

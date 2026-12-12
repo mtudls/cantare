@@ -293,7 +293,7 @@ function handleJoin(res, body) {
 
   const resolved = resolveInviteOrTicket(body.invite);
   if (!resolved) {
-    return sendHttpJson(res, 404, { ok: false, error: 'INVITE_INVALID', message: 'Ten link logowania jest nieprawidłowy.' });
+    return sendHttpJson(res, 404, { ok: false, error: 'INVITE_INVALID', message: 'To zaproszenie jest nieprawidłowe.' });
   }
   const isAnon = Boolean(body.anonymous);
   const cleanName = sanitizeLabel(body.name, 40);
@@ -1622,7 +1622,7 @@ wss.on('connection', (ws) => {
       sendToMember(ws._memberId, {
         type: 'member_profile',
         profile: graph.getMemberProfile(node),
-        notice: 'Usunięto link zaproszenia.',
+        notice: 'Usunięto zaproszenie.',
       });
       scheduleAdminGraph();
       return;
@@ -1633,7 +1633,7 @@ wss.on('connection', (ws) => {
       if (!resolved) {
         sendJson(ws, {
           type: 'invite_invalid',
-          message: 'Ten link logowania jest nieprawidłowy.',
+          message: 'To zaproszenie jest nieprawidłowe.',
         });
         return;
       }
@@ -1651,7 +1651,7 @@ wss.on('connection', (ws) => {
       if (!resolved) {
         sendJson(ws, {
           type: 'invite_invalid',
-          message: 'Ten link logowania jest nieprawidłowy.',
+          message: 'To zaproszenie jest nieprawidłowe.',
         });
         return;
       }
