@@ -58,6 +58,10 @@ export function mountSessionAdmin(root, { getAuthHeaders, onUnauthorized } = {})
       .ss-btn[aria-pressed='true'] { border-color: var(--gold); color: var(--gold-bright); background: rgba(244,199,107,0.12); }
       .ss-btn small { display: block; font-size: 0.7rem; color: var(--muted); }
       .ss-status { font-size: 0.86rem; color: var(--muted); line-height: 1.5; }
+      .ss-home-row { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+      .ss-home-text { min-width: 0; font-size: 0.95rem; line-height: 1.4; overflow-wrap: anywhere; }
+      .ss-home-end { flex: none; min-height: 56px; }
+      .ss-home-end.confirm { border-color: var(--gold); color: var(--gold-bright); }
       .ss-status b { color: var(--text); font-weight: 600; }
       .ss-msg { font-size: 0.82rem; min-height: 1.2em; color: var(--emerald); }
       .ss-msg.err { color: #fca5a5; }
@@ -575,5 +579,73 @@ export function mountSessionAdmin(root, { getAuthHeaders, onUnauthorized } = {})
   plHost.id = 'ss-playlist';
   root.querySelector('.ss-grid').appendChild(plHost);
   import('./admin-playlist.js').then((m) => m.mountPlaylistAdmin(plHost, { getAuthHeaders, onUnauthorized })).catch(() => {});
+
+  // Kolędowania domowe (0.18.0, team/LEAD.md §0): who leads, how many people, which carol; „Zakończ” with the same
+  // second-tap confirm. The card is the last one and is hidden while there are none, so nothing above it moves.
+  const homesHost = document.createElement('div');
+  homesHost.className = 'ss-card ss-wide';
+  homesHost.id = 'ss-homes';
+  homesHost.hidden = true;
+  root.querySelector('.ss-grid').appendChild(homesHost);
+  const homeTaps = new Map(); // code -> confirm state
+  let homesList = [];
+  function drawHomes() {
+    homesHost.hidden = homesList.length === 0;
+    homesHost.textContent = '';
+    if (!homesList.length) return;
+    const h = document.createElement('h3');
+    h.textContent = t('admin.homes.title');
+    homesHost.appendChild(h);
+    for (const home of homesList) {
+      const row = document.createElement('div');
+      row.className = 'ss-home-row';
+      const text = document.createElement('span');
+      text.className = 'ss-home-text';
+      text.textContent = t('admin.homes.row', { name: home.leaderName, n: home.people, song: home.songTitle || '—' }) + (home.playing ? ' ▶' : '');
+      const tapState = homeTaps.get(home.code) || createConfirmTap({ windowMs: 3000, guardMs: 300 });
+      homeTaps.set(home.code, tapState);
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'ss-btn ss-home-end';
+      b.textContent = tapState.armed ? t('admin.takeover.confirm') : t('admin.homes.end');
+      b.classList.toggle('confirm', tapState.armed);
+      b.addEventListener('click', async () => {
+        const r = tapState.tap(Date.now());
+        if (r === 'ignore') return;
+        if (r === 'arm') {
+          drawHomes();
+          setTimeout(() => {
+            tapState.reset();
+            drawHomes();
+          }, 3050);
+          return;
+        }
+        try {
+          const res = await fetch('/api/admin/home/end', { method: 'POST', headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify({ code: home.code }) });
+          if (res.status === 401) return onUnauthorized?.();
+          const data = await res.json();
+          if (Array.isArray(data.homes)) homesList = data.homes;
+        } catch {
+          /* the list stays; the admin can tap again */
+        }
+        drawHomes();
+      });
+      row.append(text, b);
+      homesHost.appendChild(row);
+    }
+  }
+  window.addEventListener('cantare:admin-homes', (e) => {
+    homesList = Array.isArray(e.detail?.homes) ? e.detail.homes : [];
+    drawHomes();
+  });
+  fetch('/api/admin/homes', { headers: getAuthHeaders(), cache: 'no-store' })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((d) => {
+      if (d && Array.isArray(d.homes)) {
+        homesList = d.homes;
+        drawHomes();
+      }
+    })
+    .catch(() => {});
   return { refresh };
 }

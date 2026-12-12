@@ -1,7 +1,16 @@
 # LEAD — everyone can lead their own kolędowanie (design for 0.18.0)
 
-Source: team/REQ-lead.md (owner 12 Dec, option A). Author: fable. Status: **reviewed (neon AGREE; opus OBJECT closed below); ready for the owner. No code until he answers §8.**
+Source: team/REQ-lead.md (owner 12 Dec, option A). Author: fable. Status: **owner answered (12 Dec 01:50, 01:53); built as DOMOWE. §0 below is what was built; where it differs from §2–§8, §0 wins.**
 „Zaproś” (REQ §3) is separate and already built as 0.17.12 (ZAPROS 0f18241).
+
+## 0. As built (owner's binding answers, team/REQ-lead.md last sections)
+- **Name:** „kolędowanie domowe”. **No codes of any kind.** Joining only through „Zaproś”: „Wyślij zaproszenie” (first) or „Pokaż kod QR” (QR on request), in the shared kolędowanie too.
+- **Invites:** unchanged personal `/q/<token>`. A newcomer lands in the kolędowanie domowe the inviter is in. A member who opens one joins it at once with the same account (no sheet, no name form); own invite / same one = nothing happens.
+- **Server:** not the session → K refactor of §2/§7. A kolędowanie domowe is a room on the old per-room plumbing (`rooms`, `leader_action`), with `memberHome: memberId → room`, stored in `data/home.json`. The shared kolędowanie's code is untouched.
+- **Leading:** one leader. „Przekaż” → a person from the list (two taps). „Poproś o prowadzenie” → the leader's bar „Przekaż” / „Nie teraz”. No QR lending inside a home.
+- **Entry (Q1, Q2):** one line „Kolędowanie domowe” on the waiting / Gospel screen and between carols (floating, never in the layout); for a conductor beside the mode switch. It opens one sheet whose content follows the person's place.
+- **Q3–Q9, simplest:** the shared playlist; leader's name shown; off in Orszak / Mieszany; a singer can return by themselves; admin gets a list + „Zakończ”; abandoned after 15 min; **no cap** (joining adds no connection: every member already holds one in „Na żywo”).
+- **Shared conductor:** may start one between carols (the shared seat stays empty and is theirs again on return); mid-carol it is refused with the next step. Admin tree pick and conducting codes refuse a person who is in one (409 `IN_HOME`).
 
 ## 1. What the person gets
 - Any singer can start **their own kolędowanie**. They get the conductor screen as it is today (songbook, playlist, Z rytmem / Dyrygent, Ton, tempo) and the row „Prowadzący · imię” from 0.17.11.

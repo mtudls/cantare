@@ -38,7 +38,7 @@ const __fetch = window.fetch;
 window.fetch = function (u, o) { if (String(u).includes('/api/admin/takeover')) window.__tk += 1; return __fetch.call(this, u, o); };
 window.__cantareProbe = (l, w, late) => window.__onsets.push([l, w, late, Date.now()]);
 window.__shared = []; try { Object.defineProperty(navigator, 'share', { value: (d) => { window.__shared.push(d); return Promise.resolve(); }, configurable: true }); } catch {}
-window.__cls = 0; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__cls += e.value; }).observe({ type: 'layout-shift', buffered: true }); } catch {}
+window.__cls = 0; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__cls += e.value; /* the sheet growing right after the tap on „Pokaż kod QR” is its answer, as CLS defines it */ }).observe({ type: 'layout-shift', buffered: true }); } catch {}
 document.addEventListener('DOMContentLoaded', () => {
   const o = document.getElementById('countdown-overlay');
   if (o) new MutationObserver(() => window.__cd.push([o.hidden, Date.now()])).observe(o, { attributes: true, attributeFilter: ['hidden'] });
@@ -117,10 +117,15 @@ try {
   await mouse(S, cx - 26, cy);
   await sleep(700);
   check('tap opens the sheet', await vis(S, '#share-modal'));
+  // 0.18.0 (owner 12 Dec): „Wyślij zaproszenie” first; the QR code only after „Pokaż kod QR”
+  const first = await S.ev(`document.querySelector('#share-modal .modal-sheet').innerText`);
+  check('sheet opens with two buttons and no QR code yet', /Wyślij zaproszenie/.test(first) && /Pokaż kod QR/.test(first) && first.indexOf('Wyślij zaproszenie') < first.indexOf('Pokaż kod QR') && !(await vis(S, '#share-qr-box')) && !(await S.ev(`!!document.querySelector('#share-qr-box svg')`)), first.replace(/\s+/g, ' '));
+  { const qb = await box(S, '#btn-share-qr'); await mouse(S, qb.x + qb.w / 2, qb.y + qb.h / 2); } // a real tap: the sheet growing is the answer to it
+  await sleep(900);
   const svg = await S.ev(`document.querySelector('#share-qr-box svg')?.outerHTML || ''`);
   const link = await S.ev(`document.getElementById('share-qr-box').dataset.url`);
   const sheetText = await S.ev(`document.querySelector('#share-modal .modal-sheet').innerText`);
-  check('sheet: „Zaproś”, one sentence, „Wyślij zaproszenie”; no address, no jargon', /^Zaproś/.test(sheetText.trim()) && /Pokaż ten kod drugiej osobie/.test(sheetText) && /Wyślij zaproszenie/.test(sheetText) && !/https?:|\/q\/|link|Podziel|Udostępnij|Kopiuj/i.test(sheetText), sheetText.replace(/\s+/g, ' '));
+  check('with the QR code: „Zaproś”, „Wyślij zaproszenie”, one sentence; no address, no jargon', /^Zaproś/.test(sheetText.trim()) && /Zeskanuj aparatem telefonu/.test(sheetText) && /Wyślij zaproszenie/.test(sheetText) && !/https?:|\/q\/|link|Podziel|Udostępnij|Kopiuj/i.test(sheetText), sheetText.replace(/\s+/g, ' '));
   let decoded = ''; try { decoded = decodeQrSvg(svg); } catch (e) { decoded = 'ERR ' + e.message; }
   check('QR decodes (independent reader) to the personal /q/ invite', decoded === link && new RegExp('^' + srv.base + '/q/[\\w-]{8,}$').test(decoded), decoded.replace(/\/q\/.*/, '/q/…'));
   check('it is Ola’s own invite, not the one she joined with', decoded !== srv.base + '/q/' + rootProfile.qrToken);
@@ -140,7 +145,7 @@ try {
 
   // 3. copy, share, close
   const sd = await box(S, '#btn-share-send');
-  check('one button „Wyślij zaproszenie” under the QR, 56 px high', (await txt(S, '#btn-share-send')) === 'Wyślij zaproszenie' && sd.h >= 56 && sd.y > qr.b && (await S.ev(`document.querySelectorAll('#share-modal .share-row button').length`)) === 1, `${Math.round(sd.h)} px`);
+  check('„Wyślij zaproszenie” stays above the QR code, 56 px high', (await txt(S, '#btn-share-send')) === 'Wyślij zaproszenie' && sd.h >= 56 && sd.b <= qr.y && (await S.ev(`[...document.querySelectorAll('#share-modal .share-row button')].filter((x) => !x.hidden).length`)) === 1, `${Math.round(sd.h)} px`);
   await tap(S, '#btn-share-send'); await sleep(200);
   const shared = await S.ev('window.__shared');
   check('it hands the invite to the phone’s own send sheet', shared.length === 1 && shared[0].url === link);
@@ -176,7 +181,7 @@ try {
   const D = await page('desktop', { width: 1280, height: 800, mobile: false }); await join(D, 'Marek');
   for (let i = 0; i < 30 && !(await vis(D, STAGE_BTN)); i++) await sleep(200); // a new singer fades in from the waiting screen
   check('desktop: „Zaproś” visible top-right', (await vis(D, STAGE_BTN)) && (await box(D, STAGE_BTN)).r > 1200);
-  await tap(D, STAGE_BTN); await sleep(600);
+  await tap(D, STAGE_BTN); await sleep(400); await tap(D, '#btn-share-qr'); await sleep(800);
   check('desktop: sheet with a QR', (await vis(D, '#share-modal')) && (await D.ev(`!!document.querySelector('#share-qr-box svg')`)));
   await shot(D, 'desktop-sheet');
 
@@ -189,7 +194,7 @@ try {
   check('waiting screen: „Zaproś” top-right', (await vis(S, WAIT_BTN)) && (await box(S, WAIT_BTN)).r > 330 && (await box(S, WAIT_BTN)).y < 70);
   check('waiting screen: the device-move link is not shown (owner 16:18)', !(await vis(S, '#wait-view [data-move-app]')));
   await shot(S, 'waiting-screen');
-  await tap(S, WAIT_BTN); await sleep(600);
+  await tap(S, WAIT_BTN); await sleep(400); await tap(S, '#btn-share-qr'); await sleep(800);
   let d2 = ''; try { d2 = decodeQrSvg(await S.ev(`document.querySelector('#share-qr-box svg').outerHTML`)); } catch {}
   check('waiting screen: sheet opens with the same personal QR', (await vis(S, '#share-modal')) && d2 === decoded);
   await shot(S, 'waiting-sheet');

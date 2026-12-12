@@ -795,6 +795,7 @@ const memberHome = new Map();
 const homeRooms = () => [...rooms.values()].filter((r) => r.home);
 const homeStore = createHomeStore({ dataDir: DATA_DIR, list: homeRooms });
 const HOME_AWAY_MS = Number(process.env.HOME_LEADER_AWAY_MS) || HOME_LEADER_AWAY_MS;
+const HOME_ASK_GAP = Number(process.env.HOME_ASK_GAP_MS) || HOME_ASK_GAP_MS;
 for (const h of homeStore.load()) {
   if (!graph.findById(h.leaderMemberId) || rooms.has(h.code)) continue;
   const room = {
@@ -1083,7 +1084,7 @@ function handleHomeMessage(ws, msg, now) {
     if (leads) return true;
     const leaderWs = room.leaderWs && room.leaderWs.readyState === WS_OPEN ? room.leaderWs : null;
     if (!leaderWs) return fail({ code: 'HOME_NO_LEADER', message: 'Prowadzący jest teraz niedostępny. Spróbuj za chwilę.' }), true;
-    if (now - (room.askedAt.get(me) || 0) < HOME_ASK_GAP_MS) {
+    if (now - (room.askedAt.get(me) || 0) < HOME_ASK_GAP) {
       sendJson(ws, { type: 'home_ask_sent' }); // already asked: the leader has it on screen
       return true;
     }
@@ -1476,6 +1477,10 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  if (pathname === '/api/admin/homes' && req.method === 'GET') {
+    if (!isAdminAuthorized(req, urlObj)) return sendHttpJson(res, 401, { ok: false, error: 'UNAUTHORIZED' });
+    return sendHttpJson(res, 200, { ok: true, homes: adminHomesView() });
+  }
   if (pathname === '/api/admin/home/end' && req.method === 'POST') {
     if (!isAdminAuthorized(req, urlObj)) return sendHttpJson(res, 401, { ok: false, error: 'UNAUTHORIZED' });
     readJsonBody(req, 1024)
@@ -1952,7 +1957,7 @@ wss.on('connection', (ws) => {
         type: 'member_profile',
         profile: graph.getMemberProfile(node),
         createdLink: created,
-        notice: `Utworzono link „${created.label}”.`,
+        notice: `Utworzono zaproszenie „${created.label}”.`,
       });
       scheduleAdminGraph();
       return;

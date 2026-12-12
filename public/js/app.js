@@ -120,6 +120,7 @@ const handoffExpires = $('handoff-expires');
 
 const inviteModal = $('invite-modal');
 const shareModal = $('share-modal');
+const homeModal = $('home-modal');
 const gateLockedIos = $('gate-locked-ios');
 const shareQrBox = $('share-qr-box');
 const shareOpenBtns = document.querySelectorAll('[data-share-open]');
@@ -216,6 +217,9 @@ try {
 } catch {
   /* private mode */
 }
+// Kolędowanie domowe (0.18.0): set while this member is in one ({ leaderName, leads }); null in the shared kolędowanie.
+let home = null;
+let pendingHomeInvite = null; // a member opened someone's invite: after sign-in, land in that person's kolędowanie domowe
 const conducting = () => holding && !viewAsSinger;
 const ownerView = () => isOwner && !viewAsSinger;
 let schedule = { startAt: null, endAt: null, leadMs: 3500, effectiveLeadMs: 3500 };
@@ -325,11 +329,11 @@ function pluralPl(n, one, few, many) {
   return many;
 }
 
-function showToast(message) {
+function showToast(message, { wrap = false } = {}) {
   // On the stage the toast sits just under the header, never on top of the title or the buttons.
   const header = stageView.hidden ? null : stageView.querySelector('.stage-header');
   toastEl.style.top = header ? `${Math.round(header.getBoundingClientRect().bottom + 8)}px` : '';
-  toastEl.classList.toggle('compact', Boolean(header)); // one short line in the gap above the lyric
+  toastEl.classList.toggle('compact', Boolean(header) && !wrap); // one short line in the gap above the lyric; a refusal with its next step may wrap
   toastEl.textContent = message;
   toastEl.hidden = false;
   clearTimeout(toastTimer);
@@ -366,6 +370,7 @@ function isColorCheckActive(nowMs) {
 
 /** Inside the admin's fixed time (or no time set), or the conductor is visibly doing something. */
 function isLiveNow() {
+  if (home) return true; // a kolędowanie domowe does not follow the shared schedule
   const now = getEffectiveNowMs();
   if (roomState.isPlaying || isColorCheckActive(now)) return true;
   if (schedule.startAt && now < schedule.startAt) return false;
@@ -673,7 +678,7 @@ function renderRoleChrome() {
   reclaimDock.hidden = conducting() || !ownerView();
   followerDock.hidden = conducting() || ownerView();
   conductorHeaderActions.hidden = !conducting();
-  btnHandoff.hidden = !(conducting() && isOwner);
+  btnHandoff.hidden = !(conducting() && (isOwner || home)); // in a kolędowanie domowe: two taps, a person from the list
   btnOpenSongbook.hidden = !conducting();
   stageSongTitlePlain.hidden = conducting();
   showPeople();
@@ -863,10 +868,13 @@ function applySession(msg) {
   // first. Not on the first session of a page load: a holder who chose the participant view keeps it.
   if (wasHolding !== holding && (wasJoined || !holding)) forgetViewAsSinger();
   if (msg.schedule) schedule = { ...schedule, ...msg.schedule };
+  if (!msg.viaCue) home = msg.home || null;
+  if (!home || !home.leads) hideHomeAsk();
   if (typeof msg.participantCount === 'number') participantCount = msg.participantCount;
   leaderConnected = msg.leaderConnected !== false;
   lastStateSyncAt = Date.now();
   if (msg.state) applyIncomingState(msg.state);
+  renderHome();
   if (holding) unlockAudioIfPossible();
   if (!stageView.hidden) renderRoleChrome();
   refreshView();
@@ -883,12 +891,19 @@ const sync = new SyncClient({
     if (connected) lastHeartbeatAt = Date.now();
     renderHbDot(); // the one status dot goes grey the moment the connection drops
     updateFollowerStatus();
+    renderHome();
   },
   onHeartbeat(ts) {
     lastHeartbeatAt = ts;
   },
   onMemberAuthed(profile) {
     updateMemberUi(profile);
+    if (pendingHomeInvite) {
+      // Their own address (an iPhone reloads it) is not an invitation; the server ignores every other no-op too.
+      const token = pendingHomeInvite;
+      pendingHomeInvite = null;
+      if (token !== profile.qrToken) sync.home('home_join_invite', { token });
+    }
     cleanUrl();
     if (pendingHandoffTicket) {
       const ticket = pendingHandoffTicket;
@@ -958,8 +973,11 @@ const sync = new SyncClient({
   onSessionJoined(msg) {
     if (!msg.viaCue) setPlaylist(msg.playlist); // only a device that can conduct gets one
     if (!msg.viaCue && !joinPending) sync.stopCuePolling?.(); // the socket carries the state from here (not in cue mode: no WS session arrives there)
+    const wasHome = home;
     const wasHolding = applySession(msg);
-    if (holding && !wasHolding) showToast(t('handoff.gotIt'));
+    if (holding && !wasHolding) showToast(t(home ? (wasHome ? 'handoff.gotIt' : 'home.started') : 'handoff.gotIt'));
+    else if (!holding && wasHolding && home && wasHome) showToast(t('home.given'));
+    if (!homeModal.hidden) renderHomeSheet();
   },
   onBaton(msg) {
     const wasHolding = holding;
@@ -997,7 +1015,14 @@ const sync = new SyncClient({
   onAnnouncement(msg) {
     renderAnnouncement(msg?.text || '');
   },
+  onHome(msg) {
+    onHomeMessage(msg);
+  },
   onError(err) {
+    if (/^(HOME_|IN_HOME)/.test(err.code || '')) {
+      showToast(err.message || t('error.generic'), { wrap: true }); // always said in full: the person stays where they are
+      return;
+    }
     if (err.code === 'HANDOFF_INVALID') {
       showToast(t('handoff.invalid'));
       return;
@@ -1092,6 +1117,7 @@ function applyConfig(cfg) {
   if (cfg.labels) {
     setLabelOverrides(cfg.labels);
     applyLabels();
+    if (sessionJoined) renderHome(); // its text is set here, not by data-l
     try {
       localStorage.setItem('cantare-boot-text', JSON.stringify([t('boot.wait'), t('boot.sub')]));
     } catch {
@@ -2191,17 +2217,25 @@ function closeOnBackdrop(modal) {
     if (e.target === modal) modal.hidden = true;
   });
 }
-[songbookModal, handoffModal, inviteModal, shareModal].forEach(closeOnBackdrop);
+[songbookModal, handoffModal, inviteModal, shareModal, homeModal].forEach(closeOnBackdrop);
 
 // ---- U23 „Zaproś” (every singer; „Podziel się” before 0.17.12): the personal invite QR in a sheet over the song. Nothing here touches the
 // room state, the scheduler or the layout under the sheet; the QR is drawn once per opening. ----
 const SHARE_QR_COLORS = { fg: '#000', bg: '#fff' };
 function openShare() {
   if (!memberProfile?.qrToken) return;
-  const url = `${window.location.origin}/q/${memberProfile.qrToken}`;
-  shareUrl = url;
-  shareQrBox.dataset.url = url;
+  shareUrl = `${window.location.origin}/q/${memberProfile.qrToken}`;
+  shareQrBox.dataset.url = shareUrl;
+  shareQrWrap.hidden = true; // the QR code only on request (owner 12 Dec)
+  btnShareQr.hidden = false;
+  shareQrBox.textContent = '';
+  setHidden(shareHomeNote, !home);
   shareModal.hidden = false;
+}
+function showShareQr() {
+  const url = shareUrl;
+  btnShareQr.hidden = true;
+  shareQrWrap.hidden = false;
   const draw = (m) => {
     shareQrBox.innerHTML = m.renderQrSvg(url, { ...SHARE_QR_COLORS, label: t('wait.qr.aria') });
   };
@@ -2215,6 +2249,10 @@ function openShare() {
       .catch(() => {});
 }
 for (const b of shareOpenBtns) b.addEventListener('click', openShare);
+const shareQrWrap = $('share-qr-wrap');
+const btnShareQr = $('btn-share-qr');
+const shareHomeNote = document.querySelector('[data-share-home]');
+btnShareQr.addEventListener('click', showShareQr);
 // „Wyślij zaproszenie” (owner 12 Dec): the phone's own send sheet where it has one, otherwise the invitation is copied.
 let shareUrl = '';
 async function copyInvite() {
@@ -2228,11 +2266,136 @@ async function copyInvite() {
 $('btn-share-send').addEventListener('click', () => {
   if (typeof navigator.share !== 'function') return copyInvite();
   // AbortError = the person closed the send sheet: nothing to do. Anything else: fall back to copying.
-  return navigator.share({ title: t('brand.name'), url: shareUrl }).catch((e) => (e?.name === 'AbortError' ? null : copyInvite()));
+  const what = home ? { title: t('brand.name'), text: t('share.home.text'), url: shareUrl } : { title: t('brand.name'), url: shareUrl };
+  return navigator.share(what).catch((e) => (e?.name === 'AbortError' ? null : copyInvite()));
 });
 $('btn-close-share').addEventListener('click', () => {
   shareModal.hidden = true;
 });
+
+// ---- Kolędowanie domowe (0.18.0, team/LEAD.md; owner 12 Dec). One line of text opens one sheet; what the sheet
+// offers follows the person's place: start one, or (in one) ask to lead / return to the shared kolędowanie, or
+// (leading one) hand the lead to a person here / end it. Joining is only through „Zaproś”. Nothing here touches
+// the song: the line floats above the dock between carols and is never in the layout. ----
+const homeLines = document.querySelectorAll('[data-home-open]');
+const homeOut = $('home-out');
+const homeIn = $('home-in');
+const homeLead = $('home-lead');
+const homePeople = $('home-people');
+const homeAskBar = $('home-ask-bar');
+const btnHomeEnd = $('btn-home-end');
+let homeAsker = null; // { memberId, name } waiting for the leader's answer
+let homeEndArmed = 0;
+/** Offered on a live connection only (not while this phone follows the Orszak by polling). */
+function homeLineShown() {
+  return Boolean(memberProfile) && !memberProfile.provisional && sessionJoined && sync.connected && schedule.syncMode === 'ws';
+}
+function renderHome() {
+  const text = !home ? t('home.line') : home.leads ? t('home.line.lead') : t('home.line.in', { name: home.leaderName });
+  const shown = homeLineShown();
+  for (const b of homeLines) {
+    const own = b.classList.contains('home-line-dock') ? t('home.line') : text; // the conductor's dock: just the name
+    if (b.textContent !== own) b.textContent = own;
+    setHidden(b, !shown);
+  }
+  renderInstall();
+}
+function renderHomeSheet() {
+  setHidden(homeOut, Boolean(home));
+  setHidden(homeIn, !home || home.leads);
+  setHidden(homeLead, !home || !home.leads);
+  if (home && !home.leads) $('home-in-who').textContent = t('home.in', { name: home.leaderName });
+  homeEndArmed = 0;
+  btnHomeEnd.textContent = t('home.end');
+  if (home && home.leads) {
+    homePeople.textContent = '';
+    sync.home('home_people');
+  }
+}
+function openHome() {
+  if (!homeLineShown() && !home) return;
+  renderHomeSheet();
+  homeModal.hidden = false;
+}
+function hideHomeAsk() {
+  homeAsker = null;
+  if (homeAskBar) homeAskBar.hidden = true;
+}
+function onHomeMessage(msg) {
+  if (msg.type === 'home_ended') {
+    homeModal.hidden = true;
+    hideHomeAsk();
+    // ended by somebody else (the admin, or the leader stayed away): nobody is told „you ended it”
+    showToast(msg.why === 'admin' || msg.why === 'away' ? t('home.ended.away') : msg.you ? t('home.ended.you') : t('home.ended.other', { name: msg.leaderName }));
+  } else if (msg.type === 'home_joined') {
+    // nothing to say: the line „Kolędowanie domowe · prowadzi …” already shows where the person is
+  } else if (msg.type === 'home_people') {
+    if (!home || !home.leads) return;
+    homePeople.textContent = '';
+    if (!msg.people.length) {
+      const p = document.createElement('p');
+      p.className = 'share-sub';
+      p.textContent = t('home.give.none');
+      homePeople.appendChild(p);
+    }
+    for (const person of msg.people) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn btn-primary home-btn home-person';
+      b.textContent = person.name; // text node: a name never goes through innerHTML
+      b.addEventListener('click', () => {
+        sync.home('home_give', { memberId: person.id });
+        homeModal.hidden = true;
+      });
+      homePeople.appendChild(b);
+    }
+  } else if (msg.type === 'home_asked') {
+    if (!home || !home.leads) return;
+    homeAsker = { memberId: msg.memberId, name: msg.name };
+    $('home-ask-text').textContent = t('home.asked', { name: msg.name });
+    homeAskBar.hidden = false;
+  } else if (msg.type === 'home_ask_sent') {
+    showToast(t('home.ask.sent'));
+  } else if (msg.type === 'home_ask_declined') {
+    showToast(t('home.ask.declined'));
+  }
+}
+for (const b of homeLines) b.addEventListener('click', openHome);
+$('btn-close-home').addEventListener('click', () => {
+  homeModal.hidden = true;
+});
+$('btn-home-start').addEventListener('click', () => {
+  audio.ensureContext(); // the tap that makes this phone a conductor also unlocks its sound
+  sync.home('home_start');
+  homeModal.hidden = true;
+});
+$('btn-home-ask').addEventListener('click', () => {
+  sync.home('home_ask');
+  homeModal.hidden = true;
+});
+$('btn-home-leave').addEventListener('click', () => {
+  sync.home('home_leave');
+  homeModal.hidden = true;
+});
+btnHomeEnd.addEventListener('click', () => {
+  // Ending sends everyone back to the shared kolędowanie: a second tap within 3 s confirms.
+  if (Date.now() - homeEndArmed > 3000) {
+    homeEndArmed = Date.now();
+    btnHomeEnd.textContent = t('home.end.confirm');
+    setTimeout(() => {
+      if (Date.now() - homeEndArmed >= 3000) btnHomeEnd.textContent = t('home.end');
+    }, 3050);
+    return;
+  }
+  sync.home('home_leave');
+  homeModal.hidden = true;
+});
+const answerHomeAsk = (yes) => {
+  if (homeAsker) sync.home('home_answer', { memberId: homeAsker.memberId, yes });
+  hideHomeAsk();
+};
+$('btn-home-ask-yes').addEventListener('click', () => answerHomeAsk(true));
+$('btn-home-ask-no').addEventListener('click', () => answerHomeAsk(false));
 
 btnOpenInviteStage.addEventListener('click', () => {
   if (!memberProfile || !conducting()) return;
@@ -2279,7 +2442,8 @@ btnAudioToggle.addEventListener('click', () => {
 });
 
 btnHandoff.addEventListener('click', () => {
-  if (conducting() && isOwner) sync.handoffCreate();
+  if (conducting() && home) openHome();
+  else if (conducting() && isOwner) sync.handoffCreate();
 });
 btnCloseHandoff.addEventListener('click', () => {
   handoffModal.hidden = true;
@@ -2389,8 +2553,11 @@ function renderInstall() {
   for (const el of installIosEls) setHidden(el, !iosHint);
   // Between songs only: nothing playing or counting in, and in Dyrygent mode the carol not yet begun.
   const begun = roomState.mode === 'conductor' && (roomState.manualLineIndex > 0 || roomState.manualWordIndex >= 0);
-  const onStage = (canPrompt || iosHint) && !conducting() && !stageView.hidden && !isMidSong() && !begun;
-  for (const el of stageInstallEls) setHidden(el, !onStage);
+  const between = !stageView.hidden && !isMidSong() && !begun;
+  const pill = (canPrompt || iosHint) && !conducting();
+  // The same floating box holds the „Kolędowanie domowe” line: between carols only, never in the layout.
+  for (const el of stageInstallEls) setHidden(el, !(between && (pill || homeLineShown())));
+  for (const el of stageInstallEls) for (const c of el.querySelectorAll('[data-install-btn], [data-install-ios]')) if (!pill) setHidden(c, true);
   keepAddressPersonal();
 }
 window.addEventListener('beforeinstallprompt', (e) => {
@@ -2665,7 +2832,9 @@ function bootstrap() {
     return;
   }
 
-  // 4. Existing member, or the gate
+  // 4. Existing member, or the gate. A member who opened someone's invite joins that person's kolędowanie domowe
+  // (read here, before the address is made personal again); nobody installs or signs in anew.
+  if (inviteMatch && sync.memberToken) pendingHomeInvite = inviteMatch[2];
   if (sync.memberToken) showGate('waiting', t('gate.wait.access'));
   else showGate('locked');
 }

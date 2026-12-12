@@ -99,7 +99,7 @@ try {
 
   // 1. the card: last on Kolędowanie, explains itself, empty
   const takeL0 = (await box(L, '#ss-take')).y; const takeP0 = (await box(P, '#ss-take')).y;
-  check('card below the other cards, with its hint', (await txt(L, '#pl-heading')) === 'Playlista na kolędowanie' && /na górze śpiewnika, w tej kolejności/.test(await txt(L, '#pl-hint')) && (await L.ev(`document.querySelector('.ss-grid').lastElementChild.id`)) === 'ss-playlist');
+  check('card below the other cards, with its hint', (await txt(L, '#pl-heading')) === 'Playlista na kolędowanie' && /na górze śpiewnika, w tej kolejności/.test(await txt(L, '#pl-hint')) && (await L.ev(`[...document.querySelector('.ss-grid').children].filter((e) => !e.hidden).pop().id`)) === 'ss-playlist');
   check('empty state says what to do', (await txt(L, '#pl-empty')) === 'Playlista jest pusta. Wyszukaj kolędę powyżej.');
   await L.ev(`document.getElementById('ss-playlist').scrollIntoView({block:'start'})`); await sleep(200);
   await shot(L, 'laptop-empty');

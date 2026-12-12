@@ -165,6 +165,8 @@
             <span class="install-ios-text"><span data-l="install.ios.a">Aby zainstalować, stuknij</span> <svg class="ios-share" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg> <span data-l="install.ios.b">w Safari, potem „Do ekranu początkowego”. Aplikacja otworzy się z Twoim kontem.</span></span>
             <button type="button" class="install-ios-close" data-install-ios-close data-l-aria="common.close">✕</button>
           </div>
+          <!-- Kolędowanie domowe (0.18.0): one line of text; opens the sheet -->
+          <button type="button" class="home-line" data-home-open hidden>Kolędowanie domowe</button>
           <p class="lobby-note" data-l="wait.note">Ekrany wszystkich kolędników świecą w jednym rytmie.</p>
           <button type="button" class="move-app-link" data-move-app hidden data-l="move.open">Przenieś moją aplikację na inne urządzenie</button>
           <div class="status-strip" data-status-strip></div>
@@ -268,6 +270,7 @@
             <span class="install-ios-text"><span data-l="install.ios.a">Aby zainstalować, stuknij</span> <svg class="ios-share" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg> <span data-l="install.ios.b">w Safari, potem „Do ekranu początkowego”. Aplikacja otworzy się z Twoim kontem.</span></span>
             <button type="button" class="install-ios-close" data-install-ios-close data-l-aria="common.close">✕</button>
           </div>
+          <button type="button" class="home-line" data-home-open hidden>Kolędowanie domowe</button>
         </div>
         <div class="sync-status" id="follower-sync-status">
           <span id="follower-sync-text"></span>
@@ -303,6 +306,8 @@
               Dyrygent
             </button>
           </div>
+          <!-- Kolędowanie domowe (0.18.0): the conductor's entry sits in the free space beside the mode switch -->
+          <button type="button" class="home-line home-line-dock" data-home-open hidden>Kolędowanie domowe</button>
 
           <div class="verse-pills" id="verse-pills" data-l-aria="conductor.verses.aria"></div>
 
@@ -422,17 +427,55 @@
       </div>
     </div>
 
-    <!-- ==================== „ZAPROŚ” SHEET (every singer): the personal invite as a QR code, or sent as a message ==================== -->
+    <!-- ==================== KOLĘDOWANIE DOMOWE (0.18.0): one sheet; its content follows the person's place ==================== -->
+    <div id="home-modal" class="modal-backdrop share-backdrop" hidden>
+      <div class="modal-sheet modal-center" role="dialog" aria-modal="true" aria-labelledby="home-heading">
+        <div class="modal-header">
+          <h3 id="home-heading" data-l="home.title">Kolędowanie domowe</h3>
+          <button type="button" id="btn-close-home" class="icon-btn share-close" data-l-aria="common.close">✕</button>
+        </div>
+        <!-- not in one -->
+        <div id="home-out" class="home-part" hidden>
+          <p class="share-sub" data-l="home.start.desc"></p>
+          <button type="button" id="btn-home-start" class="btn btn-primary home-btn" data-l="home.start">Zacznij kolędowanie domowe</button>
+          <p class="share-sub home-foot" data-l="home.start.join"></p>
+        </div>
+        <!-- in one, singing -->
+        <div id="home-in" class="home-part" hidden>
+          <p class="share-sub" id="home-in-who"></p>
+          <button type="button" id="btn-home-ask" class="btn btn-primary home-btn" data-l="home.ask">Poproś o prowadzenie</button>
+          <button type="button" id="btn-home-leave" class="btn btn-ghost home-btn" data-l="home.leave">Wróć do wspólnego kolędowania</button>
+        </div>
+        <!-- leading one -->
+        <div id="home-lead" class="home-part" hidden>
+          <h4 class="home-sub" data-l="home.give.title">Przekaż prowadzenie</h4>
+          <div id="home-people" class="home-people"></div>
+          <button type="button" id="btn-home-end" class="btn btn-ghost home-btn" data-l="home.end">Zakończ kolędowanie domowe</button>
+        </div>
+      </div>
+    </div>
+    <!-- „Poproś o prowadzenie”: the leader agrees with one tap; never a full-screen sheet over the controls -->
+    <div id="home-ask-bar" class="home-ask-bar" hidden role="alert">
+      <span id="home-ask-text" class="home-ask-text"></span>
+      <button type="button" id="btn-home-ask-yes" class="btn btn-primary btn-compact" data-l="home.asked.yes">Przekaż</button>
+      <button type="button" id="btn-home-ask-no" class="btn btn-ghost btn-compact" data-l="home.asked.no">Nie teraz</button>
+    </div>
+
+    <!-- ==================== „ZAPROŚ” SHEET (every singer): „Wyślij zaproszenie”, or the personal invite as a QR code on request (owner 12 Dec) ==================== -->
     <div id="share-modal" class="modal-backdrop share-backdrop" hidden>
       <div class="modal-sheet modal-center" role="dialog" aria-modal="true" aria-labelledby="share-heading">
         <div class="modal-header">
           <h3 id="share-heading" data-l="share.title">Zaproś</h3>
           <button type="button" id="btn-close-share" class="icon-btn share-close" data-l-aria="common.close">✕</button>
         </div>
-        <div class="qr-box qr-box-lg" id="share-qr-box"></div>
-        <p class="share-sub" data-l="share.hint">Pokaż ten kod drugiej osobie. Niech zeskanuje go aparatem telefonu.</p>
-        <div class="create-link-row share-row">
+        <p class="share-sub" data-share-home hidden data-l="share.home">Zapraszasz do kolędowania domowego.</p>
+        <div class="create-link-row share-row share-col">
           <button type="button" id="btn-share-send" class="btn btn-primary" data-l="share.send">Wyślij zaproszenie</button>
+          <button type="button" id="btn-share-qr" class="btn btn-ghost" data-l="share.qr">Pokaż kod QR</button>
+        </div>
+        <div id="share-qr-wrap" hidden>
+          <div class="qr-box qr-box-lg" id="share-qr-box"></div>
+          <p class="share-sub" data-l="share.hint">Zeskanuj aparatem telefonu</p>
         </div>
       </div>
     </div>

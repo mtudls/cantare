@@ -146,6 +146,33 @@ try {
   // ---- 10. the hint can be dismissed; the address stays claimable for a later install ----
   await S.click(HINT + ' [data-install-ios-close]'); await sleep(300);
   check('hint dismissed; the address keeps the claim', !(await vis(S, HINT)) && /\?a=/.test(await addr(S)));
+
+  // ---- 11. 0.18.0: „Zaproś” shows the QR code on request; kolędowanie domowe in Safari and in the installed app ----
+  await S.click('#stage-view [data-share-open]'); await sleep(500);
+  check('Safari „Zaproś”: two buttons, no QR code yet', (await vis(S, '#btn-share-send')) && (await vis(S, '#btn-share-qr')) && !(await vis(S, '#share-qr-box')));
+  await S.click('#btn-share-qr'); await sleep(900);
+  check('Safari: „Pokaż kod QR” draws it, with „Zeskanuj aparatem telefonu”', (await S.evaluate(() => !!document.querySelector('#share-qr-box svg'))) && /Zeskanuj aparatem telefonu/.test(await txt(S, '#share-modal .modal-sheet')));
+  await shot(S, 'safari-share-qr');
+  await S.click('#btn-close-share');
+  const HL = '#follower-dock [data-home-open]';
+  const hl = await S.evaluate((sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return [r.left, r.right, r.height, innerWidth]; }, HL);
+  check('Safari: the line „Kolędowanie domowe”, 56 px, inside the screen', (await vis(S, HL)) && (await txt(S, HL)).trim() === 'Kolędowanie domowe' && hl[2] >= 56 && hl[0] >= 0 && hl[1] <= hl[3], hl.map(Math.round).join(','));
+  await S.click(HL); await sleep(400);
+  await shot(S, 'safari-home-sheet');
+  await S.click('#btn-home-start'); await sleep(1500);
+  check('Safari: Ola conducts her kolędowanie domowe; her address keeps her account', (await vis(S, '#leader-dock')) && (await vis(S, '#btn-play-pause')) && /^\/q\//.test(await addr(S)));
+  // an installed app with its own account opens Ola's invite: same account, no name form, in her kolędowanie domowe
+  const T = await ctx({ standalone: true });
+  await join(T, srv, '/q/' + (await rootQr(srv)), 'Tomek');
+  const tomekId = await T.evaluate(() => localStorage.getItem('cantare_member_id_v1'));
+  const peopleBefore = (await nodes(srv)).length;
+  await T.goto(`${srv.base}/q/${olaQr}`); await sleep(3000);
+  check('installed app opens her invite: no name form, same account, nobody new', !(await vis(T, '#gate-view')) && (await T.evaluate(() => localStorage.getItem('cantare_member_id_v1'))) === tomekId && (await nodes(srv)).length === peopleBefore);
+  check('…and he is in it: „Kolędowanie domowe · prowadzi Ola”', (await txt(T, HL)).trim() === 'Kolędowanie domowe · prowadzi Ola' && (await vis(T, HL)), await txt(T, HL));
+  await shot(T, 'installed-app-in-home');
+  await T.click(HL); await sleep(400); await T.click('#btn-home-leave'); await sleep(1200);
+  check('„Wróć do wspólnego kolędowania” works there', (await txt(T, HL)).trim() === 'Kolędowanie domowe');
+
   check('no JS errors in WebKit', errors.length === 0, errors.join(' | '));
   console.log('screenshots:', OUT);
 } finally {

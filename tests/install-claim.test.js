@@ -133,7 +133,7 @@ test('no voids: personal address, claim only in an iPhone browser tab, calm fall
   const boot = app.slice(app.indexOf('const params = new URLSearchParams(window.location.search);'));
   assert.ok(boot.indexOf("if (params.has('a') && !isStandalone())") > 0 && boot.indexOf("if (params.has('a') && !isStandalone())") < boot.indexOf('// 1. Admin root bootstrap'), 'stripped first');
   // „Zaproś” → „Wyślij zaproszenie” hands the personal invite to the phone
-  assert.match(app, /navigator\.share\(\{ title: t\('brand\.name'\), url: shareUrl \}\)/);
+  assert.match(app, /\{ title: t\('brand\.name'\), url: shareUrl \};\s*return navigator\.share\(what\)/);
   // texts
   assert.match(DEFAULT_LABELS['gate.locked.hint'], /Poproś kogoś z grupy.*„Zaproś”.*kod QR/);
   assert.match(DEFAULT_LABELS['gate.locked.ios'], /Safari.*Do ekranu początkowego/);

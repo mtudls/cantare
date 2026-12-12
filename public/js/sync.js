@@ -350,6 +350,8 @@ export class SyncClient {
           this.handlers.onError?.(msg);
           break;
         default:
+          // Kolędowanie domowe (0.18.0): home_ended, home_joined, home_people, home_asked, home_ask_sent, home_ask_declined
+          if (typeof msg.type === 'string' && msg.type.startsWith('home_')) this.handlers.onHome?.(msg);
           break;
       }
     });
@@ -501,6 +503,11 @@ export class SyncClient {
 
   reclaim() {
     return this._send({ type: 'reclaim' });
+  }
+
+  /** Kolędowanie domowe: home_start, home_join_invite, home_leave, home_people, home_give, home_ask, home_answer. */
+  home(type, extra = {}) {
+    return this._send({ type, ...extra });
   }
 
   sendLeaderAction(action, extra = {}) {

@@ -126,7 +126,7 @@ async function assignConductor(memberId) {
     });
     if (res.status === 401) return forceLogin();
     const data = await res.json().catch(() => ({}));
-    assignMsg = { id: memberId, text: data.ok ? t('admin.assign.done') : data.error === 'OFFLINE' ? t('admin.assign.offline') : `Błąd: ${data.error || res.status}` };
+    assignMsg = { id: memberId, text: data.ok ? t('admin.assign.done') : data.error === 'OFFLINE' ? t('admin.assign.offline') : data.message || `Błąd: ${data.error || res.status}` };
   } catch (err) {
     assignMsg = { id: memberId, text: `Błąd: ${err.message}` };
   }
@@ -334,6 +334,11 @@ function connectAdminWs() {
 
     if (msg.type === 'admin_playlist') {
       window.dispatchEvent(new CustomEvent('cantare:admin-playlist', { detail: msg }));
+      return;
+    }
+
+    if (msg.type === 'admin_homes') {
+      window.dispatchEvent(new CustomEvent('cantare:admin-homes', { detail: msg }));
       return;
     }
 

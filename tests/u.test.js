@@ -55,7 +55,8 @@ test('U2: v1 shell has no codes, no lobby, and no singer controls', () => {
     assert(!html.includes(gone), `${gone} still in index.html`);
     assert(!app.includes(gone), `${gone} still in app.js`);
   }
-  const STAGE_INSTALL = /<div class="stage-install" data-stage-install hidden>[\s\S]*?<\/div>\s*<\/div>/g; // U24, tested below
+  // U24 and the „Kolędowanie domowe” line (0.18.0) share one floating box, tested below
+  const STAGE_INSTALL = /<div class="stage-install" data-stage-install hidden>[\s\S]*?<\/div>\s*(?:<button[^>]*data-home-open[^>]*>[^<]*<\/button>\s*)?<\/div>/g;
   const followerDock = /<footer id="follower-dock"[\s\S]*?<\/footer>/.exec(html)[0].replace(STAGE_INSTALL, '');
   assert(!/<button|<input|<a /.test(followerDock), 'singer footer must have no controls');
   assert(/id="conductor-header-actions" hidden/.test(html), 'header actions start hidden');
@@ -95,10 +96,15 @@ test('U23: „Zaproś” for every singer — the plain word top-right, 56 px hi
   assert.match(css, /\.share-face \{[^}]*font-size: 1rem;/);
   assert.match(css, /\.share-backdrop \{\s*backdrop-filter: none;/, 'no blur over the running lyrics');
   assert.match(css, /\.qr-box-lg \{[^}]*background: #fff;/);
-  // the sheet: the QR code, one sentence, one button, ✕ (no address as text)
+  // the sheet (owner 12 Dec): „Wyślij zaproszenie” first, „Pokaż kod QR” second; the QR code only on request
   const sheet = /<div id="share-modal"[\s\S]*?<\/div>\s*<\/div>\s*<\/div>/.exec(html)[0];
-  for (const id of ['share-qr-box', 'btn-share-send', 'btn-close-share']) assert(sheet.includes(`id="${id}"`), id);
-  assert.equal((sheet.match(/<button\b/g) || []).length, 2);
+  for (const id of ['share-qr-box', 'btn-share-send', 'btn-share-qr', 'btn-close-share']) assert(sheet.includes(`id="${id}"`), id);
+  assert.equal((sheet.match(/<button\b/g) || []).length, 3);
+  assert.ok(sheet.indexOf('btn-share-send') < sheet.indexOf('btn-share-qr'), 'send first');
+  assert.match(sheet, /<div id="share-qr-wrap" hidden>\s*<div class="qr-box qr-box-lg" id="share-qr-box">/, 'the QR code starts hidden');
+  assert.equal(DEFAULT_LABELS['share.qr'], 'Pokaż kod QR');
+  assert.equal(DEFAULT_LABELS['share.hint'], 'Zeskanuj aparatem telefonu');
+  assert.match(app, /shareQrWrap\.hidden = true; \/\/ the QR code only on request/);
   assert.match(css, /\.share-row \.btn \{\s*min-height: 56px;/);
   // the personal /q/ link, black on white; opening never sends anything or touches the room state
   const open = /function openShare\(\) \{[\s\S]*?\n\}/.exec(app)[0];
@@ -116,7 +122,7 @@ test('NOLINK: no „link” in any text a singer or conductor can see (owner 12 
   assert.deepEqual(jargon, []);
   assert.doesNotMatch(html.replace(/<link\b[^>]*>/g, '').replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]+>/g, ' '), /\blink/i, 'no „link” in the page text');
   const server = fs.readFileSync(new URL('../server/index.js', import.meta.url), 'utf8');
-  assert.doesNotMatch(server, /(message|notice): '[^']*\blink/i, 'no „link” in messages the server sends to phones');
+  assert.doesNotMatch(server, /(message|notice): (['`])(?:(?!\2).)*\blink/i, 'no „link” in messages the server sends to phones');
   assert.equal(DEFAULT_LABELS['invite.link.add'], '+ Zaproszenie');
   assert.equal(DEFAULT_LABELS['invite.link.copy'], 'Kopiuj zaproszenie');
 });
@@ -319,7 +325,7 @@ test('U24: install pill — waiting screen and between songs only, out of the la
   assert.equal((html.match(/data-install-ios hidden/g) || []).length, 3);
   assert.equal((html.match(/class="stage-install" data-stage-install hidden/g) || []).length, 2);
   assert.match(/<main id="wait-view"[\s\S]*?<\/main>/.exec(html)[0], /data-install-btn hidden/);
-  assert.doesNotMatch(/<footer id="leader-dock"[\s\S]*?<\/footer>/.exec(html)[0], /data-install/, 'not in the conductor dock');
+  assert.doesNotMatch(/<footer id="leader-dock"[\s\S]*?<\/footer>/.exec(html)[0], /data-install-(btn|ios)/, 'not in the conductor dock');
   // out of the layout on the stage
   assert.match(css, /\.stage-install \{\s*position: absolute;[^}]*bottom: 100%;/);
   assert.match(css, /\.install-pill \{\s*min-height: 56px;/);
@@ -328,7 +334,9 @@ test('U24: install pill — waiting screen and between songs only, out of the la
   assert.match(fn, /const installed = appInstalled \|\| isStandalone\(\);/);
   assert.match(fn, /canPrompt = !installed && Boolean\(deferredInstallPrompt\)/);
   assert.match(fn, /iosHint = !installed && !canPrompt && isIos\(\) && !iosHintDismissed/);
-  assert.match(fn, /!conducting\(\) && !stageView\.hidden && !isMidSong\(\) && !begun/);
+  assert.match(fn, /const between = !stageView\.hidden && !isMidSong\(\) && !begun;/);
+  assert.match(fn, /const pill = \(canPrompt \|\| iosHint\) && !conducting\(\);/);
+  assert.match(fn, /setHidden\(el, !\(between && \(pill \|\| homeLineShown\(\)\)\)\)/, 'the box shows between carols only');
   assert.match(app, /roomState = \{ \.\.\.roomState, \.\.\.nextState \};\n  renderInstall\(\);/, 'hidden the moment a song starts');
   assert.match(app, /addEventListener\('appinstalled'/);
   assert.match(app, /display-mode: standalone/);

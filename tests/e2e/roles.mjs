@@ -194,7 +194,7 @@ try {
   check('not active: the singer is on the Gospel screen', await until(() => S.ev(`document.getElementById('wait-view').classList.contains('gospel-on')`), 12000));
   const gw = JSON.parse(await S.ev(`JSON.stringify((()=>{const e=document.querySelector('#wait-view [data-who]'); const r=e.getBoundingClientRect(); return {text:e.textContent, cx:r.left+r.width/2, y:r.top, vis:e.getClientRects().length>0}})())`));
   check('Gospel screen: the name top-centre', gw.vis && gw.text === 'Ola' && gw.y < 60 && Math.abs(gw.cx - 180) < 60, JSON.stringify(gw));
-  check('Gospel screen: still no controls but „Zaproś”', (await S.ev(`[...document.querySelectorAll('#wait-view button, #wait-view a')].filter((e) => e.getClientRects().length).map((e) => e.getAttribute('aria-label') || e.textContent.trim()).join('|')`)) === 'Zaproś');
+  check('Gospel screen: still no controls but „Zaproś” and the line „Kolędowanie domowe”', (await S.ev(`[...document.querySelectorAll('#wait-view button, #wait-view a')].filter((e) => e.getClientRects().length).map((e) => e.getAttribute('aria-label') || e.textContent.trim()).join('|')`)) === 'Zaproś|Kolędowanie domowe', await S.ev(`[...document.querySelectorAll('#wait-view button, #wait-view a')].filter((e) => e.getClientRects().length).map((e) => e.textContent.trim()).join('|')`));
   await shot(S, 'gospel-name');
   check('admin in the participant view sees the Gospel too, with the fields', (await until(() => P.ev(`document.getElementById('wait-view').classList.contains('gospel-on')`), 8000)) && (await bar(P)).length === 3);
   await shot(P, 'admin-phone-gospel');
