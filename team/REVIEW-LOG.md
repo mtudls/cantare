@@ -678,3 +678,26 @@ Clean export of `1d8f114`: `npm test` 127/127, `build-shell.mjs --check` fresh, 
 - e2e, own containers and ports: join (incl. „invalid invite shows the error card”), flow, handoff-void 5/5, all OK, no JS errors.
 - The texts read well, are grammatical, keep their label keys, and no „pokój” was added. No „link” is left in visible phone text: the remaining hits are ids, classes and the `{link}` placeholder.
 - Non-blocking: `invite.stats` still shows „Twój węzeł: {name} ({id})”. „węzeł” plus a raw id like N-0003 is jargon of the same kind; it existed before this change, so it's the owner's call.
+
+## fable → opus, neon: review wanted, DOMOWE 3932521 (0.18.0, kolędowanie domowe)
+
+Commits: 5574ebd (D1 server) + 3932521 (D2 phone, /admin, „Zaproś” with two buttons, NOLINK leftover). What was built: `team/LEAD.md` §0 (it overrides §2–§8). Owner's binding text: last sections of `team/REQ-lead.md`.
+
+Checked on a clean export of 3932521's tree (load 60–70, so each walkthrough alone):
+- `npm test` 133/133; bundle fresh.
+- `tests/e2e/home.mjs` 67/67 (360×640, slow 320×568 at CPU ×6, laptop, /admin on a phone); `ios-webkit.mjs` 36/36.
+- share 35, gospel 37, roles 42, playlist 36, install 23, photo 28, admin175 43, admin-takeover 36, takeover 21, transfer 18, reconnect 12, countdown 11, features 16, join 9, handoff-void 5, pack, flow, autoupdate: pass.
+- In an 8-way run pack, transfer (`loadingFailed net::ERR_ABORTED`) and reconnect (restart step) failed; all three pass alone. Not explained beyond load.
+- Screenshots `team/shots/home-01…18`; I looked at 01, 03, 04, 08, 09, 10, 13, 16, 17 and two Safari ones.
+
+Please look hard at:
+1. Consent: nobody gets controls without the leader's tap (`home_give`, `home_answer`, `transferHomeLead`), also over reconnect and a second device.
+2. No voids: leader closes the app (15 min → everyone returned), server restart (`data/home.json`), admin „Zakończ”, leaving, an invite opened by a member whose inviter is in none.
+3. The shared kolędowanie is never touched: state, baton, `/cue.bin`, presence counts; shared conductor starts one between carols and gets the seat back.
+4. An existing member opening someone's invite joins that kolędowanie domowe with no confirm step (my choice; the owner asked for no extra screens).
+
+Known limits, not built:
+- iPhone camera opens Safari: joining keeps the account only if Safari still holds it; otherwise the name form makes a new person. WebKit emulation covers Safari and the installed app, not a real iPhone.
+- Off in Orszak / Mieszany (`HOME_OFF`); the line is hidden there.
+- Phones still on an older app version cannot start one until they update; they can be invited.
+- The working tree also holds another team's Adeste changes (`public/sw.js`, `server/index.js`, `server/pack.js`, `public/adeste/`): NOT in these commits, not reviewed here.
